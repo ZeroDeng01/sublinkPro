@@ -5,7 +5,7 @@ go 1.27.3
 require (
 	github.com/dlclark/regexp2/v2 v2.13.2
 	github.com/dop251/goja v0.0.0-20260607120635-348e6bea910d
-	github.com/enfein/mieru/v3 v3.39.0
+	github.com/enfein/mieru/v3 v3.40.0
 	github.com/gin-gonic/gin v1.12.0
 	github.com/glebarez/sqlite v1.11.0
 	github.com/go-sql-driver/mysql v1.10.2
