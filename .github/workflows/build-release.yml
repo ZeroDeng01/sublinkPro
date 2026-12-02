@@ -374,9 +374,9 @@ jobs:
             --field draft=false --field prerelease=true --raw-field make_latest=false --jq '.html_url'
 
   build-docker:
-    needs: [build-frontend, merge-binaries, prepare-preview]
+    needs: [merge-binaries, prepare-preview]
     if: >-
-      !cancelled() && needs.build-frontend.result == 'success' && needs.merge-binaries.result == 'success' &&
+      !cancelled() && needs.merge-binaries.result == 'success' &&
       ((github.ref == 'refs/heads/dev' && needs.merge-binaries.outputs.dev_sha == github.sha) || github.ref_type == 'tag' ||
        (github.ref == 'refs/heads/main' && needs.prepare-preview.result == 'success' &&
         needs.prepare-preview.outputs.published == 'false'))
@@ -390,17 +390,12 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Download frontend artifacts
+      - name: Download Linux binary artifacts
         uses: actions/download-artifact@v8
         with:
-          name: frontend-dist
-          path: static/
-
-      - name: Download binary artifacts
-        uses: actions/download-artifact@v8
-        with:
-          name: go-binaries
+          pattern: binary-linux-*
           path: build/
+          merge-multiple: true
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v4
@@ -438,7 +433,7 @@ jobs:
             *) exit 1 ;;
           esac
           docker buildx build --no-cache --pull --platform linux/amd64,linux/arm64,linux/arm/v7,linux/386 \
-            -f Dockerfile.ci --label "org.opencontainers.image.revision=$GITHUB_SHA" "${TAGS[@]}" --push .
+            -f release.Dockerfile --label "org.opencontainers.image.revision=$GITHUB_SHA" "${TAGS[@]}" --push .
 
   publish-preview-alias:
     needs: [prepare-preview, release]

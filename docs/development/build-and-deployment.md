@@ -211,6 +211,7 @@ Other branches run build validation. Preview and stable releases are published a
    ```
 
 5. **Publication**:
+   - Build the images for `linux/amd64`, `linux/arm64`, `linux/arm/v7`, and `linux/386` with `release.Dockerfile`. The job downloads the Linux artifacts and mounts them during the build so each image includes only the binary for its target platform. The binary serves the embedded frontend assets.
    - Publish the image for the channel in the table above
    - Attach binary artifacts to preview and stable releases
 

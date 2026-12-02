@@ -1,5 +1,6 @@
-# CI-specific Dockerfile
-# Assumes binaries and static files are already built and available in the context
+# syntax=docker/dockerfile:1
+
+# Assumes build/ contains the prebuilt production binaries with embedded frontend assets.
 
 FROM alpine:latest
 
@@ -35,22 +36,16 @@ RUN apk add --no-cache tzdata ca-certificates curl && \
 RUN mkdir -p /app/db /app/logs /app/template && \
     chmod 777 /app/db /app/logs /app/template
 
-# Copy static files (frontend)
-COPY static /app/static
-
-# Copy the specific binary for the target architecture
-# The workflow must ensure these files exist in the build context
-COPY build /tmp/build
-
-RUN arch="${TARGETARCH:-$(uname -m)}" && \
+# Mount the artifacts for this step so only the selected binary enters the image layers.
+RUN --mount=type=bind,source=build,target=/tmp/build \
+    arch="${TARGETARCH:-$(uname -m)}" && \
     variant="${TARGETVARIANT:-}" && \
     binary_arch="${arch}${variant}" && \
     if [ "$arch" = "arm64" ]; then binary_arch="arm64"; fi && \
     if [ "$arch" = "arm" ] && [ -z "$variant" ]; then binary_arch="armv7"; fi && \
     if [ "$arch" = "386" ]; then binary_arch="x86"; fi && \
     cp "/tmp/build/sublinkPro-linux-${binary_arch}" /app/sublinkPro && \
-    chmod +x /app/sublinkPro && \
-    rm -rf /tmp/build
+    chmod +x /app/sublinkPro
 
 EXPOSE 8000
 

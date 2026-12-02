@@ -4,6 +4,7 @@ import unittest
 
 
 WORKFLOW = Path(__file__).resolve().parents[1] / "workflows" / "build-release.yml"
+ROOT = WORKFLOW.parents[2]
 
 
 class ReleaseWorkflowTests(unittest.TestCase):
@@ -25,3 +26,17 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertIn("github.ref == 'refs/heads/main'", config)
         self.assertIn("needs.release.result == 'success' || needs.prepare-preview.outputs.published == 'true'", config)
         self.assertIn("group: docker-preview-alias\n      cancel-in-progress: false", config)
+
+    def test_docker_job_uses_release_dockerfile_and_linux_binaries(self):
+        docker_job = re.search(r"^  build-docker:\n((?:    [^\n]*\n|\n)*)", WORKFLOW.read_text(), re.MULTILINE)
+        self.assertIsNotNone(docker_job)
+        self.assertIn("-f release.Dockerfile ", docker_job[1])
+        self.assertIn("pattern: binary-linux-*\n          path: build/\n          merge-multiple: true", docker_job[1])
+        self.assertNotIn("name: go-binaries", docker_job[1])
+        self.assertNotIn("name: frontend-dist", docker_job[1])
+
+    def test_runtime_stages_do_not_copy_artifact_directories(self):
+        for name in ("Dockerfile", "release.Dockerfile"):
+            with self.subTest(dockerfile=name):
+                runtime = re.split(r"^FROM\s", (ROOT / name).read_text(), flags=re.MULTILINE)[-1]
+                self.assertNotRegex(runtime, r"(?m)^(?:COPY|ADD)\b[^\n]*[\t /](?:build|static)/?(?=[\t ]|$)")

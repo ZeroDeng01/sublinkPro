@@ -211,6 +211,7 @@ docker compose up -d
    ```
 
 5. **发布**：
+   - 使用 `release.Dockerfile` 构建 `linux/amd64`、`linux/arm64`、`linux/arm/v7` 和 `linux/386` 镜像。任务下载 Linux 产物并在构建时临时挂载，每个镜像只打包目标架构的二进制文件。前端资源由二进制内嵌并提供。
    - 按上表推送对应渠道的 Docker 镜像
    - 为预发布和稳定版附上二进制产物
 

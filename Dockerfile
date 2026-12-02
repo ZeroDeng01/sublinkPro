@@ -80,7 +80,6 @@ RUN apk add --no-cache tzdata ca-certificates curl && \
 RUN mkdir -p /app/db /app/logs /app/template && chmod 777 /app/db /app/logs /app/template
 
 COPY --from=backend-builder /app/sublinkPro /app/sublinkPro
-COPY --from=backend-builder /app/static /app/static
 
 
 EXPOSE 8000
