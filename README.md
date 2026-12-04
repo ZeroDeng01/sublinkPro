@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="webs/src/assets/images/logo.svg" width="280px" />
+  <img src="webs/src/assets/images/logo.svg" alt="SublinkPro" width="280" />
   
   **✨ Powerful proxy subscription management and conversion ✨**
 
