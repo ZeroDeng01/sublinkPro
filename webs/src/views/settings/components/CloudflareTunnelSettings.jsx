@@ -120,7 +120,15 @@ export default function CloudflareTunnelSettings({ showMessage }) {
   const handleStart = async (event) => {
     event?.preventDefault();
     try {
-      await runAction('start', () => startCloudflared({ token: token.trim() }));
+      await runAction('start', async () => {
+        try {
+          return await startCloudflared({ token: token.trim() });
+        } catch (error) {
+          // A failed start can still schedule a retry. Refresh before re-enabling the controls.
+          await fetchStatus({ silent: true });
+          throw error;
+        }
+      });
       setToken('');
       showMessage(t('settings.cloudflareTunnel.messages.started'));
     } catch (error) {
