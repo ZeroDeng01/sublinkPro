@@ -1,5 +1,8 @@
 <div align="center">
-  <img src="webs/src/assets/images/logo.svg" alt="SublinkPro" width="280" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="webs/src/assets/images/logo-dark.svg" />
+    <img src="webs/src/assets/images/logo.svg" alt="SublinkPro" width="280" />
+  </picture>
   
   **✨ 强大的代理订阅管理与转换工具 ✨**
 
