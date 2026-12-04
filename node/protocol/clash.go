@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sublink/cache"
 	"sublink/utils"
+	"unicode"
+	"unicode/utf8"
 
 	"gopkg.in/yaml.v3"
 )
@@ -384,6 +386,23 @@ func LinkToProxy(link Urls, config OutputConfig) (Proxy, error) {
 	return proxy, nil
 }
 
+// isValidClashTLSServerName 检查 Clash/mihomo 导出时的 TLS SNI/Servername 是否合法。
+// 空字符串表示未显式设置，允许通过；拒绝非法 UTF-8、控制字符、不可打印字符、空白字符以及带协议头的 URL。
+func isValidClashTLSServerName(s string) bool {
+	if s == "" {
+		return true
+	}
+	if !utf8.ValidString(s) || strings.Contains(s, "://") {
+		return false
+	}
+	for _, r := range s {
+		if unicode.IsControl(r) || !unicode.IsPrint(r) || unicode.IsSpace(r) {
+			return false
+		}
+	}
+	return true
+}
+
 // EncodeClash 用于生成 Clash 配置文件
 // 输入: 节点链接列表, SQL配置
 // 输出: Clash 配置文件的 YAML 字节流
@@ -396,6 +415,14 @@ func EncodeClash(urls []Urls, config OutputConfig) ([]byte, error) {
 		proxy, err := LinkToProxy(link, config)
 		if err != nil {
 			utils.Error("链接转换失败: %s", err.Error())
+			continue
+		}
+		if !isValidClashTLSServerName(proxy.Sni) {
+			utils.Warn("跳过包含非法 SNI 的节点: %s (sni=%q)", proxy.Name, proxy.Sni)
+			continue
+		}
+		if !isValidClashTLSServerName(proxy.Servername) {
+			utils.Warn("跳过包含非法 Servername 的节点: %s (servername=%q)", proxy.Name, proxy.Servername)
 			continue
 		}
 		proxys = append(proxys, proxy)
