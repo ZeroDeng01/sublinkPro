@@ -253,6 +253,8 @@ Dependabot 检查 `dev` 分支上的 Go 模块、npm/Yarn 依赖和 GitHub Actio
 
 - `node/protocol/protocol_demo.go`：标准示例协议
 - 任意真实协议文件，如：
+  - `node/protocol/vless.go`
+  - `node/protocol/hy2.go`
   - `node/protocol/vmess.go`
   - `node/protocol/ss.go`
   - `node/protocol/http.go`
@@ -318,6 +320,8 @@ Dependabot 检查 `dev` 分支上的 Go 模块、npm/Yarn 依赖和 GitHub Actio
    可用客户端常量当前包括：`ClientClash`、`ClientMihomo`、`ClientV2ray`、`ClientSurge`。新增客户端渲染器前，不要只在 `api/clients.go` 写协议特例，应先让协议注册文件声明支持关系。
 
 协议特有的 Clash 字段映射和去重默认值应放在协议实现中。已注册的协议可实现 `proxyYAMLCodec` 来处理专属 YAML 字段，并在等效配置因导入格式而采用不同表示时实现 `proxyHashNormalizer`。共用逻辑通过注册表调用这些能力。
+
+将每个协议的分享格式、校验、默认值、导出规则和运行策略集中在 `node/protocol/` 对应的自注册实现文件中。协议通过 `Proxy` 复用公共字段，并用自己的 YAML codec 管理专属选项。API、模型、出站适配器、订阅渲染器和 Web UI 通过注册表使用通用能力与字段元数据。
 
 ### 标准注册模板
 
