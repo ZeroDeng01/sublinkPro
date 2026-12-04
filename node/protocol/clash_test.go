@@ -6,6 +6,9 @@ import (
 	"strings"
 	"testing"
 
+	mihomoconfig "github.com/metacubex/mihomo/config"
+	// config.Parse 通过 go:linkname 引用 hub/executor 中的实现，需要一并链接
+	_ "github.com/metacubex/mihomo/hub/executor"
 	"gopkg.in/yaml.v3"
 )
 
@@ -816,4 +819,294 @@ proxy-groups:
 	if includeAllProviders, ok := thirdGroup["include-all-providers"].(bool); !ok || !includeAllProviders {
 		t.Fatalf("include-all-providers 丢失: %#v", thirdGroup["include-all-providers"])
 	}
+}
+
+func TestEncodeClashSkipsNodeWithInvalidSNI(t *testing.T) {
+	tempDir := t.TempDir()
+	templatePath := filepath.Join(tempDir, "clash-invalid-sni-template.yaml")
+	template := "proxies: []\nproxy-groups:\n  - name: Proxy\n    type: select\n    proxies: []\n"
+	if err := os.WriteFile(templatePath, []byte(template), 0o600); err != nil {
+		t.Fatalf("写入模板失败: %v", err)
+	}
+
+	validHY2 := HY2{
+		Name:     "Valid-HY2",
+		Host:     "valid.example.com",
+		Port:     443,
+		Password: "secret",
+		Sni:      "example.com",
+	}
+	badHY2 := HY2{
+		Name:     "Bad-HY2-SNI",
+		Host:     "bad.example.com",
+		Port:     443,
+		Password: "secret",
+		Sni:      "https://t.me/wangcai2ð\x9F\x87ð\x9F\x87",
+	}
+	emojiPunycodeHY2 := HY2{
+		Name:     "🇭🇰 Emoji-Punycode-HY2",
+		Host:     "idn.example.com",
+		Port:     443,
+		Password: "secret",
+		Sni:      "xn--bcher-kva.example",
+	}
+	ipSNIHY2 := HY2{
+		Name:     "IP-SNI-HY2",
+		Host:     "1.2.3.4",
+		Port:     443,
+		Password: "secret",
+		Sni:      "1.2.3.4",
+	}
+	emptySNIHY2 := HY2{
+		Name:     "Empty-SNI-HY2",
+		Host:     "empty.example.com",
+		Port:     443,
+		Password: "secret",
+	}
+	badVLESS := VLESS{
+		Name:   "Bad-VLESS-Servername",
+		Uuid:   "12345678-1234-1234-1234-123456789abc",
+		Server: "vless.example.com",
+		Port:   443,
+		Query: VLESSQuery{
+			Security: "tls",
+			Type:     "ws",
+			Sni:      "bad\xff.example.com",
+		},
+	}
+
+	data, err := EncodeClash([]Urls{
+		{Url: EncodeHY2URL(validHY2)},
+		{Url: EncodeHY2URL(badHY2)},
+		{Url: EncodeHY2URL(emojiPunycodeHY2)},
+		{Url: EncodeHY2URL(ipSNIHY2)},
+		{Url: EncodeHY2URL(emptySNIHY2)},
+		{Url: EncodeVLESSURL(badVLESS)},
+	}, OutputConfig{
+		Clash: templatePath,
+		Udp:   true,
+	})
+	if err != nil {
+		t.Fatalf("EncodeClash 失败: %v", err)
+	}
+
+	output := string(data)
+	assertContains(t, "合法 HY2 节点", output, validHY2.Name)
+	assertContains(t, "IP SNI 节点", output, ipSNIHY2.Name)
+	assertContains(t, "空 SNI 节点", output, emptySNIHY2.Name)
+	if strings.Contains(output, badHY2.Name) {
+		t.Fatalf("非法 SNI 的节点不应出现在 Clash 输出中: %s", output)
+	}
+	if strings.Contains(output, badVLESS.Name) {
+		t.Fatalf("非法 Servername 的节点不应出现在 Clash 输出中: %s", output)
+	}
+
+	var cfg Config
+	if err := yaml.Unmarshal(data, &cfg); err != nil {
+		t.Fatalf("解析输出 YAML 失败: %v", err)
+	}
+	gotNames := make(map[string]bool, len(cfg.Proxies))
+	for _, p := range cfg.Proxies {
+		gotNames[p.Name] = true
+	}
+	for _, wantName := range []string{validHY2.Name, emojiPunycodeHY2.Name, ipSNIHY2.Name, emptySNIHY2.Name} {
+		if !gotNames[wantName] {
+			t.Fatalf("期望输出包含节点 %q, 实际节点集合: %#v", wantName, gotNames)
+		}
+	}
+	for _, unwantedName := range []string{badHY2.Name, badVLESS.Name} {
+		if gotNames[unwantedName] {
+			t.Fatalf("非法节点 %q 不应出现在输出中, 实际节点集合: %#v", unwantedName, gotNames)
+		}
+	}
+
+	t.Run("all invalid nodes returns empty proxy list", func(t *testing.T) {
+		onlyBadData, err := EncodeClash([]Urls{
+			{Url: EncodeHY2URL(badHY2)},
+			{Url: EncodeVLESSURL(badVLESS)},
+		}, OutputConfig{
+			Clash: templatePath,
+			Udp:   true,
+		})
+		if err != nil {
+			t.Fatalf("全部节点被跳过时 EncodeClash 不应返回错误: %v", err)
+		}
+
+		var cfg map[string]any
+		if err := yaml.Unmarshal(onlyBadData, &cfg); err != nil {
+			t.Fatalf("解析输出 YAML 失败: %v", err)
+		}
+		proxies, ok := cfg["proxies"].([]any)
+		if !ok {
+			t.Fatalf("proxies 字段类型错误: %#v", cfg["proxies"])
+		}
+		if len(proxies) != 0 {
+			t.Fatalf("全部节点非法时 proxies 应为空, 实际: %#v", proxies)
+		}
+	})
+}
+
+// loadClashWithMihomo 使用项目依赖中的 mihomo（config.Parse，与客户端加载配置走同一解析流程）解析生成的配置，
+// 解析过程会校验代理组成员、空代理组以及 dialer-proxy 引用。
+func loadClashWithMihomo(t *testing.T, data []byte) *mihomoconfig.Config {
+	t.Helper()
+	cfg, err := mihomoconfig.Parse(data)
+	if err != nil {
+		t.Fatalf("mihomo 拒绝加载生成的配置: %v\n%s", err, data)
+	}
+	return cfg
+}
+
+func clashGroupMembers(t *testing.T, data []byte) map[string][]string {
+	t.Helper()
+	var out struct {
+		Groups []struct {
+			Name    string   `yaml:"name"`
+			Proxies []string `yaml:"proxies"`
+		} `yaml:"proxy-groups"`
+	}
+	if err := yaml.Unmarshal(data, &out); err != nil {
+		t.Fatalf("解析输出 YAML 失败: %v", err)
+	}
+	groups := make(map[string][]string, len(out.Groups))
+	for _, g := range out.Groups {
+		groups[g.Name] = g.Proxies
+	}
+	return groups
+}
+
+func TestEncodeClashInvalidSNICleansReferencesAndLoadsInMihomo(t *testing.T) {
+	tempDir := t.TempDir()
+	templatePath := filepath.Join(tempDir, "clash-invalid-sni-refs-template.yaml")
+	template := `mode: rule
+proxies: []
+proxy-groups:
+  - name: Proxy
+    type: select
+    proxies:
+      - Auto
+      - __ALL_PROXIES__
+  - name: Auto
+    type: url-test
+    url: http://www.gstatic.com/generate_204
+    interval: 300
+    proxies:
+      - __ALL_PROXIES__
+  - name: Fixed-Mixed
+    type: select
+    proxies:
+      - Bad-HY2
+      - Good-HY2
+  - name: Fixed-Only-Bad
+    type: select
+    proxies:
+      - Bad-HY2
+  - name: Fixed-Only-Dependent
+    type: select
+    proxies:
+      - Via-Bad
+      - Via-Via-Bad
+rules:
+  - MATCH,Proxy
+`
+	if err := os.WriteFile(templatePath, []byte(template), 0o600); err != nil {
+		t.Fatalf("写入模板失败: %v", err)
+	}
+
+	hy2 := func(name, host, sni string) string {
+		return EncodeHY2URL(HY2{Name: name, Host: host, Port: 443, Password: "secret", Sni: sni})
+	}
+	badSNI := "https://t.me/wangcai2\xc3\xb0\x9F\x87\xc3\xb0\x9F\x87"
+	urls := []Urls{
+		{Url: hy2("Good-HY2", "good.example.com", "example.com")},
+		{Url: hy2("Bad-HY2", "bad.example.com", badSNI)},
+		// 通过 dialer-proxy 依赖非法节点，以及二级依赖
+		{Url: hy2("Via-Bad", "via.example.com", "example.com"), DialerProxyName: "Bad-HY2"},
+		{Url: hy2("Via-Via-Bad", "via2.example.com", "example.com"), DialerProxyName: "Via-Bad"},
+		// 依赖合法节点的 dialer-proxy 保持不变
+		{Url: hy2("Via-Good", "via3.example.com", "example.com"), DialerProxyName: "Good-HY2"},
+	}
+
+	data, err := EncodeClash(urls, OutputConfig{
+		Clash: templatePath,
+		Udp:   true,
+		CustomProxyGroups: []CustomProxyGroup{
+			{Name: "Chain-Mixed", Type: "select", Proxies: []string{"Bad-HY2", "Good-HY2"}},
+			{Name: "Chain-Only-Bad", Type: "url-test", Proxies: []string{"Bad-HY2", "Via-Bad"}},
+		},
+	})
+	if err != nil {
+		t.Fatalf("EncodeClash 失败: %v", err)
+	}
+
+	cfg := loadClashWithMihomo(t, data)
+	for _, name := range []string{"Good-HY2", "Via-Good"} {
+		if _, ok := cfg.Proxies[name]; !ok {
+			t.Fatalf("期望 mihomo 加载节点 %q", name)
+		}
+	}
+	for _, name := range []string{"Bad-HY2", "Via-Bad", "Via-Via-Bad"} {
+		if _, ok := cfg.Proxies[name]; ok {
+			t.Fatalf("节点 %q 应被移除", name)
+		}
+	}
+
+	groups := clashGroupMembers(t, data)
+	want := map[string]string{
+		"Proxy":                "Auto,Good-HY2,Via-Good",
+		"Auto":                 "Good-HY2,Via-Good",
+		"Fixed-Mixed":          "Good-HY2",
+		"Fixed-Only-Bad":       "REJECT",
+		"Fixed-Only-Dependent": "REJECT",
+		"Chain-Mixed":          "Good-HY2",
+		"Chain-Only-Bad":       "REJECT",
+	}
+	for name, members := range want {
+		if got := strings.Join(groups[name], ","); got != members {
+			t.Fatalf("代理组 %q 成员错误: got %q, want %q", name, got, members)
+		}
+	}
+
+	t.Run("all nodes filtered still loads", func(t *testing.T) {
+		allBadTemplate := filepath.Join(tempDir, "clash-all-bad-template.yaml")
+		tpl := `mode: rule
+proxies: []
+proxy-groups:
+  - name: Proxy
+    type: select
+    proxies:
+      - __ALL_PROXIES__
+  - name: Empty
+    type: select
+    proxies: []
+  - name: Fixed
+    type: select
+    proxies:
+      - Bad-HY2
+rules:
+  - MATCH,Proxy
+`
+		if err := os.WriteFile(allBadTemplate, []byte(tpl), 0o600); err != nil {
+			t.Fatalf("写入模板失败: %v", err)
+		}
+		data, err := EncodeClash([]Urls{
+			{Url: hy2("Bad-HY2", "bad.example.com", badSNI)},
+			{Url: hy2("Via-Bad", "via.example.com", "example.com"), DialerProxyName: "Bad-HY2"},
+		}, OutputConfig{
+			Clash:             allBadTemplate,
+			Udp:               true,
+			CustomProxyGroups: []CustomProxyGroup{{Name: "Chain", Type: "select", Proxies: []string{"Via-Bad"}}},
+		})
+		if err != nil {
+			t.Fatalf("全部节点被跳过时 EncodeClash 不应返回错误: %v", err)
+		}
+
+		loadClashWithMihomo(t, data)
+		groups := clashGroupMembers(t, data)
+		for _, name := range []string{"Proxy", "Empty", "Fixed", "Chain"} {
+			if got := strings.Join(groups[name], ","); got != "REJECT" {
+				t.Fatalf("代理组 %q 应以 REJECT 兜底, 实际: %q", name, got)
+			}
+		}
+	})
 }
