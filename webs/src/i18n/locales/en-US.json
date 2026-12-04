@@ -1442,6 +1442,7 @@
       },
       "status": {
         "title": "Runtime status",
+        "retrying": "Waiting to retry",
         "installed": "cloudflared installed",
         "notInstalled": "cloudflared not installed",
         "running": "Running",

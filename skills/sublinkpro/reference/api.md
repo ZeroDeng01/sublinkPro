@@ -775,6 +775,8 @@ All writes are demo-restricted. Demo mode also restricts reads for webhooks, bas
 
 **Cloudflared:** **GET** `/settings/cloudflared` · **POST** `/settings/cloudflared` · **POST** `/settings/cloudflared/start` · **POST** `/settings/cloudflared/stop` · **DELETE** `/settings/cloudflared/token`
 
+These endpoints require a login session. The status payload reports `running` while the connector process is active and `retrying` while an automatic retry is pending. `lastError` retains the latest redacted connector diagnostic. Stopping the connector cancels pending retries and disables automatic startup.
+
 **Sub-Store:** **GET** `/settings/substore` · **POST** `/settings/substore` · **POST** `/settings/substore/test`
 
 ### Proxy gateway (SOCKS5 / HTTP / Mixed)
