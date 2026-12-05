@@ -305,9 +305,11 @@ Service URL:     localhost:8000
 - `已安装 cloudflared`
 - `运行中`
 - `已保存 token：eyJh********...`
-- `运行日志` 中出现 `Registered tunnel connection` 等连接日志
+- 隧道连通后，最近消息会出现 `Registered tunnel connection` 等连接日志
 
 如果希望 SublinkPro 重启后自动连接 Tunnel，打开 **随服务启动自动连接 Tunnel**，然后保存配置。这个开关只使用页面中保存的 token，不支持通过环境变量注入 token。
+
+连接器意外退出时，SublinkPro 会在 5 秒后重试。连续失败时，等待时间逐次翻倍，最长 60 秒。连接器运行满 2 分钟后，重试间隔恢复到 5 秒。如果启动失败并安排了重试，页面会显示 **等待重试**，此时可直接点击 **停止 Cloudflared**。停止后会取消待执行的重试并关闭自动启动。状态页会保留连接器的最近一条报错，脱敏后的详细输出和退出信息可在 SublinkPro 日志中查看。
 
 ---
 

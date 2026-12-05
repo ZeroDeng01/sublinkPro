@@ -3,6 +3,7 @@ package cloudflared
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -20,6 +21,9 @@ const (
 	settingEnabledKey = "cloudflared_enabled"
 	settingTokenKey   = "cloudflared_tunnel_token_encrypted"
 	maxMessageLength  = 2000
+	initialRetryDelay = 5 * time.Second
+	maxRetryDelay     = time.Minute
+	stableRunTime     = 2 * time.Minute
 )
 
 // Config 描述 Cloudflare Tunnel 的持久化配置。
@@ -36,6 +40,7 @@ type Status struct {
 	Path         string `json:"path"`
 	Version      string `json:"version"`
 	Running      bool   `json:"running"`
+	Retrying     bool   `json:"retrying"`
 	Enabled      bool   `json:"enabled"`
 	HasToken     bool   `json:"hasToken"`
 	MaskedToken  string `json:"maskedToken"`
@@ -50,7 +55,7 @@ type Manager struct {
 	cmd         *exec.Cmd
 	cancel      context.CancelFunc
 	done        chan struct{}
-	running     bool
+	retryTimer  *time.Timer
 	stopping    bool
 	lastMessage string
 	lastError   string
@@ -114,7 +119,7 @@ func AutoStart() {
 	if !config.Enabled || !config.HasToken {
 		return
 	}
-	if err := defaultManager.Start(""); err != nil {
+	if err := defaultManager.start("", false); err != nil {
 		utils.Error("[cloudflared] 自动启动失败: %v", err)
 	}
 }
@@ -143,7 +148,8 @@ func (m *Manager) Status() Status {
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	status.Running = m.running
+	status.Running = m.cmd != nil
+	status.Retrying = m.retryTimer != nil
 	status.LastMessage = m.lastMessage
 	if status.LastError == "" {
 		status.LastError = m.lastError
@@ -157,6 +163,12 @@ func (m *Manager) Start(token string) error {
 }
 
 func (m *Manager) start(token string, persist bool) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.cmd != nil || m.retryTimer != nil {
+		return errors.New("cloudflared 已在运行或等待重试")
+	}
+
 	normalized := normalizeToken(token)
 	if normalized != "" && persist {
 		if err := SaveToken(normalized); err != nil {
@@ -183,51 +195,69 @@ func (m *Manager) start(token string, persist bool) error {
 		return errors.New("请先填写 Cloudflare Tunnel token")
 	}
 
+	m.lastError = ""
+	if err := m.startProcessLocked(config.RawToken, initialRetryDelay); err != nil {
+		m.lastError = redact(err.Error(), config.RawToken)
+		if config.Enabled {
+			m.scheduleRetryLocked(initialRetryDelay)
+		}
+		return errors.New(m.lastError)
+	}
+	return nil
+}
+
+func (m *Manager) startProcessLocked(token string, retryDelay time.Duration) error {
 	path, installed := lookupCloudflared()
 	if !installed {
 		return errors.New("未找到 cloudflared，请先安装 cloudflared 或使用内置 cloudflared 的 Docker 镜像")
 	}
 
-	m.mu.Lock()
-	if m.cmd != nil || m.running {
-		m.mu.Unlock()
-		return errors.New("cloudflared 已在运行")
-	}
-
 	ctx, cancel := context.WithCancel(context.Background())
 	cmd := exec.CommandContext(ctx, path, "tunnel", "--no-autoupdate", "run")
-	cmd.Env = cloudflaredEnv(config.RawToken)
-	stdout, err := cmd.StdoutPipe()
-	if err != nil {
-		cancel()
-		m.mu.Unlock()
-		return err
-	}
-	stderr, err := cmd.StderrPipe()
-	if err != nil {
-		cancel()
-		m.mu.Unlock()
-		return err
-	}
+	cmd.Env = cloudflaredEnv(token)
+	return m.startCommandLocked(cmd, cancel, token, retryDelay)
+}
+
+func (m *Manager) startCommandLocked(cmd *exec.Cmd, cancel context.CancelFunc, token string, retryDelay time.Duration) error {
+	// Drain both streams before recording the exit, including a final partial line.
+	stdout, stdoutWriter := io.Pipe()
+	stderr, stderrWriter := io.Pipe()
+	cmd.Stdout = stdoutWriter
+	cmd.Stderr = stderrWriter
+	cmd.WaitDelay = 2 * time.Second
 	if err := cmd.Start(); err != nil {
 		cancel()
-		m.mu.Unlock()
+		_ = stdoutWriter.Close()
+		_ = stderrWriter.Close()
+		_ = stdout.Close()
+		_ = stderr.Close()
 		return err
 	}
 
 	m.cmd = cmd
 	m.cancel = cancel
 	m.done = make(chan struct{})
-	m.running = true
 	m.stopping = false
 	m.lastMessage = "cloudflared 正在启动"
-	m.lastError = ""
 	done := m.done
-	m.mu.Unlock()
-
-	go m.scanOutput(stdout, false)
-	go m.scanOutput(stderr, true)
-	go m.wait(cmd, done)
+	startedAt := time.Now()
+	var output sync.WaitGroup
+	output.Go(func() {
+		defer func() { _ = stdout.Close() }()
+		m.scanOutput(stdout, token, false)
+	})
+	output.Go(func() {
+		defer func() { _ = stderr.Close() }()
+		m.scanOutput(stderr, token, true)
+	})
+	go func() {
+		err := cmd.Wait()
+		_ = stdoutWriter.Close()
+		_ = stderrWriter.Close()
+		output.Wait()
+		cancel()
+		m.processExited(done, err, token, startedAt, retryDelay)
+	}()
 	return nil
 }
 
@@ -242,14 +272,18 @@ func (m *Manager) Shutdown() error {
 }
 
 func (m *Manager) stop(disableAutostart bool) error {
+	m.mu.Lock()
 	if disableAutostart {
 		if err := SaveEnabled(false); err != nil {
+			m.mu.Unlock()
 			return err
 		}
 	}
-
-	m.mu.Lock()
-	if m.cmd == nil || !m.running {
+	if m.retryTimer != nil {
+		m.retryTimer.Stop()
+		m.retryTimer = nil
+	}
+	if m.cmd == nil {
 		m.lastMessage = "cloudflared 未运行"
 		m.mu.Unlock()
 		return nil
@@ -284,53 +318,135 @@ func (m *Manager) stop(disableAutostart bool) error {
 	}
 }
 
-func (m *Manager) wait(cmd *exec.Cmd, done chan struct{}) {
-	err := cmd.Wait()
+func (m *Manager) processExited(done chan struct{}, err error, token string, startedAt time.Time, retryDelay time.Duration) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.cmd == cmd {
-		m.cmd = nil
-		m.cancel = nil
-		m.running = false
-		if err != nil && !m.stopping {
-			m.lastError = m.redact(truncateMessage(err.Error()))
-			m.lastMessage = "cloudflared 异常退出"
-		} else {
-			m.lastMessage = "cloudflared 已停止"
-		}
+	defer close(done)
+	m.cmd = nil
+	m.cancel = nil
+	m.done = nil
+	if m.stopping {
+		m.lastMessage = "cloudflared 已停止"
 		m.stopping = false
+		return
 	}
-	close(done)
+	exitMessage := "cloudflared 意外退出，退出码 0"
+	if err != nil {
+		exitMessage = redact(err.Error(), token)
+	}
+	utils.Error("[cloudflared] %s", exitMessage)
+	if m.lastError == "" {
+		m.lastError = exitMessage
+	}
+	if time.Since(startedAt) >= stableRunTime {
+		retryDelay = initialRetryDelay
+	}
+	m.scheduleRetryLocked(retryDelay)
 }
 
-func (m *Manager) scanOutput(reader io.Reader, isError bool) {
+func (m *Manager) scheduleRetryLocked(delay time.Duration) {
+	m.lastMessage = fmt.Sprintf("cloudflared 将在 %s 后重试", delay)
+	var timer *time.Timer
+	timer = time.AfterFunc(delay, func() {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		if m.retryTimer != timer {
+			return
+		}
+		m.retryTimer = nil
+
+		config, err := LoadConfig()
+		if err == nil && (!config.Enabled || !config.HasToken) {
+			m.lastMessage = "cloudflared 已停止"
+			return
+		}
+		nextDelay := min(delay*2, maxRetryDelay)
+		if err == nil {
+			err = m.startProcessLocked(config.RawToken, nextDelay)
+		}
+		if err != nil {
+			message := redact(err.Error(), config.RawToken)
+			utils.Error("[cloudflared] 重试失败: %s", message)
+			if m.lastError == "" {
+				m.lastError = message
+			}
+			m.scheduleRetryLocked(nextDelay)
+		}
+	})
+	m.retryTimer = timer
+}
+
+func (m *Manager) scanOutput(reader io.Reader, token string, stderr bool) {
 	scanner := bufio.NewScanner(reader)
-	scanner.Buffer(make([]byte, 1024), 64*1024)
+	scanner.Buffer(make([]byte, 64*1024), 64*1024)
 	for scanner.Scan() {
-		message := m.redact(truncateMessage(scanner.Text()))
+		message := redact(scanner.Text(), token)
 		if message == "" {
 			continue
 		}
-		m.mu.Lock()
-		if isError {
-			m.lastError = message
-		} else {
-			m.lastMessage = message
+		// cloudflared writes ordinary structured logs to stderr as well.
+		level := connectorLogLevel(message)
+		switch level {
+		case "trace", "debug":
+			continue
+		case "", "error", "fatal", "panic":
+			if level != "" || stderr {
+				m.mu.Lock()
+				m.lastError = truncateMessage(message)
+				m.mu.Unlock()
+				utils.Error("[cloudflared] %s", message)
+				continue
+			}
 		}
+		m.mu.Lock()
+		m.lastMessage = truncateMessage(message)
 		m.mu.Unlock()
+		if level == "warn" {
+			utils.Warn("[cloudflared] %s", message)
+		} else {
+			utils.Info("[cloudflared] %s", message)
+		}
+	}
+	if err := scanner.Err(); err != nil {
+		utils.Warn("[cloudflared] 读取日志失败: %v", err)
+		_, _ = io.Copy(io.Discard, reader)
 	}
 }
 
-func (m *Manager) redact(message string) string {
-	redacted := message
-	config, err := LoadConfig()
-	if err == nil && strings.TrimSpace(config.RawToken) != "" {
-		redacted = strings.ReplaceAll(redacted, config.RawToken, "[REDACTED]")
+func connectorLogLevel(message string) string {
+	if strings.HasPrefix(message, "{") {
+		var entry struct {
+			Level string `json:"level"`
+		}
+		if json.Unmarshal([]byte(message), &entry) == nil {
+			return entry.Level
+		}
 	}
-	for _, marker := range []string{"TUNNEL_TOKEN="} {
-		redacted = redactAssignment(redacted, marker)
+	_, rest, _ := strings.Cut(message, " ")
+	level, _, _ := strings.Cut(rest, " ")
+	switch level {
+	case "TRC":
+		return "trace"
+	case "DBG":
+		return "debug"
+	case "INF":
+		return "info"
+	case "WRN":
+		return "warn"
+	case "ERR":
+		return "error"
+	case "FTL", "PNC":
+		return "fatal"
+	default:
+		return ""
 	}
-	return redacted
+}
+
+func redact(message, token string) string {
+	if token != "" {
+		message = strings.ReplaceAll(message, token, "[REDACTED]")
+	}
+	return redactAssignment(message, "TUNNEL_TOKEN=")
 }
 
 func cloudflaredEnv(token string) []string {
