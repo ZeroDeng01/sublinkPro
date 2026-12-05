@@ -59,6 +59,15 @@ const subscription = {
       breadcrumbs: true
     },
     {
+      id: 'rule-providers',
+      title: 'Rule Providers',
+      titleKey: 'navigation.items.ruleProviders',
+      type: 'item',
+      url: '/subscription/rule-providers',
+      icon: IconListCheck,
+      breadcrumbs: true
+    },
+    {
       id: 'templates',
       title: 'Templates',
       titleKey: 'navigation.items.templates',

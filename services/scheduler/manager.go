@@ -108,6 +108,10 @@ func (sm *SchedulerManager) LoadFromDatabase() error {
 		utils.Warn("加载独立检测任务失败: %v", err)
 	}
 
+	if err := sm.StartRuleProviderRefreshTask(); err != nil {
+		utils.Error("创建规则集定时刷新任务失败: %v", err)
+	}
+
 	// 启动 Host 过期清理任务
 	if err := sm.StartHostCleanupTask(); err != nil {
 		utils.Error("创建Host过期清理任务失败: %v", err)
