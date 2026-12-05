@@ -14,6 +14,8 @@ type RuleProvider struct {
 	RemoteURL      string `json:"remote_url"`
 	RefreshMinutes int    `json:"refresh_minutes"`
 	Content        string `json:"content"`
+	ContentKind    string `json:"content_kind" gorm:"size:16;not null;default:text"`
+	BinaryContent  []byte `json:"-"`
 	// 空的手工规则也是有效文件，需与首次抓取失败、尚无缓存的远程规则区分。
 	ContentAvailable bool       `json:"content_available"`
 	Size             int64      `json:"size"`
@@ -25,7 +27,7 @@ type RuleProvider struct {
 
 func ListRuleProviders() ([]RuleProvider, error) {
 	rows := []RuleProvider{}
-	err := database.DB.Omit("content").Order("name ASC").Find(&rows).Error
+	err := database.DB.Omit("content", "binary_content").Order("name ASC").Find(&rows).Error
 	return rows, err
 }
 

@@ -1,8 +1,10 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -26,6 +28,7 @@ func TestRuleProviderPublicDownload(t *testing.T) {
 	for _, row := range []models.RuleProvider{
 		{Name: "rules.yaml", Source: "manual", Content: "payload:\n  - example.com\n", ContentAvailable: true},
 		{Name: "empty.txt", Source: "manual", ContentAvailable: true},
+		{Name: "untrusted.js", Source: "manual", Content: "<script>window.ruleFileExecuted=true</script>", ContentAvailable: true},
 		{Name: "pending.yaml", Source: "remote"},
 	} {
 		if err := database.DB.Create(&row).Error; err != nil {
@@ -46,6 +49,10 @@ func TestRuleProviderPublicDownload(t *testing.T) {
 	}
 	if response.Header().Get("Content-Type") != "text/plain; charset=utf-8" || response.Header().Get("X-Content-Type-Options") != "nosniff" {
 		t.Fatal("规则内容必须以不可嗅探的纯文本返回")
+	}
+	script := get(http.MethodGet, "/ruleset/untrusted.js")
+	if script.Code != 200 || script.Header().Get("Content-Type") != "text/plain; charset=utf-8" || script.Header().Get("X-Content-Type-Options") != "nosniff" || script.Header().Get("Content-Security-Policy") != "default-src 'none'; sandbox" {
+		t.Fatal("脚本后缀的规则也只能按受限纯文本返回，不能作为同源脚本执行")
 	}
 	head := get(http.MethodHead, "/ruleset/rules.yaml")
 	if head.Code != 200 || head.Body.Len() != 0 {
@@ -112,5 +119,112 @@ func TestRuleProviderProxyConfigurationAPI(t *testing.T) {
 	}
 	if r := request("PUT", `{"server":""}`); r.Code != 200 || r.Data.Server != "" {
 		t.Fatalf("不能关闭代理: %+v", r)
+	}
+}
+
+func TestRuleProviderBinaryUploadAndDownload(t *testing.T) {
+	old := database.DB
+	database.DB = testutil.OpenMemoryDB(t, t.Name())
+	t.Cleanup(func() { database.DB = old })
+	if err := database.DB.AutoMigrate(&models.RuleProvider{}); err != nil {
+		t.Fatal(err)
+	}
+	router := gin.New()
+	router.POST("/api/v1/rule-providers/add", RuleProviderSave)
+	router.POST("/api/v1/rule-providers/update", RuleProviderSave)
+	router.GET("/ruleset/:name", RuleProviderDownload)
+	router.HEAD("/ruleset/:name", RuleProviderDownload)
+	request := func(path string, metadata models.RuleProvider, content []byte) (int, models.RuleProvider) {
+		t.Helper()
+		encoded, err := json.Marshal(metadata)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var body bytes.Buffer
+		contentType := "application/json"
+		if content == nil {
+			body.Write(encoded)
+		} else {
+			writer := multipart.NewWriter(&body)
+			if err := writer.WriteField("metadata", string(encoded)); err != nil {
+				t.Fatal(err)
+			}
+			file, err := writer.CreateFormFile("file", metadata.Name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := file.Write(content); err != nil {
+				t.Fatal(err)
+			}
+			if err := writer.Close(); err != nil {
+				t.Fatal(err)
+			}
+			contentType = writer.FormDataContentType()
+		}
+		req := httptest.NewRequestWithContext(context.Background(), http.MethodPost, path, &body)
+		req.Header.Set("Content-Type", contentType)
+		recorder := httptest.NewRecorder()
+		router.ServeHTTP(recorder, req)
+		var response struct {
+			Code int
+			Data models.RuleProvider
+		}
+		if err := json.Unmarshal(recorder.Body.Bytes(), &response); err != nil {
+			t.Fatal(err)
+		}
+		if bytes.Contains(recorder.Body.Bytes(), []byte("binary_content")) || response.Data.Content != "" {
+			t.Fatal("二进制正文不应进入JSON响应")
+		}
+		return response.Code, response.Data
+	}
+	original := []byte{0x4d, 0x52, 0x53, 0, 0xff, 0xfe, 0x80, 0x0a}
+	metadata := models.RuleProvider{Name: "binary.mrs", Source: "manual", ContentKind: "binary"}
+	if code, _ := request("/api/v1/rule-providers/add", metadata, nil); code == 200 {
+		t.Fatal("新二进制规则必须上传文件")
+	}
+	code, row := request("/api/v1/rule-providers/add", metadata, original)
+	if code != 200 || row.Size != int64(len(original)) || !row.ContentAvailable {
+		t.Fatalf("上传二进制失败: code=%d row=%+v", code, row)
+	}
+	row.DisplayName = "修改备注，保留原文件"
+	if code, _ := request("/api/v1/rule-providers/update", row, nil); code != 200 {
+		t.Fatal("只修改元数据应保留原文件")
+	}
+	get := func(method string, modifiedSince string) *httptest.ResponseRecorder {
+		req := httptest.NewRequestWithContext(context.Background(), method, "/ruleset/binary.mrs", nil)
+		if modifiedSince != "" {
+			req.Header.Set("If-Modified-Since", modifiedSince)
+		}
+		recorder := httptest.NewRecorder()
+		router.ServeHTTP(recorder, req)
+		return recorder
+	}
+	response := get(http.MethodGet, "")
+	if response.Code != 200 || !bytes.Equal(response.Body.Bytes(), original) || response.Header().Get("Content-Type") != "application/octet-stream" {
+		t.Fatal("二进制下载必须原字节返回")
+	}
+	if response.Header().Get("Content-Disposition") != `attachment; filename="binary.mrs"` || response.Header().Get("Content-Security-Policy") != "default-src 'none'; sandbox" || response.Header().Get("X-Content-Type-Options") != "nosniff" {
+		t.Fatal("托管二进制必须强制下载且禁止嗅探和网页执行")
+	}
+	if head := get(http.MethodHead, ""); head.Code != 200 || head.Body.Len() != 0 {
+		t.Fatal("二进制HEAD不应返回正文")
+	}
+	if cached := get(http.MethodGet, response.Header().Get("Last-Modified")); cached.Code != 304 {
+		t.Fatal("二进制应支持条件下载")
+	}
+	for _, invalid := range [][]byte{{}, bytes.Repeat([]byte{0xff}, (4<<20)+1)} {
+		if code, _ := request("/api/v1/rule-providers/update", row, invalid); code == 200 {
+			t.Fatal("不应允许空文件或超大文件")
+		}
+		if got := get(http.MethodGet, ""); !bytes.Equal(got.Body.Bytes(), original) {
+			t.Fatal("上传失败不得破坏旧文件")
+		}
+	}
+	replacement := bytes.Repeat([]byte{0xff}, 4<<20)
+	if code, _ := request("/api/v1/rule-providers/update", row, replacement); code != 200 {
+		t.Fatal("应允许4MiB文件替换")
+	}
+	if got := get(http.MethodGet, ""); !bytes.Equal(got.Body.Bytes(), replacement) {
+		t.Fatal("替换文件未原字节保存")
 	}
 }

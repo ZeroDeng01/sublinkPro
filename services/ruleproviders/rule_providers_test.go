@@ -1,6 +1,7 @@
 package ruleproviders
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -203,5 +204,80 @@ func TestSaveRemoteDoesNotOverwriteRefreshedContent(t *testing.T) {
 	}
 	if saved.RemoteURL != row.RemoteURL || saved.LastFetchError == "" {
 		t.Fatalf("新配置和本轮抓取失败状态未保存: %+v", saved)
+	}
+}
+
+func TestBinaryRemoteRefreshAndFormatChanges(t *testing.T) {
+	setupRuleProviders(t)
+	original := []byte{0x4d, 0x52, 0x53, 0, 0xff, 0xfe, 0x80}
+	row, err := Save(context.Background(), models.RuleProvider{Name: "remote.mrs", Source: "manual", ContentKind: "binary", BinaryContent: original})
+	if err != nil {
+		t.Fatal(err)
+	}
+	row.Source, row.RemoteURL, row.RefreshMinutes = "remote", "https://raw.githubusercontent.com/owner/repo/main/rules.mrs", 5
+	if err := database.DB.Save(&row).Error; err != nil {
+		t.Fatal(err)
+	}
+	replacement := []byte{0xff, 0x80, 0, 0x41}
+	body := replacement
+	client := &http.Client{Transport: testTransport(func(_ *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(bytes.NewReader(body))}, nil
+	})}
+	for _, server := range []string{"", proxyPresets[1], "auto"} {
+		if _, err := SetProxyServer(server); err != nil {
+			t.Fatal(err)
+		}
+		if err := refresh(context.Background(), row.ID, client); err != nil {
+			t.Fatalf("二进制抓取失败，代理=%q: %v", server, err)
+		}
+		saved, err := models.GetRuleProvider(row.ID)
+		if err != nil || !bytes.Equal(saved.BinaryContent, replacement) || saved.Content != "" || saved.Size != int64(len(replacement)) {
+			t.Fatalf("二进制抓取损坏: %+v %v", saved, err)
+		}
+	}
+	body = []byte("<html>proxy failure</html>")
+	if err := refresh(context.Background(), row.ID, client); err == nil {
+		t.Fatal("二进制抓取也必须拒绝代理HTML错误页")
+	}
+	saved, err := models.GetRuleProvider(row.ID)
+	if err != nil || !bytes.Equal(saved.BinaryContent, replacement) || saved.LastFetchError == "" {
+		t.Fatal("抓取失败应保留二进制缓存及错误")
+	}
+	// 变更远程格式失败时，原文件与原格式必须一起保留。
+	saved.ContentKind, saved.RemoteURL = "text", "http://127.0.0.1/blocked"
+	if _, err := Save(context.Background(), saved); err == nil {
+		t.Fatal("格式切换抓取失败不应保存新格式")
+	}
+	unchanged, err := models.GetRuleProvider(row.ID)
+	if err != nil || unchanged.ContentKind != "binary" || unchanged.RemoteURL != row.RemoteURL || !bytes.Equal(unchanged.BinaryContent, replacement) {
+		t.Fatal("格式切换失败破坏了旧配置或文件")
+	}
+	unchanged.Source, unchanged.ContentKind, unchanged.Content = "manual", "text", "payload:\n  - example.org\n"
+	unchanged.BinaryContent = nil
+	text, err := Save(context.Background(), unchanged)
+	if err != nil || len(text.BinaryContent) != 0 || text.Content != unchanged.Content {
+		t.Fatal("切换文本后应删除二进制正文")
+	}
+	text.ContentKind, text.BinaryContent = "binary", original
+	binary, err := Save(context.Background(), text)
+	if err != nil || binary.Content != "" || !bytes.Equal(binary.BinaryContent, original) {
+		t.Fatal("切换二进制后应删除文本正文")
+	}
+}
+
+func TestRemoteContentSizeAndEncoding(t *testing.T) {
+	body := []byte{0xff, 0x80, 0}
+	client := &http.Client{Transport: testTransport(func(_ *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(bytes.NewReader(body))}, nil
+	})}
+	if _, err := fetchContent(context.Background(), client, "https://rules.example/file", false, "text"); err == nil {
+		t.Fatal("文本抓取仍须拒绝非UTF8内容")
+	}
+	for _, size := range []int{0, MaxContentBytes, MaxContentBytes + 1} {
+		body = bytes.Repeat([]byte{0xff}, size)
+		_, err := fetchContent(context.Background(), client, "https://rules.example/file", false, "binary")
+		if (err == nil) != (size == MaxContentBytes) {
+			t.Fatalf("二进制大小限制错误: size=%d err=%v", size, err)
+		}
 	}
 }

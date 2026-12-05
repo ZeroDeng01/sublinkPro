@@ -121,8 +121,8 @@ func TestAutoProxyUsesValidTextWithBoundedConcurrency(t *testing.T) {
 		}
 		return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(body))}, nil
 	})}
-	body, err := fetch(context.Background(), client, "https://raw.githubusercontent.com/owner/repo/main/rules.yaml")
-	if err != nil || body != "payload:\n  - example.com\n" {
+	body, err := fetch(context.Background(), client, "https://raw.githubusercontent.com/owner/repo/main/rules.yaml", "text")
+	if err != nil || string(body) != "payload:\n  - example.com\n" {
 		t.Fatalf("自动代理未取到有效正文: %q %v", body, err)
 	}
 	if direct.Load() != 0 || peak.Load() > 4 {
@@ -146,7 +146,7 @@ func TestAutoProxyHonorsCancellationAndDoesNotFallBack(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
 	defer cancel()
 	started := time.Now()
-	_, err := fetch(ctx, client, "https://raw.githubusercontent.com/owner/repo/main/rules.yaml")
+	_, err := fetch(ctx, client, "https://raw.githubusercontent.com/owner/repo/main/rules.yaml", "text")
 	if err == nil || time.Since(started) > time.Second || direct.Load() != 0 {
 		t.Fatalf("取消或直连策略错误: %v direct=%d", err, direct.Load())
 	}
@@ -169,7 +169,7 @@ func TestProxyProbeAndOrdinarySources(t *testing.T) {
 	if err := database.DB.Migrator().DropTable(&models.SystemSetting{}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := fetch(context.Background(), client, "https://rules.example/rules.list"); err != nil {
+	if _, err := fetch(context.Background(), client, "https://rules.example/rules.list", "text"); err != nil {
 		t.Fatalf("普通源不应被代理设置失败影响: %v", err)
 	}
 }

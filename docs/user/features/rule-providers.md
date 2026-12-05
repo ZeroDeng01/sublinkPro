@@ -14,7 +14,15 @@ Open **Rule providers** and choose **New rule provider**. The filename determine
 - **Remote**: enter an HTTP(S) source URL and a refresh interval. Saving fetches the source immediately; subsequent updates run on that interval. You can also refresh one record at any time. The minimum interval is 5 minutes.
 - **Source URL**: enter the original HTTP(S) URL or a CDN URL. GitHub files can use the fetch-proxy setting below. Loopback, private-network and cloud-metadata destinations are rejected; redirect destinations are checked as well.
 
-Content must be UTF-8 text and at most 4 MiB. Manual files may be empty; an empty remote response is a fetch failure. The list shows each record's source, size, update time and latest fetch error. Editing, individual refreshes and deletion are dashboard actions. The scheduler checks for due updates once per minute; failed attempts also wait for the configured interval before the next due check.
+Choose **Text** or **Binary / MRS** as the content type. Existing records default to text. Text remains UTF-8 and limited to 4 MiB. Binary files are hosted as original bytes, not converted to MRS or another format, and are served as `application/octet-stream`; the same 4 MiB limit applies.
+
+File imports and remote URLs suggest a content type from known suffixes: `.mrs` selects binary; `.txt`, `.yaml`, `.ini`, `.conf`, `.rules`, `.sgmodule`, `.pac` and other known text suffixes select text. URL queries and fragments are ignored. Unknown suffixes keep your selection, and you can override the suggestion manually. Suffixes are only a convenience: the server does not trust file extensions. Text imports reject invalid UTF-8; scripts and HTML are never executed or rendered.
+
+Manual binary edits retain the existing file unless a replacement is selected. Remote binary providers fetch their source directly without a local upload. Binary files must not be empty. Changing a remote provider’s content type fetches the new format before updating the record; failure leaves both its configuration and cached content unchanged.
+
+Manual text files may be empty; an empty remote response is a fetch failure. The list shows each record's source, size, update time and latest fetch error. Editing, individual refreshes and deletion are dashboard actions. The scheduler checks for due updates once per minute; failed attempts also wait for the configured interval before the next due check.
+
+Files are stored without execution or extraction. Binary downloads use `Content-Disposition: attachment`; all downloads use `X-Content-Type-Options: nosniff` and a sandboxed Content Security Policy. These controls do not scan files for malware.
 
 ## Refresh all remote providers
 
@@ -27,7 +35,7 @@ When the operation completes, review the success and failure counts and the reas
 Choose a mode under **GitHub fetch proxy**. Changes are saved automatically:
 
 - **No proxy (direct)**: the default; request the source URL directly.
-- **Select an available server automatically**: try the built-in accelerators and use the first valid text result.
+- **Select an available server automatically**: try the built-in accelerators and use the first valid result.
 - **A specific accelerator**: use only that server. A failure is reported without silently trying other servers or a direct connection.
 
 Choose **Test availability** to see each built-in server's connectivity and latency for a fixed public GitHub test file. Passing the test does not guarantee access to every repository file; check each provider's actual refresh result.

@@ -4606,7 +4606,7 @@
     "remoteURL": "Remote rule URL",
     "remoteHint": "HTTP(S) and CDN URLs (such as jsDelivr) are supported. Local and private network addresses are not allowed.",
     "interval": "Automatic update interval (minutes, minimum 5)",
-    "import": "Import text file",
+    "import": "Import file",
     "cachedContent": "Cached content (read-only)",
     "content": "Rule content",
     "cancel": "Cancel",
@@ -4639,6 +4639,14 @@
       "available": "Available",
       "unavailable": "Unavailable",
       "ms": "{{ms}} ms"
-    }
+    },
+    "contentKind": "Content type",
+    "text": "Text",
+    "binary": "Binary / MRS",
+    "fileRequired": "Choose a binary file to publish.",
+    "keepFile": "Keep the existing file unless you select a replacement.",
+    "invalidUTF8": "This file is not valid UTF-8 text. Choose binary to upload its original bytes.",
+    "emptyFile": "Binary files must not be empty.",
+    "fileTooLarge": "Files must be at most 4 MiB."
   }
 }

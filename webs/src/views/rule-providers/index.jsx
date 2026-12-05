@@ -49,12 +49,59 @@ import { copyText } from 'utils/clipboard';
 import { formatDateTime, formatNumber } from 'i18n/locales';
 import GitHubProxySettings from './components/GitHubProxySettings';
 
+function inferContentKind(value) {
+  let path = value;
+  if (/^https?:/i.test(value)) {
+    try {
+      path = new URL(value).pathname;
+    } catch {
+      return null;
+    }
+  }
+  const extension = path.split('.').pop().toLowerCase();
+  if (extension === 'mrs') return 'binary';
+  return [
+    'txt',
+    'yaml',
+    'yml',
+    'json',
+    'js',
+    'list',
+    'conf',
+    'ini',
+    'csv',
+    'toml',
+    'xml',
+    'md',
+    'html',
+    'htm',
+    'css',
+    'cfg',
+    'config',
+    'jsonc',
+    'json5',
+    'pac',
+    'sgmodule',
+    'module',
+    'plugin',
+    'snippet',
+    'rule',
+    'rules',
+    'ruleset',
+    'properties',
+    'hosts'
+  ].includes(extension)
+    ? 'text'
+    : null;
+}
+
 const newForm = () => ({
   name: '',
   display_name: '',
   source: 'remote',
   remote_url: '',
   refresh_minutes: 360,
+  content_kind: 'text',
   content: ''
 });
 
@@ -105,7 +152,11 @@ export default function RuleProvidersPage() {
     setFormError('');
     try {
       const response = await getRuleProvider(item.id);
-      setForm(response.data);
+      setForm({
+        ...response.data,
+        content_kind: response.data.content_kind || 'text',
+        original_kind: response.data.content_kind || 'text'
+      });
     } catch (err) {
       setNotice({ severity: 'error', text: err.message });
     } finally {
@@ -119,8 +170,24 @@ export default function RuleProvidersPage() {
     setFormError('');
     try {
       const payload = { ...form, refresh_minutes: form.source === 'remote' ? Number(form.refresh_minutes) : 0 };
-      if (form.source === 'remote') delete payload.content;
-      const response = await (form.id ? updateRuleProvider(payload) : addRuleProvider(payload));
+      delete payload.file;
+      delete payload.original_kind;
+      if (form.source === 'remote' || form.content_kind === 'binary') delete payload.content;
+      if (
+        form.source === 'manual' &&
+        form.content_kind === 'binary' &&
+        !form.file &&
+        (!form.id || form.original_kind !== 'binary' || form.content_available === false)
+      ) {
+        throw new Error(t('ruleProviders.fileRequired'));
+      }
+      let data = payload;
+      if (form.source === 'manual' && form.content_kind === 'binary' && form.file) {
+        data = new FormData();
+        data.append('metadata', JSON.stringify(payload));
+        data.append('file', form.file);
+      }
+      const response = await (form.id ? updateRuleProvider(data) : addRuleProvider(data));
       const fetchError = response.data.last_fetch_error;
       setForm(null);
       setNotice({
@@ -183,8 +250,22 @@ export default function RuleProvidersPage() {
     event.target.value = '';
     if (!file) return;
     try {
-      const content = await file.text();
-      setForm((value) => ({ ...value, content, name: value.name || file.name }));
+      if (file.size > 4 * 1024 * 1024) throw new Error(t('ruleProviders.fileTooLarge'));
+      setFormError('');
+      const kind = inferContentKind(file.name) || form.content_kind;
+      if (kind === 'binary') {
+        if (!file.size) throw new Error(t('ruleProviders.emptyFile'));
+        setForm((value) => ({ ...value, content_kind: 'binary', file, content: '', name: value.name || file.name }));
+        return;
+      }
+      const bytes = await file.arrayBuffer();
+      let content;
+      try {
+        content = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+      } catch {
+        throw new Error(t('ruleProviders.invalidUTF8'));
+      }
+      setForm((value) => ({ ...value, content_kind: 'text', file: null, content, name: value.name || file.name }));
     } catch (err) {
       setFormError(err.message);
     }
@@ -225,6 +306,7 @@ export default function RuleProvidersPage() {
 
   const renderLinks = (item) => (
     <Stack spacing={0.5} sx={{ minWidth: 0 }}>
+      {item.content_kind === 'binary' && <Chip size="small" label={t('ruleProviders.binary')} sx={{ alignSelf: 'flex-start' }} />}
       {item.source === 'remote' && (
         <Stack direction="row" alignItems="center" spacing={0.5}>
           <Typography variant="caption" color="text.secondary" sx={{ flexShrink: 0 }}>
@@ -501,23 +583,48 @@ export default function RuleProvidersPage() {
                   />
                 )}
               </Stack>
+              <TextField
+                select
+                label={t('ruleProviders.contentKind')}
+                value={form.content_kind}
+                onChange={(event) => setForm((value) => ({ ...value, content_kind: event.target.value, content: '', file: null }))}
+              >
+                <MenuItem value="text">{t('ruleProviders.text')}</MenuItem>
+                <MenuItem value="binary">{t('ruleProviders.binary')}</MenuItem>
+              </TextField>
               {form.source === 'remote' && (
                 <TextField
                   required
                   type="url"
                   label={t('ruleProviders.remoteURL')}
                   value={form.remote_url}
-                  onChange={updateField('remote_url')}
+                  onChange={(event) => {
+                    const remote_url = event.target.value;
+                    setForm((value) => {
+                      const inferred = inferContentKind(remote_url);
+                      const previous = inferContentKind(value.remote_url);
+                      return { ...value, remote_url, content_kind: inferred && inferred !== previous ? inferred : value.content_kind };
+                    });
+                  }}
                   helperText={t('ruleProviders.remoteHint')}
                 />
               )}
               {form.source === 'manual' && (
                 <Button component="label" variant="outlined" startIcon={<UploadFileIcon />} sx={{ alignSelf: 'flex-start' }}>
                   {t('ruleProviders.import')}
-                  <input hidden type="file" accept=".yaml,.yml,.txt,.list" onChange={importFile} />
+                  <input hidden type="file" onChange={importFile} />
                 </Button>
               )}
-              {(form.source === 'manual' || form.id) && (
+              {form.content_kind === 'binary' && form.source === 'manual' && (
+                <Typography color="text.secondary">
+                  {form.file
+                    ? `${form.file.name} · ${formatNumber(form.file.size, language, { style: 'unit', unit: 'byte', unitDisplay: 'short' })}`
+                    : form.id && form.original_kind === 'binary' && form.content_available !== false
+                      ? `${form.name} · ${formatNumber(form.size, language, { style: 'unit', unit: 'byte', unitDisplay: 'short' })} — ${t('ruleProviders.keepFile')}`
+                      : t('ruleProviders.fileRequired')}
+                </Typography>
+              )}
+              {form.content_kind === 'text' && (form.source === 'manual' || form.id) && (
                 <TextField
                   multiline
                   minRows={10}

@@ -46,10 +46,17 @@ func validate(row *models.RuleProvider) error {
 	if len(row.DisplayName) > 128 {
 		return errors.New("显示名称过长")
 	}
+	if row.ContentKind != "text" && row.ContentKind != "binary" {
+		return errors.New("内容类型必须是text或binary")
+	}
 	switch row.Source {
 	case "manual":
 		row.RemoteURL, row.RefreshMinutes = "", 0
-		if len(row.Content) > MaxContentBytes || !utf8.ValidString(row.Content) {
+		if row.ContentKind == "binary" {
+			if row.BinaryContent != nil && (len(row.BinaryContent) == 0 || len(row.BinaryContent) > MaxContentBytes) {
+				return errors.New("二进制文件不能为空且不超过4 MiB")
+			}
+		} else if len(row.Content) > MaxContentBytes || !utf8.ValidString(row.Content) {
 			return errors.New("规则内容必须是UTF-8文本且不超过4 MiB")
 		}
 	case "remote":
@@ -119,45 +126,59 @@ func newHTTPClient() *http.Client {
 	}}
 }
 
-func fetchContent(ctx context.Context, client *http.Client, raw string, rejectHTML bool) (string, error) {
+func fetchContent(ctx context.Context, client *http.Client, raw string, rejectHTML bool, kind string) ([]byte, error) {
 	if _, err := parseRemoteURL(raw); err != nil {
-		return "", err
+		return nil, err
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, raw, nil)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	req.Header.Set("User-Agent", "SublinkPro")
 	resp, err := client.Do(req)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("远程服务器返回HTTP %d", resp.StatusCode)
+		return nil, fmt.Errorf("远程服务器返回HTTP %d", resp.StatusCode)
 	}
 	contentType := strings.ToLower(resp.Header.Get("Content-Type"))
 	if rejectHTML && (strings.HasPrefix(contentType, "text/html") || strings.HasPrefix(contentType, "application/xhtml+xml")) {
-		return "", errors.New("GitHub抓取返回了HTML网页，不是规则文件")
+		return nil, errors.New("GitHub抓取返回了HTML网页，不是规则文件")
 	}
 	b, err := io.ReadAll(io.LimitReader(resp.Body, MaxContentBytes+1))
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	if len(b) > MaxContentBytes || !utf8.Valid(b) {
-		return "", errors.New("远程规则必须为UTF-8文本且不超过4 MiB")
+	if len(b) > MaxContentBytes {
+		return nil, errors.New("远程规则不能超过4 MiB")
+	}
+	if kind != "binary" && !utf8.Valid(b) {
+		return nil, errors.New("远程文本规则必须为UTF-8")
 	}
 	if len(b) == 0 {
-		return "", errors.New("远程规则内容为空")
+		return nil, errors.New("远程规则内容为空")
 	}
-	content := string(b)
-	if rejectHTML && htmlPage(content) {
-		return "", errors.New("GitHub抓取返回了HTML网页，不是规则文件")
+	if rejectHTML && htmlPage(string(b)) {
+		return nil, errors.New("GitHub抓取返回了HTML网页，不是规则文件")
 	}
-	return content, nil
+	return b, nil
 }
 
 func Save(ctx context.Context, row models.RuleProvider) (models.RuleProvider, error) {
+	var old models.RuleProvider
+	if row.ID != 0 {
+		if err := database.DB.Omit("content", "binary_content").First(&old, row.ID).Error; err != nil {
+			return row, err
+		}
+	}
+	if row.ContentKind == "" {
+		row.ContentKind = old.ContentKind
+		if row.ContentKind == "" {
+			row.ContentKind = "text"
+		}
+	}
 	if err := validate(&row); err != nil {
 		return row, err
 	}
@@ -168,14 +189,32 @@ func Save(ctx context.Context, row models.RuleProvider) (models.RuleProvider, er
 	if count > 0 {
 		return row, errors.New("文件名已被占用")
 	}
+	writeContent := row.Source == "manual"
 	if row.Source == "manual" {
-		row.ContentAvailable = true
-		row.Size = int64(len(row.Content))
-		row.LastFetchAt = nil
-		row.LastFetchError = ""
+		if row.ContentKind == "binary" && row.BinaryContent == nil {
+			if old.ContentKind != "binary" || !old.ContentAvailable {
+				return row, errors.New("请上传二进制文件")
+			}
+			// 只编辑名称等配置时不回写文件，避免把未上传误当成清空正文。
+			writeContent = false
+		} else {
+			setContent(&row, row.BinaryContent)
+		}
+		row.LastFetchAt, row.LastFetchError = nil, ""
+	} else if row.ID != 0 && old.ContentKind != row.ContentKind {
+		// 切换格式必须先取到新文件；失败时保留原格式和缓存，不能把旧文件当成新格式发布。
+		client := newHTTPClient()
+		defer client.CloseIdleConnections()
+		content, err := fetch(ctx, client, row.RemoteURL, row.ContentKind)
+		if err != nil {
+			return row, err
+		}
+		setContent(&row, content)
+		now := time.Now()
+		row.LastFetchAt, row.LastFetchError = &now, ""
+		writeContent = true
 	} else if row.ID == 0 {
-		// 新远程规则的缓存由抓取结果决定，不接收请求中的缓存状态。
-		row.Content, row.Size, row.LastFetchAt, row.LastFetchError, row.ContentAvailable = "", 0, nil, "", false
+		row.Content, row.BinaryContent, row.Size, row.LastFetchAt, row.LastFetchError, row.ContentAvailable = "", nil, 0, nil, "", false
 	}
 	var err error
 	if row.ID == 0 {
@@ -183,17 +222,28 @@ func Save(ctx context.Context, row models.RuleProvider) (models.RuleProvider, er
 		row.CreatedAt, row.UpdatedAt = time.Time{}, time.Time{}
 		err = database.DB.Create(&row).Error
 	} else {
-		columns := []string{"name", "display_name", "source", "remote_url", "refresh_minutes"}
-		// 保存远程配置不回写缓存，避免覆盖并发抓取的结果。
-		if row.Source == "manual" {
-			columns = append(columns, "content", "content_available", "size", "last_fetch_at", "last_fetch_error")
+		columns := []string{"name", "display_name", "source", "remote_url", "refresh_minutes", "content_kind"}
+		if row.Source == "manual" || writeContent {
+			columns = append(columns, "last_fetch_at", "last_fetch_error")
 		}
-		err = database.DB.Model(&models.RuleProvider{}).Where("id = ?", row.ID).Select(columns).Updates(&row).Error
+		// 保存远程配置不回写缓存；手动替换文件或成功切换格式时才写正文。
+		if writeContent {
+			columns = append(columns, "content", "binary_content", "content_available", "size")
+		}
+		query := database.DB.Model(&models.RuleProvider{}).Where("id = ? AND content_kind = ?", row.ID, old.ContentKind)
+		if old.ContentKind != row.ContentKind {
+			query = query.Where("updated_at = ?", old.UpdatedAt)
+		}
+		result := query.Select(columns).Updates(&row)
+		err = result.Error
+		if err == nil && result.RowsAffected == 0 {
+			err = errors.New("规则集已变更，请重新保存")
+		}
 	}
 	if err != nil {
 		return row, err
 	}
-	if row.Source == "remote" {
+	if row.Source == "remote" && !writeContent {
 		if err := Refresh(ctx, row.ID); err != nil {
 			var downloadErr downloadFailure
 			if !errors.As(err, &downloadErr) {
@@ -202,6 +252,21 @@ func Save(ctx context.Context, row models.RuleProvider) (models.RuleProvider, er
 		}
 	}
 	return models.GetRuleProvider(row.ID)
+}
+
+// 两种正文互斥，切换类型时同时清理旧正文，避免残留第二份文件。
+func setContent(row *models.RuleProvider, content []byte) {
+	if row.ContentKind == "binary" {
+		row.BinaryContent, row.Content = content, ""
+		row.Size = int64(len(content))
+	} else {
+		if content != nil {
+			row.Content = string(content)
+		}
+		row.BinaryContent = nil
+		row.Size = int64(len(row.Content))
+	}
+	row.ContentAvailable = true
 }
 
 func Delete(id int) error {
@@ -232,12 +297,13 @@ func refresh(ctx context.Context, id int, client *http.Client) error {
 	if row.Source != "remote" {
 		return errors.New("手工规则集无需远程更新")
 	}
-	content, fetchErr := fetch(ctx, client, row.RemoteURL)
+	content, fetchErr := fetch(ctx, client, row.RemoteURL, row.ContentKind)
 	updates := map[string]any{"last_fetch_error": ""}
 	if fetchErr != nil {
 		updates["last_fetch_error"] = fetchErr.Error()
 	} else {
-		updates["content"], updates["size"], updates["last_fetch_at"], updates["content_available"] = content, len(content), time.Now(), true
+		setContent(&row, content)
+		updates["content"], updates["binary_content"], updates["size"], updates["last_fetch_at"], updates["content_available"] = row.Content, row.BinaryContent, row.Size, time.Now(), true
 	}
 	// 抓取期间用户可能编辑或删除记录，旧请求不能覆盖新配置。
 	result := database.DB.Model(&models.RuleProvider{}).Where("id = ? AND updated_at = ?", row.ID, row.UpdatedAt).Updates(updates)
@@ -281,7 +347,7 @@ func refreshAll(ctx context.Context, dueOnly bool, client *http.Client) (Refresh
 	}
 	defer refreshAllMu.Unlock()
 	rows := []models.RuleProvider{}
-	if err := database.DB.Omit("content").Where("source = ?", "remote").Order("id ASC").Find(&rows).Error; err != nil {
+	if err := database.DB.Omit("content", "binary_content").Where("source = ?", "remote").Order("id ASC").Find(&rows).Error; err != nil {
 		return RefreshSummary{}, err
 	}
 	now := time.Now()

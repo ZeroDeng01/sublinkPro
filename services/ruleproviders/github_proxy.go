@@ -128,25 +128,25 @@ func htmlPage(content string) bool {
 }
 
 // 只改写本次 GitHub 抓取地址，保留记录中的原始来源，普通远程链接不走加速站。
-func fetch(ctx context.Context, client *http.Client, target string) (string, error) {
+func fetch(ctx context.Context, client *http.Client, target, kind string) ([]byte, error) {
 	raw, cdnPath, github, err := githubFile(target)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	if !github {
-		return fetchContent(ctx, client, target, false)
+		return fetchContent(ctx, client, target, false, kind)
 	}
 	cfg, err := GetProxyConfig()
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	if cfg.Server == "" {
-		return fetchContent(ctx, client, raw, true)
+		return fetchContent(ctx, client, raw, true, kind)
 	}
 	if cfg.Server != "auto" {
-		return fetchContent(ctx, client, proxiedURL(cfg.Server, raw, cdnPath), true)
+		return fetchContent(ctx, client, proxiedURL(cfg.Server, raw, cdnPath), true, kind)
 	}
-	return fetchAuto(ctx, client, raw, cdnPath)
+	return fetchAuto(ctx, client, raw, cdnPath, kind)
 }
 
 type ProxyProbe struct {
@@ -158,11 +158,11 @@ type ProxyProbe struct {
 
 type proxyAttempt struct {
 	ProxyProbe
-	content string
+	content []byte
 }
 
 // 自动抓取与检测共用有界并发；自动模式成功后取消其余请求。
-func proxyAttempts(ctx context.Context, client *http.Client, raw, cdnPath string) <-chan proxyAttempt {
+func proxyAttempts(ctx context.Context, client *http.Client, raw, cdnPath, kind string) <-chan proxyAttempt {
 	jobs := make(chan string, len(proxyPresets))
 	// 缓冲覆盖全部结果，让自动模式提前返回后，剩余任务仍能退出而不阻塞。
 	results := make(chan proxyAttempt, len(proxyPresets))
@@ -178,7 +178,7 @@ func proxyAttempts(ctx context.Context, client *http.Client, raw, cdnPath string
 			for server := range jobs {
 				started := time.Now()
 				attemptCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-				content, err := fetchContent(attemptCtx, client, proxiedURL(server, raw, cdnPath), true)
+				content, err := fetchContent(attemptCtx, client, proxiedURL(server, raw, cdnPath), true, kind)
 				cancel()
 				result := proxyAttempt{ProxyProbe: ProxyProbe{Server: server, OK: err == nil, Ms: time.Since(started).Milliseconds()}, content: content}
 				if err != nil {
@@ -192,18 +192,18 @@ func proxyAttempts(ctx context.Context, client *http.Client, raw, cdnPath string
 	return results
 }
 
-func fetchAuto(ctx context.Context, client *http.Client, raw, cdnPath string) (string, error) {
+func fetchAuto(ctx context.Context, client *http.Client, raw, cdnPath, kind string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	for result := range proxyAttempts(ctx, client, raw, cdnPath) {
+	for result := range proxyAttempts(ctx, client, raw, cdnPath, kind) {
 		if result.OK {
 			return result.content, nil
 		}
 	}
 	if ctx.Err() != nil {
-		return "", ctx.Err()
+		return nil, ctx.Err()
 	}
-	return "", fmt.Errorf("%d个内置GitHub抓取代理均未取得有效文件", len(proxyPresets))
+	return nil, fmt.Errorf("%d个内置GitHub抓取代理均未取得有效文件", len(proxyPresets))
 }
 
 func ProbeProxies(ctx context.Context) []ProxyProbe {
@@ -217,7 +217,7 @@ func probeProxies(ctx context.Context, client *http.Client) []ProxyProbe {
 	defer cancel()
 	raw, cdnPath, _, _ := githubFile(proxyTestURL)
 	results := make([]ProxyProbe, 0, len(proxyPresets))
-	for result := range proxyAttempts(ctx, client, raw, cdnPath) {
+	for result := range proxyAttempts(ctx, client, raw, cdnPath, "text") {
 		results = append(results, result.ProxyProbe)
 	}
 	sort.Slice(results, func(i, j int) bool {

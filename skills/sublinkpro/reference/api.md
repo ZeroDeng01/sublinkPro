@@ -566,7 +566,7 @@ Manage rule files in the dashboard; clients download their content without API c
 | POST | `/api/v1/rule-providers/proxy/test` | Test built-in servers against a fixed public file; `data.results`: `{server,ok,ms,error?}` |
 | GET / HEAD | `/ruleset/:name` | Public file content / headers; no API key, JWT or share token |
 
-Provider input fields: `name`, `display_name`, `source` (`manual` or `remote`), `remote_url`, `refresh_minutes`, `content`. For remote records, the refresh interval is at least 5 minutes. For manual records, the remote URL and interval are cleared.
+Provider input fields: `name`, `display_name`, `source` (`manual` or `remote`), `remote_url`, `refresh_minutes`, `content_kind` (`text` or `binary`), `content`. New records default to `text`; JSON updates that omit `content_kind` retain the existing kind; multipart file uploads must explicitly set it to `binary`. For remote records, the refresh interval is at least 5 minutes. For manual records, the remote URL and interval are cleared.
 
 Provider metadata includes `id`, `size` (bytes), `content_available`, `last_fetch_at`, `last_fetch_error`, `created_at` and `updated_at`. The server generates creation and update timestamps. Listing records omits file content. A remote save immediately attempts a fetch; a failed fetch retains the record and any previous content and records the error. Check `last_fetch_error` instead of treating a successful save as a successful fetch.
 
@@ -574,7 +574,7 @@ Bulk-refresh `data` contains `total`, `succeeded`, `failed` and `results`. Each 
 
 All management endpoints require authentication and are restricted by demo mode. Public file URLs are independent of `SUBLINK_WEB_BASE_PATH`. Content is public: do not publish credentials or subscription tokens in rule files.
 
-Filenames use `[A-Za-z0-9][A-Za-z0-9._-]{0,63}` and must be unique. Content must be UTF-8 text, up to 4 MiB. Manual empty files are valid and return HTTP 200. Empty remote responses fail the fetch. If `content_available` is false, public downloads return HTTP 503; an unknown name returns HTTP 404. Available files support HEAD and `Last-Modified` / `If-Modified-Since` conditional requests.
+Filenames use `[A-Za-z0-9][A-Za-z0-9._-]{0,63}` and must be unique. Text must be UTF-8; text and binary content are each limited to 4 MiB. Binary uploads and downloads preserve raw bytes; binary bodies are never included in JSON responses. Manual empty text files are valid and return HTTP 200. Binary files must not be empty. Empty remote responses fail the fetch. If `content_available` is false, public downloads return HTTP 503; an unknown name returns HTTP 404. Available files support HEAD and `Last-Modified` / `If-Modified-Since` conditional requests.
 
 Fetching uses validated HTTP(S) connections, with destination checks on redirects too. Loopback, private-network and cloud-metadata destinations are rejected. URLs containing username/password credentials are rejected. The scheduler checks due records every minute, using the last update attempt for interval timing.
 
@@ -590,6 +590,19 @@ curl -s -H "X-API-Key: $SUBLINK_API_KEY" \
 
 curl -s -X POST -H "X-API-Key: $SUBLINK_API_KEY" \
   "$SUBLINK_BASE_URL/api/v1/rule-providers/refresh-all"
+```
+
+### Binary files / MRS
+
+The existing add/update endpoints also accept `multipart/form-data`: `metadata` is the JSON provider object and `file` is the raw binary upload. Use `source:"manual"` and `content_kind:"binary"`. A new manual binary provider requires a non-empty file; updating an existing binary provider without a file retains its cached body. JSON metadata updates remain supported. A manual change from text to binary requires a file. Remote binary providers use the same JSON configuration as remote text providers, with `content_kind:"binary"`.
+
+Changing a remote provider's content kind fetches the new file before saving; failure leaves the previous configuration and body unchanged. Downloading a binary provider returns `application/octet-stream`. MRS is hosted as a file, not compiled or converted. Lists omit both stored bodies; details and mutation responses never expose the binary body as Base64.
+
+```bash
+curl -s -H "X-API-Key: $SUBLINK_API_KEY" \
+  -F 'metadata={"name":"example.mrs","source":"manual","content_kind":"binary"}' \
+  -F 'file=@example.mrs' \
+  "$SUBLINK_BASE_URL/api/v1/rule-providers/add"
 ```
 
 See the [rule-provider guide](https://github.com/ZeroDeng01/sublinkPro/blob/main/docs/user/features/rule-providers.md) for the template example and refresh behavior.

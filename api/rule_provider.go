@@ -1,7 +1,10 @@
 package api
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -42,12 +45,42 @@ func RuleProviderDetail(c *gin.Context) {
 }
 
 func RuleProviderSave(c *gin.Context) {
-	// JSON控制字符最多编码成6字节；大小上限按解码后的正文计算。
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, ruleproviders.MaxContentBytes*6+65536)
 	var row models.RuleProvider
-	if err := c.ShouldBindJSON(&row); err != nil {
-		ruleProviderFailure(c, err)
-		return
+	if c.ContentType() == "multipart/form-data" {
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, ruleproviders.MaxContentBytes+65536)
+		if err := c.Request.ParseMultipartForm(ruleproviders.MaxContentBytes + 65536); err != nil {
+			ruleProviderFailure(c, err)
+			return
+		}
+		defer func() { _ = c.Request.MultipartForm.RemoveAll() }()
+		if err := json.Unmarshal([]byte(c.PostForm("metadata")), &row); err != nil {
+			ruleProviderFailure(c, err)
+			return
+		}
+		file, _, err := c.Request.FormFile("file")
+		if err != nil && !errors.Is(err, http.ErrMissingFile) {
+			ruleProviderFailure(c, err)
+			return
+		}
+		if err == nil {
+			defer func() { _ = file.Close() }()
+			if row.Source != "manual" || row.ContentKind != "binary" {
+				ruleProviderFailure(c, errors.New("文件上传仅用于手动二进制规则"))
+				return
+			}
+			row.BinaryContent, err = io.ReadAll(io.LimitReader(file, ruleproviders.MaxContentBytes+1))
+			if err != nil {
+				ruleProviderFailure(c, err)
+				return
+			}
+		}
+	} else {
+		// JSON控制字符最多编码成6字节；大小上限按解码后的正文计算。
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, ruleproviders.MaxContentBytes*6+65536)
+		if err := c.ShouldBindJSON(&row); err != nil {
+			ruleProviderFailure(c, err)
+			return
+		}
 	}
 	if c.FullPath() == "/api/v1/rule-providers/add" {
 		row.ID = 0
@@ -112,6 +145,15 @@ func RuleProviderDownload(c *gin.Context) {
 	}
 	if !row.ContentAvailable {
 		c.String(http.StatusServiceUnavailable, "规则集尚未成功获取内容")
+		return
+	}
+	// 托管内容不作为网页执行；二进制强制下载，避免同源脚本或页面被内联打开。
+	c.Header("Content-Security-Policy", "default-src 'none'; sandbox")
+	if row.ContentKind == "binary" {
+		c.Header("Content-Disposition", `attachment; filename="`+row.Name+`"`)
+		c.Header("Content-Type", "application/octet-stream")
+		c.Header("X-Content-Type-Options", "nosniff")
+		http.ServeContent(c.Writer, c.Request, row.Name, row.UpdatedAt, bytes.NewReader(row.BinaryContent))
 		return
 	}
 	c.Header("Content-Type", "text/plain; charset=utf-8")
