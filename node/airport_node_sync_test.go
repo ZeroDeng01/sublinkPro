@@ -2,6 +2,7 @@ package node
 
 import (
 	"context"
+	"encoding/base64"
 	"fmt"
 	"io"
 	"net/http"
@@ -9,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sublink/database"
+	"sublink/internal/testutil"
 	"sublink/models"
 	"sublink/node/protocol"
 	"sync/atomic"
@@ -260,6 +262,40 @@ func TestAirportSyncRetainsNodesFromIncompleteSnapshots(t *testing.T) {
 				t.Fatalf("incomplete refresh affected previous nodes: count=%d message=%q", len(after), reporter.message)
 			}
 		})
+	}
+}
+
+func TestAirportSyncMasqueFromBase64AndYAML(t *testing.T) {
+	setupSubscriptionCountryBackfillTestDB(t)
+	_, privateKey, publicKey := testutil.GenerateECDSAKey(t)
+	link := protocol.EncodeMasqueURL(protocol.Masque{
+		Name: "masque-fixture", Server: "2001:db8::5", Port: 443, IPv4: "192.0.2.2", PrivateKey: privateKey, PublicKey: publicKey,
+	})
+	var yamlSnapshot atomic.Bool
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if !yamlSnapshot.Load() {
+			_, _ = io.WriteString(w, base64.StdEncoding.EncodeToString([]byte(link+"\ntrojan://fixture@old.example:443#old\n")))
+			return
+		}
+		_, _ = fmt.Fprintf(w, "proxies:\n- {name: masque-fixture, type: masque, server: '2001:db8::5', port: 443, "+
+			"ip: 192.0.2.2/32, mtu: 1280, private-key: %q, public-key: %q}\n"+
+			"- {name: broken, type: masque, server: broken.example, port: 443, private-key: invalid}\n", privateKey, publicKey)
+	}))
+	t.Cleanup(upstream.Close)
+	airport := newAirportSyncTestAirport(t, "masque", upstream.URL)
+	mustLoadAirportSyncTest(t, airport, nil)
+	before := fetchAirportSyncTestRows(t, airport.ID)
+	if len(before) != 2 || before[0].Protocol != "masque" || before[0].LinkAddress != "[2001:db8::5]:443" {
+		t.Fatal("the Base64 subscription failed to import the MASQUE node")
+	}
+
+	yamlSnapshot.Store(true)
+	reporter := &airportSyncTestReporter{}
+	mustLoadAirportSyncTest(t, airport, reporter)
+	after := fetchAirportSyncTestRows(t, airport.ID)
+	if len(after) != 2 || before[0].ID != after[0].ID || before[0].ContentHash != after[0].ContentHash ||
+		before[1].ID != after[1].ID || !strings.Contains(reporter.message, "不完整") {
+		t.Fatal("the mixed YAML update did not preserve the MASQUE identity and the previous snapshot")
 	}
 }
 

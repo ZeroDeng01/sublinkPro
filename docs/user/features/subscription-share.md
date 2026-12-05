@@ -150,6 +150,13 @@ Matching marks appear in service order, joined by ` · ` by default. When nothin
 - Use a Mihomo-based client that supports Sudoku. The native v2ray and Surge subscription formats skip Sudoku nodes.
 - When SublinkPro stores a YAML import as `sudoku://`, it adds optional fields for Mihomo settings such as padding and `dialer-proxy`. Standalone Sudoku clients read the official short-link fields and apply their own defaults for settings outside that format. [Official short-link format](https://github.com/SUDOKU-ASCII/sudoku/blob/main/doc/README.md#short-link-format)
 
+## MASQUE Support
+
+- Add nodes using compatible `masque://` links or Mihomo YAML containing `type: masque`. Airport imports also accept plaintext or Base64 lists of these links. The built-in Mihomo adapter handles node tests and SOCKS5 forwarding.
+- `h2` and `h3` require at least one local tunnel address and can carry UDP when enabled. `h3-l4proxy` carries TCP and can omit local addresses. The default transport is `h3`. MASQUE uses the node's own UDP and server public-key verification settings. The `gvisor` IP stack requires a Mihomo build with `with_gvisor`. [Mihomo MASQUE options](https://wiki.metacubex.one/en/config/proxies/masque/)
+- YAML export through `client=clash` or `client=mihomo` preserves the keys, tunnel configuration, DNS, IP stack, congestion settings and applicable `dialer-proxy`. `client=uri` includes the node's share link with any SublinkPro extensions. The native v2ray and Surge outputs skip MASQUE. Both the link and YAML contain the client private key and should be handled as credentials.
+- Use credentials from an already registered device. The common link forms carry the private key in the userinfo or `privateKey` parameter, the server key in `publickey` or `publicKey`, and tunnel addresses in `address` or `ip` and `ipv6`. Links for known consumer WARP endpoints may omit the server public key. Supply the actual server public key for custom endpoints and use Mihomo YAML for its advanced options. Built-in connections check the server public key by default.
+
 ## Snell Output Notes
 
 - Snell supports Clash/mihomo and Surge output. `/c?client=clash` outputs mihomo YAML fields including `type: snell`, `server`, `port`, `psk`, plus optional `version`, `udp`, `obfs-opts` (`mode` / `host`), the shared connection-layer options `tfo`, `mptcp`, `interface-name`, `routing-mark`, `ip-version`, and chain proxy `dialer-proxy`. `/c?client=surge` outputs `snell, server, port, psk=...` and appends `version`, `obfs`, `obfs-host`, `udp-relay`, and `tfo` when present (the other mihomo-only connection-layer options have no Surge equivalent).

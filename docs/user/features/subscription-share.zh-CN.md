@@ -148,6 +148,13 @@ $Name$ServiceMarks({"prefix":" · ","services":[{"provider":"youtube_premium","l
 - 请使用支持 Sudoku 的 Mihomo 客户端。内置的 v2ray 和 Surge 订阅输出会跳过 Sudoku 节点。
 - SublinkPro 将 YAML 导入保存为 `sudoku://` 时，会通过扩展字段记录填充率、`dialer-proxy` 等 Mihomo 配置。独立 Sudoku 客户端读取官方短链字段，对格式以外的设置采用自身默认值。参见 [官方短链格式](https://github.com/SUDOKU-ASCII/sudoku/blob/main/doc/README.md#short-link-format)。
 
+## MASQUE 支持
+
+- 使用兼容的 `masque://` 链接或包含 `type: masque` 的 Mihomo YAML 添加节点。机场导入也支持明文或 Base64 编码的节点链接列表。节点测速和 SOCKS5 转发由内置 Mihomo 适配器处理。
+- `h2` 和 `h3` 至少需要一个本地隧道地址，可按配置转发 UDP。`h3-l4proxy` 仅转发 TCP，可省略本地隧道地址。默认传输为 `h3`。MASQUE 使用节点自身的 UDP 和服务端公钥校验设置。`gvisor` IP 栈需要包含 `with_gvisor` 的 Mihomo 构建。[Mihomo MASQUE 配置](https://wiki.metacubex.one/config/proxies/masque/)
+- `client=clash` 和 `client=mihomo` 输出 YAML，保留密钥、隧道配置、DNS、IP 栈、拥塞设置和适用的 `dialer-proxy`。`client=uri` 输出节点链接及其 SublinkPro 扩展字段。内置 v2ray 和 Surge 输出会跳过 MASQUE。节点链接与 YAML 都包含客户端私钥，应按凭据保管。
+- 使用已注册设备的凭据。常见链接将私钥放在 userinfo 或 `privateKey` 参数，服务端公钥放在 `publickey` 或 `publicKey`，隧道地址放在 `address` 或 `ip`、`ipv6`。已知的消费版 WARP 端点可以省略服务端公钥。自定义端点需要提供实际的服务端公钥，可用 Mihomo YAML 配置高级选项。内置连接默认校验服务端公钥。
+
 ## Snell 输出说明
 
 - Snell 支持 Clash/mihomo 与 Surge 输出。`/c?client=clash` 会按 mihomo YAML 字段输出 `type: snell`、`server`、`port`、`psk`，并保留可选的 `version`、`udp` 与 `obfs-opts`（`mode` / `host`）、通用连接层选项（`tfo`、`mptcp`、`interface-name`、`routing-mark`、`ip-version`）以及链式代理 `dialer-proxy`；`/c?client=surge` 会输出 `snell, server, port, psk=...`，并按需追加 `version`、`obfs`、`obfs-host`、`tfo` 与 `udp-relay`（`mptcp`、`interface-name`、`routing-mark`、`ip-version` 为 mihomo 专属，Surge 无对应字段不输出）。
