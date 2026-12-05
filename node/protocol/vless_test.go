@@ -410,6 +410,60 @@ func TestConvertProxyToVlessXHTTP(t *testing.T) {
 	assertContains(t, "EncodedEncryption", encoded, "encryption=mlkem768x25519plus.native.0rtt.test-key")
 }
 
+func TestVlessXHTTPPaddingOptionsSurviveClashRoundTrip(t *testing.T) {
+	const input = `name: "aaaa"
+type: vless
+server: 203.0.113.10
+port: 2053
+uuid: 11111111-1111-4111-8111-111111111111
+tls: true
+servername: server.node-a.example
+network: xhttp
+xhttp-opts:
+  path: "/proxyip=aaa.aaa.example"
+  host: server.node-a.example
+  mode: stream-one
+  x-padding-header: "111111"
+  x-padding-key: "_811111"
+  x-padding-method: tokenish
+  x-padding-obfs-mode: true
+  x-padding-placement: queryInHeader
+`
+	var proxy Proxy
+	if err := yaml.Unmarshal([]byte(input), &proxy); err != nil {
+		t.Fatalf("YAML 解析失败: %v", err)
+	}
+
+	vless := ConvertProxyToVless(proxy)
+	var rawExtra map[string]any
+	if err := json.Unmarshal([]byte(vless.Query.Extra), &rawExtra); err != nil {
+		t.Fatalf("extra 解析失败: %v", err)
+	}
+	assertEqualString(t, "ExtraPaddingHeader", "111111", mustString(t, "ExtraPaddingHeader", rawExtra["xPaddingHeader"]))
+	assertEqualString(t, "ExtraPaddingKey", "_811111", mustString(t, "ExtraPaddingKey", rawExtra["xPaddingKey"]))
+	assertEqualString(t, "ExtraPaddingMethod", "tokenish", mustString(t, "ExtraPaddingMethod", rawExtra["xPaddingMethod"]))
+	assertEqualBool(t, "ExtraPaddingObfsMode", true, mustBool(t, "ExtraPaddingObfsMode", rawExtra["xPaddingObfsMode"]))
+	assertEqualString(t, "ExtraPaddingPlacement", "queryInHeader", mustString(t, "ExtraPaddingPlacement", rawExtra["xPaddingPlacement"]))
+
+	output, err := LinkToProxy(Urls{Url: EncodeVLESSURL(vless)}, OutputConfig{})
+	if err != nil {
+		t.Fatalf("LinkToProxy 失败: %v", err)
+	}
+	data, err := yaml.Marshal(output)
+	if err != nil {
+		t.Fatalf("YAML 编码失败: %v", err)
+	}
+	for _, want := range []string{
+		`x-padding-header: "111111"`,
+		"x-padding-key: _811111",
+		"x-padding-method: tokenish",
+		"x-padding-obfs-mode: true",
+		"x-padding-placement: queryInHeader",
+	} {
+		assertContains(t, "ClashXHTTPOpts", string(data), want)
+	}
+}
+
 func TestConvertProxyToVlessPreservesTopLevelECH(t *testing.T) {
 	proxy := Proxy{
 		Name:       "ECH节点",

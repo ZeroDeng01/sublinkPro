@@ -655,6 +655,15 @@ func buildVLESSECHQuery(echOpts map[string]any) string {
 	return strings.TrimSpace(config)
 }
 
+// vlessXHTTPPaddingKeys 映射 XHTTP 填充混淆参数：VLESS 链接 extra JSON 键（Xray 命名）↔ Clash/mihomo xhttp-opts 键。
+var vlessXHTTPPaddingKeys = [][2]string{
+	{"xPaddingObfsMode", "x-padding-obfs-mode"},
+	{"xPaddingKey", "x-padding-key"},
+	{"xPaddingHeader", "x-padding-header"},
+	{"xPaddingPlacement", "x-padding-placement"},
+	{"xPaddingMethod", "x-padding-method"},
+}
+
 func normalizeVLESSXHTTPExtra(extra map[string]any) map[string]any {
 	if len(extra) == 0 {
 		return nil
@@ -668,6 +677,11 @@ func normalizeVLESSXHTTPExtra(extra map[string]any) map[string]any {
 	}
 	if xPaddingBytes, ok := extra["xPaddingBytes"]; ok {
 		normalized["x-padding-bytes"] = xPaddingBytes
+	}
+	for _, pair := range vlessXHTTPPaddingKeys {
+		if value, ok := extra[pair[0]]; ok {
+			normalized[pair[1]] = value
+		}
 	}
 	if downloadSettings, ok := extra["downloadSettings"].(map[string]any); ok && len(downloadSettings) > 0 {
 		if normalizedDownloadSettings := normalizeVLESSXHTTPDownloadSettings(downloadSettings); len(normalizedDownloadSettings) > 0 {
@@ -734,6 +748,11 @@ func buildVLESSXHTTPExtra(xhttpOpts map[string]any) string {
 	}
 	if xPaddingBytes, ok := xhttpOpts["x-padding-bytes"]; ok {
 		extra["xPaddingBytes"] = xPaddingBytes
+	}
+	for _, pair := range vlessXHTTPPaddingKeys {
+		if value, ok := xhttpOpts[pair[1]]; ok {
+			extra[pair[0]] = value
+		}
 	}
 	if downloadSettings, ok := xhttpOpts["download-settings"].(map[string]any); ok && len(downloadSettings) > 0 {
 		if extraDownloadSettings := buildVLESSXHTTPExtraDownloadSettings(downloadSettings); len(extraDownloadSettings) > 0 {
