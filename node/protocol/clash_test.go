@@ -817,3 +817,212 @@ proxy-groups:
 		t.Fatalf("include-all-providers 丢失: %#v", thirdGroup["include-all-providers"])
 	}
 }
+
+func TestEncodeClashPreservesCommentsAndOrder(t *testing.T) {
+	tempDir := t.TempDir()
+	templatePath := filepath.Join(tempDir, "clash-comments-template.yaml")
+	template := `# Clash template
+mixed-port: 7890
+dns:
+  nameserver-policy:
+    "+.z.example": ["system",  "223.5.5.5"] # DNS list
+    "+.a.example": ['system']
+    "+.linux.do": "https://example.com/query-dns"
+proxies: null # generated proxies
+proxy-groups:
+  - type: select
+    name: Select
+    proxies:
+      - "DIRECT" # built-in choice
+      - __ALL_PROXIES__ # subscription nodes
+      - 'Node 1' # same name, original member
+      # - 'REJECT'
+    hidden: false
+rules:
+  # - DOMAIN,a.example,DIRECT
+  - MATCH,Select  # default
+`
+	if err := os.WriteFile(templatePath, []byte(template), 0o600); err != nil {
+		t.Fatalf("写入模板失败: %v", err)
+	}
+
+	var urls []Urls
+	for _, name := range []string{"Node 1", "Node 2"} {
+		ss := Ss{
+			Name:   name,
+			Server: "example.com",
+			Port:   8388,
+			Param: Param{
+				Cipher:   "aes-256-gcm",
+				Password: "password",
+			},
+		}
+		urls = append(urls, Urls{Url: EncodeSSURL(ss)})
+	}
+	data, err := EncodeClash(urls, OutputConfig{Clash: templatePath})
+	if err != nil {
+		t.Fatalf("EncodeClash 失败: %v", err)
+	}
+
+	// 逐段检查后续输出，验证注释、引号、行内列表和字段顺序。
+	output := string(data)
+	for _, part := range []string{
+		"# Clash template", "mixed-port:", "dns:", "nameserver-policy:",
+		"\"+.z.example\": [\"system\", \"223.5.5.5\"] # DNS list",
+		"\"+.a.example\": ['system']", "\"+.linux.do\":", "proxies: # generated proxies",
+		"name: Node 1", "name: Node 2", "proxy-groups:", "type: select", "name: Select",
+		"\"DIRECT\" # built-in choice", "Node 1 # subscription nodes", "Node 2",
+		"'Node 1' # same name, original member", "# - 'REJECT'", "hidden: false", "rules:",
+		"# - DOMAIN,a.example,DIRECT", "MATCH,Select # default",
+	} {
+		assertContains(t, "模板注释和字段顺序", output, part)
+		index := strings.Index(output, part)
+		if index < 0 {
+			return
+		}
+		output = output[index+len(part):]
+	}
+}
+
+func TestEncodeClashPreservesFlowStyle(t *testing.T) {
+	tempDir := t.TempDir()
+	templatePath := filepath.Join(tempDir, "clash-flow-template.yaml")
+	template := `proxies: [] # generated proxies
+proxy-groups: [{name: Client, type: select, proxies: ["DIRECT", __ALL_PROXIES__, 'REJECT']}] # inline
+# original rule
+rules: ['MATCH,Client']
+`
+	if err := os.WriteFile(templatePath, []byte(template), 0o600); err != nil {
+		t.Fatalf("写入模板失败: %v", err)
+	}
+
+	ss := Ss{
+		Name:   "Node 1",
+		Server: "example.com",
+		Port:   8388,
+		Param: Param{
+			Cipher:   "aes-256-gcm",
+			Password: "password",
+		},
+	}
+	data, err := EncodeClash([]Urls{{Url: EncodeSSURL(ss)}}, OutputConfig{
+		Clash: templatePath,
+		CustomProxyGroups: []CustomProxyGroup{
+			{Name: "Chain", Type: "select", Proxies: []string{"Node 1"}},
+		},
+	})
+	if err != nil {
+		t.Fatalf("EncodeClash 失败: %v", err)
+	}
+
+	output := string(data)
+	assertContains(t, "新增代理及空列表注释", output, "proxies: # generated proxies\n  - name: Node 1")
+	assertContains(t, "代理组行内列表", output, "proxies: [\"DIRECT\", Node 1, 'REJECT']")
+	assertContains(t, "规则注释和行内列表", output, "# original rule\nrules: ['MATCH,Client']")
+	assertContains(t, "自定义代理组", output, "name: Chain")
+
+	var config map[string]any
+	if err := yaml.Unmarshal(data, &config); err != nil {
+		t.Fatalf("解析输出 YAML 失败: %v", err)
+	}
+	rawGroups, ok := config["proxy-groups"].([]any)
+	if !ok || len(rawGroups) != 2 {
+		t.Fatalf("proxy-groups 解析失败: %#v", config["proxy-groups"])
+	}
+	customGroup := mustMap(t, "自定义代理组", rawGroups[1])
+	assertEqualString(t, "自定义代理组名称", "Chain", mustString(t, "name", customGroup["name"]))
+}
+
+func TestDecodeClashEmptyPlaceholderKeepsComment(t *testing.T) {
+	tempDir := t.TempDir()
+	templatePath := filepath.Join(tempDir, "clash-empty-placeholder.yaml")
+	template := `proxy-groups:
+  - name: manual
+    type: select
+    proxies:
+      - __ALL_PROXIES__ # local nodes
+`
+	if err := os.WriteFile(templatePath, []byte(template), 0o600); err != nil {
+		t.Fatalf("写入模板失败: %v", err)
+	}
+
+	data, err := DecodeClash(nil, templatePath)
+	if err != nil {
+		t.Fatalf("DecodeClash 失败: %v", err)
+	}
+
+	output := string(data)
+	assertContains(t, "空占位符注释", output, "# local nodes")
+	if strings.Contains(output, "__ALL_PROXIES__") {
+		t.Errorf("空占位符应被移除，实际: %s", output)
+	}
+}
+
+func TestDecodeClashEmptyTemplate(t *testing.T) {
+	tests := []struct {
+		name     string
+		template string
+	}{
+		{name: "empty", template: ""},
+		{name: "comment", template: "# empty template\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			templatePath := filepath.Join(t.TempDir(), "clash-empty-"+tt.name+".yaml")
+			if err := os.WriteFile(templatePath, []byte(tt.template), 0o600); err != nil {
+				t.Fatalf("写入模板失败: %v", err)
+			}
+
+			data, err := DecodeClash(nil, templatePath)
+			if err != nil {
+				t.Fatalf("DecodeClash 失败: %v", err)
+			}
+
+			output := string(data)
+			assertContains(t, "空模板代理列表", output, "proxies: []")
+			assertContains(t, "空模板代理组", output, "proxy-groups: []")
+		})
+	}
+}
+
+func TestDecodeClashPreservesFilteredMemberComments(t *testing.T) {
+	templatePath := filepath.Join(t.TempDir(), "clash-filtered-comments.yaml")
+	template := `proxy-groups:
+  - name: Partial
+    type: select
+    proxies:
+      - Bad Node # filtered partial
+      - "DIRECT" # built-in choice
+  - name: Empty
+    type: select
+    proxies:
+      - Bad Node # filtered all
+`
+	if err := os.WriteFile(templatePath, []byte(template), 0o600); err != nil {
+		t.Fatalf("写入模板失败: %v", err)
+	}
+
+	// 不连续的 Mieru 端口会被 Clash 转换过滤，代理组中对应的引用也要删除。
+	proxy := Proxy{
+		Name:      "Bad Node",
+		Type:      "mieru",
+		Port:      6666,
+		Transport: "TCP",
+		MieruBindings: []MieruBinding{
+			{Port: "6690", Transport: "TCP"},
+		},
+	}
+	data, err := DecodeClash([]Proxy{proxy}, templatePath)
+	if err != nil {
+		t.Fatalf("DecodeClash 失败: %v", err)
+	}
+
+	output := string(data)
+	assertContains(t, "保留有效成员及注释", output, `- "DIRECT" # built-in choice`)
+	assertContains(t, "部分过滤成员的注释", output, "# filtered partial")
+	assertContains(t, "全部过滤后的代理组", output, "- REJECT")
+	assertContains(t, "全部过滤成员的注释", output, "# filtered all")
+	if strings.Contains(output, "Bad Node") {
+		t.Errorf("被过滤节点及代理组引用应被移除，实际: %s", output)
+	}
+}
