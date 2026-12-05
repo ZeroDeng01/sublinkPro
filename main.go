@@ -650,6 +650,7 @@ func Run() {
 	routers.Tasks(r)
 	routers.GeoIP(r)
 	routers.Host(r)
+	routers.RuleProviders(r)
 	routers.Share(r)
 	routers.Airport(r)
 	routers.GroupSort(r)

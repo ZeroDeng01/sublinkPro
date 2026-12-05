@@ -17,6 +17,7 @@
 
 - [导入和刷新机场订阅](features/airport.zh-CN.md)
 - [分享订阅和管理访问](features/subscription-share.zh-CN.md)
+- [托管规则集和更新远程文件](features/rule-providers.zh-CN.md)
 - [代理网关选路与粘性会话](features/proxy-gateway.zh-CN.md)
 - [配置链式代理](features/chain-proxy.zh-CN.md)
 - [自动为节点打标签](features/tags.zh-CN.md)

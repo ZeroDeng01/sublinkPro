@@ -45,7 +45,7 @@ curl -s -X DELETE -H "X-API-Key: $SUBLINK_API_KEY" \
 
 **Critical — judge success by the body's `code`, not the HTTP status.** A failure commonly comes back as **HTTP 200 with `code:500`** in the body. Always parse the JSON and check `.code` (200 = success; 400/403/404/500 = failure, read `.msg`). For example: `... | python3 -c 'import sys,json;d=json.load(sys.stdin);sys.exit(0 if d.get("code")==200 else 1)'`, or just read the `code` field directly from the response.
 
-For non-envelope responses (subscription output at `/c/`, SSE streams) there is no `{code,msg,data}` wrapper — read the raw body as-is.
+For non-envelope responses (subscription output at `/c/`, public rule files at `/ruleset/:name`, SSE streams) there is no `{code,msg,data}` wrapper — read the raw body as-is.
 
 Before calling, make sure `$SUBLINK_BASE_URL` and `$SUBLINK_API_KEY` are set; if not, guide the user to set them (see SKILL.md "Error Handling Playbook") rather than sending a broken request.
 
@@ -546,6 +546,67 @@ The old full-template AI endpoints are removed or return `AI_EDIT_LEGACY_REMOVED
 There is no supported fallback that accepts AI-generated full-template `candidateText` as the source of truth. Clients should use `/api/v1/template/ai/edit-sessions/*` and save accepted text through the normal template save flow.
 
 > If `/api/v1/template/ai/edit-sessions/stream` returns an upstream or credential error, the server's AI assistant isn't configured, or its provider failed. The `/api/v1/settings/ai-assistant*` config endpoints reject API-key auth (login-session only), so this must be set up in the web UI.
+
+---
+
+## Rule Providers
+
+Manage rule files in the dashboard; clients download their content without API credentials.
+
+| Method | Path | Input / result |
+|---|---|---|
+| GET | `/api/v1/rule-providers/list` | `data`: provider records without `content` |
+| GET | `/api/v1/rule-providers/:id` | `data`: one provider, including `content` |
+| POST | `/api/v1/rule-providers/add` | JSON provider fields |
+| POST | `/api/v1/rule-providers/update` | JSON provider fields plus `id` |
+| DELETE | `/api/v1/rule-providers/delete?id=123` | Delete a provider and stop publishing its file |
+| POST | `/api/v1/rule-providers/:id/refresh` | Fetch one remote provider |
+| POST | `/api/v1/rule-providers/refresh-all` | Fetch all remote providers; manual records are skipped |
+| GET | `/api/v1/rule-providers/proxy` | `data`: `{server,presets}` for the global GitHub fetch mode |
+| PUT | `/api/v1/rule-providers/proxy` | JSON `{server}`; `data`: saved `{server,presets}` |
+| POST | `/api/v1/rule-providers/proxy/test` | Test built-in servers against a fixed public file; `data.results`: `{server,ok,ms,error?}` |
+| GET / HEAD | `/ruleset/:name` | Public file content / headers; no API key, JWT or share token |
+
+Provider input fields: `name`, `display_name`, `source` (`manual` or `remote`), `remote_url`, `refresh_minutes`, `content_kind` (`text` or `binary`), `content`. New records default to `text`; JSON updates that omit `content_kind` retain the existing kind; multipart file uploads must explicitly set it to `binary`. For remote records, the refresh interval is at least 5 minutes. For manual records, the remote URL and interval are cleared.
+
+Provider metadata includes `id`, `size` (bytes), `content_available`, `last_fetch_at`, `last_fetch_error`, `created_at` and `updated_at`. The server generates creation and update timestamps. Listing records omits file content. A remote save immediately attempts a fetch; a failed fetch retains the record and any previous content and records the error. Check `last_fetch_error` instead of treating a successful save as a successful fetch.
+
+Bulk-refresh `data` contains `total`, `succeeded`, `failed` and `results`. Each result has `id`, `name`, `success` and an optional `error` on failure; one failure does not prevent the remaining remote providers from being updated. Failed updates keep the last content available for public downloads. A bulk response with `code:200` reports that the batch completed; inspect `failed` and `results` to determine whether every fetch succeeded.
+
+All management endpoints require authentication and are restricted by demo mode. Public file URLs are independent of `SUBLINK_WEB_BASE_PATH`. Content is public: do not publish credentials or subscription tokens in rule files.
+
+Filenames use `[A-Za-z0-9][A-Za-z0-9._-]{0,63}` and must be unique. Text must be UTF-8; text and binary content are each limited to 4 MiB. Binary uploads and downloads preserve raw bytes; binary bodies are never included in JSON responses. Manual empty text files are valid and return HTTP 200. Binary files must not be empty. Empty remote responses fail the fetch. If `content_available` is false, public downloads return HTTP 503; an unknown name returns HTTP 404. Available files support HEAD and `Last-Modified` / `If-Modified-Since` conditional requests.
+
+Fetching uses validated HTTP(S) connections, with destination checks on redirects too. Loopback, private-network and cloud-metadata destinations are rejected. URLs containing username/password credentials are rejected. The scheduler checks due records every minute, using the last update attempt for interval timing.
+
+The global GitHub fetch setting uses `server:""` for direct fetching (default), `server:"auto"` for the first successful built-in accelerator, or one exact URL from `presets` for a fixed accelerator. Other values are rejected; custom proxy servers are not accepted. A fixed server failure is reported without a direct fallback. Settings persist in the database. Only recognized GitHub repository file links are rewritten; ordinary sources and existing CDN URLs are unchanged. All save/refresh/bulk/scheduled paths share this setting and retain the original `remote_url`. Proxy errors and HTML error pages do not replace existing content. Accelerators are third parties; do not use private token-bearing URLs.
+
+Availability testing uses a fixed public file, not a caller-supplied destination. The results indicate only that test's success and elapsed milliseconds. As with the other management endpoints, saving and testing require authentication and are demo-restricted.
+
+```bash
+curl -s -H "X-API-Key: $SUBLINK_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"office.yaml","display_name":"Office","source":"manual","content":"payload:\n  - DOMAIN,example.org\n"}' \
+  "$SUBLINK_BASE_URL/api/v1/rule-providers/add"
+
+curl -s -X POST -H "X-API-Key: $SUBLINK_API_KEY" \
+  "$SUBLINK_BASE_URL/api/v1/rule-providers/refresh-all"
+```
+
+### Binary files / MRS
+
+The existing add/update endpoints also accept `multipart/form-data`: `metadata` is the JSON provider object and `file` is the raw binary upload. Use `source:"manual"` and `content_kind:"binary"`. A new manual binary provider requires a non-empty file; updating an existing binary provider without a file retains its cached body. JSON metadata updates remain supported. A manual change from text to binary requires a file. Remote binary providers use the same JSON configuration as remote text providers, with `content_kind:"binary"`.
+
+Changing a remote provider's content kind fetches the new file before saving; failure leaves the previous configuration and body unchanged. Downloading a binary provider returns `application/octet-stream`. MRS is hosted as a file, not compiled or converted. Lists omit both stored bodies; details and mutation responses never expose the binary body as Base64.
+
+```bash
+curl -s -H "X-API-Key: $SUBLINK_API_KEY" \
+  -F 'metadata={"name":"example.mrs","source":"manual","content_kind":"binary"}' \
+  -F 'file=@example.mrs' \
+  "$SUBLINK_BASE_URL/api/v1/rule-providers/add"
+```
+
+See the [rule-provider guide](https://github.com/ZeroDeng01/sublinkPro/blob/main/docs/user/features/rule-providers.md) for the template example and refresh behavior.
 
 ---
 
