@@ -570,7 +570,7 @@ Provider input fields: `name`, `display_name`, `source` (`manual` or `remote`), 
 
 Provider metadata includes `id`, `size` (bytes), `content_available`, `last_fetch_at`, `last_fetch_error`, `created_at` and `updated_at`. The server generates creation and update timestamps. Listing records omits file content. A remote save immediately attempts a fetch; a failed fetch retains the record and any previous content and records the error. Check `last_fetch_error` instead of treating a successful save as a successful fetch.
 
-Bulk-refresh `data` contains `total`, `succeeded`, `failed` and `results`. Each result has `id`, `name`, `success` and an optional `error` on failure; one failure does not prevent the remaining remote providers from being updated. Failed updates keep the last content available for public downloads. A bulk response with `code:200` reports that the batch completed; inspect `failed` and `results` to determine whether every fetch succeeded.
+Bulk-refresh `data` contains `total`, `succeeded`, `failed` and `results`. Each result has `id`, `name`, `success` and an optional `error` on failure; one failure does not prevent the remaining remote providers from being updated. Failed updates keep the last content available for public downloads. Canceling the batch stops pending work; caller cancellation does not advance provider retry times. A bulk response with `code:200` reports that the batch completed; inspect `failed` and `results` to determine whether every fetch succeeded.
 
 All management endpoints require authentication and are restricted by demo mode. Public file URLs are independent of `SUBLINK_WEB_BASE_PATH`. Content is public: do not publish credentials or subscription tokens in rule files.
 

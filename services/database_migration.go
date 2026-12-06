@@ -244,6 +244,13 @@ func executeDatabaseMigration(ctx context.Context, taskID, uploadPath, originalN
 			return err
 		}
 
+		if err := importRuleProviders(state); err != nil {
+			return err
+		}
+		if err := reportStep(fmt.Sprintf("规则集导入完成，共 %d 条", state.result.Imported["rule_providers"]), nil); err != nil {
+			return err
+		}
+
 		if err := importTemplates(state); err != nil {
 			return err
 		}
@@ -411,6 +418,7 @@ func buildDatabaseMigrationSteps(sourceBundle *databaseMigrationSource, options 
 		"导入系统设置",
 		"导入 Webhook",
 		"导入脚本",
+		"导入规则集",
 		"导入模板元数据",
 		"导入节点",
 		"导入订阅",
@@ -691,6 +699,7 @@ func clearTargetBusinessData(tx *gorm.DB) error {
 		&models.NodeCheckProfile{},
 		&models.Host{},
 		&models.Template{},
+		&models.RuleProvider{},
 		&models.Script{},
 		&models.Tag{},
 		&models.Airport{},
@@ -1316,6 +1325,22 @@ func importNodeCheckProfiles(state *databaseMigrationState) error {
 	return nil
 }
 
+func importRuleProviders(state *databaseMigrationState) error {
+	state.result.Imported["rule_providers"] = 0
+	if !state.source.Migrator().HasTable(&models.RuleProvider{}) {
+		return nil
+	}
+	var providers []models.RuleProvider
+	if err := state.source.Find(&providers).Error; err != nil {
+		return fmt.Errorf("读取源规则集失败: %w", err)
+	}
+	if err := insertRecords(state.tx, providers); err != nil {
+		return fmt.Errorf("导入规则集失败: %w", err)
+	}
+	state.result.Imported["rule_providers"] = len(providers)
+	return nil
+}
+
 func importHosts(state *databaseMigrationState) error {
 	if !state.source.Migrator().HasTable(&models.Host{}) {
 		return nil
@@ -1649,6 +1674,7 @@ func sequenceTables(tx *gorm.DB) []string {
 		&models.AccessKey{},
 		&models.Script{},
 		&models.Template{},
+		&models.RuleProvider{},
 		&models.TagRule{},
 		&models.IPInfo{},
 		&models.Host{},

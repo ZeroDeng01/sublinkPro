@@ -16,7 +16,7 @@ Open **Rule providers** and choose **New rule provider**. The filename determine
 
 Choose **Text** or **Binary / MRS** as the content type. Existing records default to text. Text remains UTF-8 and limited to 4 MiB. Binary files are hosted as original bytes, not converted to MRS or another format, and are served as `application/octet-stream`; the same 4 MiB limit applies.
 
-File imports and remote URLs suggest a content type from known suffixes: `.mrs` selects binary; `.txt`, `.yaml`, `.ini`, `.conf`, `.rules`, `.sgmodule`, `.pac` and other known text suffixes select text. URL queries and fragments are ignored. Unknown suffixes keep your selection, and you can override the suggestion manually. Suffixes are only a convenience: the server does not trust file extensions. Text imports reject invalid UTF-8; scripts and HTML are never executed or rendered.
+File imports and remote URLs suggest a content type from known suffixes: `.mrs` selects binary; `.txt`, `.yaml`, `.ini`, `.conf`, `.rules`, `.sgmodule`, `.pac` and other known text suffixes select text. URL queries and fragments are ignored. Unknown suffixes keep your selection. A manually selected type takes priority over filename suggestions; switching types retains the original imported file and validates UTF-8 before showing it as text. Suffixes are only a convenience: the server does not trust file extensions. Text imports reject invalid UTF-8; scripts and HTML are never executed or rendered.
 
 Manual binary edits retain the existing file unless a replacement is selected. Remote binary providers fetch their source directly without a local upload. Binary files must not be empty. Changing a remote provider’s content type fetches the new format before updating the record; failure leaves both its configuration and cached content unchanged.
 
@@ -29,6 +29,8 @@ Files are stored without execution or extraction. Binary downloads use `Content-
 Choose **Refresh all remote providers** at the top of the page to refresh every remote record. Manual records are not included.
 
 When the operation completes, review the success and failure counts and the reason for each failed record; a completed bulk request does not mean every fetch succeeded. A failed fetch does not replace existing content or undo successful updates to other records. Correct the source URL, then refresh the failed record individually.
+
+Canceling a bulk request stops pending work without advancing those providers’ retry intervals. Database backup imports also restore text and binary rule-provider contents.
 
 ## Use a fetch proxy when GitHub is unreachable
 

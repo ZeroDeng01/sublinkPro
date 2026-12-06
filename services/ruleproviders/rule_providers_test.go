@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -278,6 +279,52 @@ func TestRemoteContentSizeAndEncoding(t *testing.T) {
 		_, err := fetchContent(context.Background(), client, "https://rules.example/file", false, "binary")
 		if (err == nil) != (size == MaxContentBytes) {
 			t.Fatalf("二进制大小限制错误: size=%d err=%v", size, err)
+		}
+	}
+}
+
+func TestCanceledRefreshPreservesRetryTime(t *testing.T) {
+	setupRuleProviders(t)
+	previous := time.Now().Add(-48 * time.Hour)
+	for i := 0; i < 12; i++ {
+		row := models.RuleProvider{Name: fmt.Sprintf("cancel-%d", i), Source: "remote", RemoteURL: "https://rules.example/file", RefreshMinutes: 1440, UpdatedAt: previous}
+		if err := database.DB.Create(&row).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	client := &http.Client{Transport: testTransport(func(_ *http.Request) (*http.Response, error) { cancel(); return nil, context.Canceled })}
+	if _, err := refreshAll(ctx, false, client); !errors.Is(err, context.Canceled) {
+		t.Fatalf("取消应返回context.Canceled: %v", err)
+	}
+	rows, err := models.ListRuleProviders()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range rows {
+		if !row.UpdatedAt.Equal(previous) || row.LastFetchError != "" {
+			t.Fatalf("取消不应推进刷新周期或写入上游错误: %+v", row)
+		}
+	}
+}
+
+func TestCDNErrorPagePreservesCachedRules(t *testing.T) {
+	setupRuleProviders(t)
+	for _, kind := range []string{"text", "binary"} {
+		row := models.RuleProvider{Name: kind + ".mrs", Source: "remote", ContentKind: kind, RemoteURL: "https://testingcf.jsdelivr.net/gh/owner/repo@main/file", RefreshMinutes: 360, Content: "previous", ContentAvailable: true, BinaryContent: []byte{255, 128}}
+		if err := database.DB.Create(&row).Error; err != nil {
+			t.Fatal(err)
+		}
+		client := &http.Client{Transport: testTransport(func(_ *http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": []string{"text/html"}}, Body: io.NopCloser(strings.NewReader("<html>upstream unavailable</html>"))}, nil
+		})}
+		if err := refresh(context.Background(), row.ID, client); err == nil {
+			t.Fatal("CDN错误页不得发布为规则")
+		}
+		saved, err := models.GetRuleProvider(row.ID)
+		if err != nil || saved.Content != row.Content || !bytes.Equal(saved.BinaryContent, row.BinaryContent) || saved.LastFetchError == "" {
+			t.Fatalf("错误页破坏了缓存: %+v %v", saved, err)
 		}
 	}
 }

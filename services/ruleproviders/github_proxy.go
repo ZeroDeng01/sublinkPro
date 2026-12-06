@@ -134,7 +134,15 @@ func fetch(ctx context.Context, client *http.Client, target, kind string) ([]byt
 		return nil, err
 	}
 	if !github {
-		return fetchContent(ctx, client, target, false, kind)
+		// 已填写加速地址也需拦截错误页，二进制文件更不能用HTML替换旧缓存。
+		rejectHTML := kind == "binary"
+		for _, server := range proxyPresets {
+			if strings.HasPrefix(strings.ToLower(target), server) {
+				rejectHTML = true
+				break
+			}
+		}
+		return fetchContent(ctx, client, target, rejectHTML, kind)
 	}
 	cfg, err := GetProxyConfig()
 	if err != nil {

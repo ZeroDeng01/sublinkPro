@@ -290,6 +290,9 @@ func Refresh(ctx context.Context, id int) error {
 }
 
 func refresh(ctx context.Context, id int, client *http.Client) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	row, err := models.GetRuleProvider(id)
 	if err != nil {
 		return err
@@ -298,8 +301,13 @@ func refresh(ctx context.Context, id int, client *http.Client) error {
 		return errors.New("手工规则集无需远程更新")
 	}
 	content, fetchErr := fetch(ctx, client, row.RemoteURL, row.ContentKind)
+	// 调用者取消不算一次上游抓取失败，不能推迟下一轮定时更新。
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	updates := map[string]any{"last_fetch_error": ""}
 	if fetchErr != nil {
+		// Updates会推进UpdatedAt，使普通上游失败也按配置周期重试，而非每分钟重试。
 		updates["last_fetch_error"] = fetchErr.Error()
 	} else {
 		setContent(&row, content)
@@ -367,6 +375,9 @@ func refreshAll(ctx context.Context, dueOnly bool, client *http.Client) (Refresh
 		go func() {
 			defer workers.Done()
 			for i := range jobs {
+				if ctx.Err() != nil {
+					return
+				}
 				row := selected[i]
 				err := refresh(ctx, row.ID, client)
 				r := RefreshResult{ID: row.ID, Name: row.Name, Success: err == nil}
@@ -378,11 +389,19 @@ func refreshAll(ctx context.Context, dueOnly bool, client *http.Client) (Refresh
 			}
 		}()
 	}
+enqueue:
 	for i := range selected {
-		jobs <- i
+		select {
+		case <-ctx.Done():
+			break enqueue
+		case jobs <- i:
+		}
 	}
 	close(jobs)
 	workers.Wait()
+	if err := ctx.Err(); err != nil {
+		return summary, err
+	}
 	for _, r := range summary.Results {
 		if r.Success {
 			summary.Succeeded++

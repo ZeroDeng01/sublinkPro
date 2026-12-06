@@ -155,7 +155,8 @@ export default function RuleProvidersPage() {
       setForm({
         ...response.data,
         content_kind: response.data.content_kind || 'text',
-        original_kind: response.data.content_kind || 'text'
+        original_kind: response.data.content_kind || 'text',
+        kind_selected: true
       });
     } catch (err) {
       setNotice({ severity: 'error', text: err.message });
@@ -172,6 +173,8 @@ export default function RuleProvidersPage() {
       const payload = { ...form, refresh_minutes: form.source === 'remote' ? Number(form.refresh_minutes) : 0 };
       delete payload.file;
       delete payload.original_kind;
+      delete payload.kind_selected;
+      delete payload.text_loaded;
       if (form.source === 'remote' || form.content_kind === 'binary') delete payload.content;
       if (
         form.source === 'manual' &&
@@ -252,12 +255,13 @@ export default function RuleProvidersPage() {
     try {
       if (file.size > 4 * 1024 * 1024) throw new Error(t('ruleProviders.fileTooLarge'));
       setFormError('');
-      const kind = inferContentKind(file.name) || form.content_kind;
+      const kind = form.kind_selected ? form.content_kind : inferContentKind(file.name) || form.content_kind;
       if (kind === 'binary') {
         if (!file.size) throw new Error(t('ruleProviders.emptyFile'));
-        setForm((value) => ({ ...value, content_kind: 'binary', file, content: '', name: value.name || file.name }));
+        setForm((value) => ({ ...value, content_kind: 'binary', file, text_loaded: false, name: value.name || file.name }));
         return;
       }
+      setForm((value) => ({ ...value, file, text_loaded: false }));
       const bytes = await file.arrayBuffer();
       let content;
       try {
@@ -265,10 +269,30 @@ export default function RuleProvidersPage() {
       } catch {
         throw new Error(t('ruleProviders.invalidUTF8'));
       }
-      setForm((value) => ({ ...value, content_kind: 'text', file: null, content, name: value.name || file.name }));
+      setForm((value) => ({ ...value, content_kind: 'text', file, text_loaded: true, content, name: value.name || file.name }));
     } catch (err) {
       setFormError(err.message);
     }
+  };
+
+  const selectContentKind = async (event) => {
+    const kind = event.target.value;
+    setFormError('');
+    if (kind === 'text' && form.file && !form.text_loaded) {
+      try {
+        const bytes = await form.file.arrayBuffer();
+        const content = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+        setForm((value) => ({ ...value, content_kind: kind, kind_selected: true, text_loaded: true, content }));
+      } catch {
+        setFormError(t('ruleProviders.invalidUTF8'));
+      }
+      return;
+    }
+    if (kind === 'binary' && form.file && !form.file.size) {
+      setFormError(t('ruleProviders.emptyFile'));
+      return;
+    }
+    setForm((value) => ({ ...value, content_kind: kind, kind_selected: true }));
   };
 
   const copy = async (text, successKey = 'ruleProviders.copied') => {
@@ -583,12 +607,7 @@ export default function RuleProvidersPage() {
                   />
                 )}
               </Stack>
-              <TextField
-                select
-                label={t('ruleProviders.contentKind')}
-                value={form.content_kind}
-                onChange={(event) => setForm((value) => ({ ...value, content_kind: event.target.value, content: '', file: null }))}
-              >
+              <TextField select label={t('ruleProviders.contentKind')} value={form.content_kind} onChange={selectContentKind}>
                 <MenuItem value="text">{t('ruleProviders.text')}</MenuItem>
                 <MenuItem value="binary">{t('ruleProviders.binary')}</MenuItem>
               </TextField>
@@ -603,7 +622,12 @@ export default function RuleProvidersPage() {
                     setForm((value) => {
                       const inferred = inferContentKind(remote_url);
                       const previous = inferContentKind(value.remote_url);
-                      return { ...value, remote_url, content_kind: inferred && inferred !== previous ? inferred : value.content_kind };
+                      // 手动决定优先，后续地址编辑只提供未锁定类型的建议。
+                      return {
+                        ...value,
+                        remote_url,
+                        content_kind: !value.kind_selected && inferred && inferred !== previous ? inferred : value.content_kind
+                      };
                     });
                   }}
                   helperText={t('ruleProviders.remoteHint')}
