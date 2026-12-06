@@ -305,9 +305,11 @@ After successful start, the page shows:
 - `cloudflared installed`
 - `Running`
 - `Saved token: eyJh********...`
-- `Registered tunnel connection` and similar logs in `Runtime logs`
+- Recent connector messages, such as `Registered tunnel connection`, once the tunnel has connected
 
 If you want SublinkPro to connect the Tunnel automatically after restart, enable **Auto connect Tunnel on service startup** and save the configuration. This switch uses only the token saved on the page. It does not support injecting the token through environment variables.
+
+If the connector exits unexpectedly, SublinkPro retries after 5 seconds and doubles the delay after repeated failures, up to 60 seconds. Running for at least two minutes resets the delay. If an attempt to start fails and SublinkPro schedules a retry, the page shows **Waiting to retry** and keeps **Stop Cloudflared** available. Stopping cancels any pending retry and disables automatic startup. The status page retains the latest connector error. Detailed output and exit messages are available in the SublinkPro logs after token redaction.
 
 ---
 

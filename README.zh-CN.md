@@ -125,7 +125,7 @@ docker compose up -d
 > 将镜像改为 `zerodeng/sublink-pro:preview` 可跟随已发布的预发布版本。固定版本、一键脚本和升级方式见 [📦 安装部署指南](docs/user/installation.zh-CN.md)。
 
 > [!TIP]
-> Docker 镜像已内置 `cloudflared`。登录后可在 `用户中心 -> Cloudflare Tunnel` 填写 token 并启动；启用自动连接后会随服务启动连接 Tunnel。
+> Docker 镜像已内置 `cloudflared`。登录后可在 `用户中心 -> Cloudflare Tunnel` 填写 token 并启动；启用自动连接后，SublinkPro 会随服务启动连接 Tunnel，并在连接器意外退出后重试。
 
 ### 从 SQLite 迁移到 MySQL / PostgreSQL
 
