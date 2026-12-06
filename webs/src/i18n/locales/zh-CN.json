@@ -1443,6 +1443,7 @@
       },
       "status": {
         "title": "运行状态",
+        "retrying": "等待重试",
         "installed": "已安装 cloudflared",
         "notInstalled": "未安装 cloudflared",
         "running": "运行中",

@@ -20,6 +20,7 @@ import (
 
 	"github.com/metacubex/mihomo/adapter"
 	"github.com/metacubex/mihomo/component/resolver"
+	_ "github.com/metacubex/mihomo/config" // Registers the DNS parser used by outbounds with remote DNS enabled.
 	"github.com/metacubex/mihomo/constant"
 	"gopkg.in/yaml.v3"
 )

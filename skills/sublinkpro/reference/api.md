@@ -145,6 +145,7 @@ Demo mode restricts node mutations, IP detail lookups, and clearing the IP cache
 - Optional: `name`, `nameMode` (`link` = use upstream name, `remark` = use custom `name`; `custom` is accepted as an alias of `remark`), `dialerProxyName`, `group`
 - Mieru accepts standard `mieru://` and simple `mierus://` share links. One share link adds one node. Clash/mihomo subscription export skips nodes whose bindings cannot be expressed as one server, one transport and one port or contiguous port range. Clash/mihomo YAML imports generate simple links.
 - Sudoku accepts official `sudoku://` short links and Clash/mihomo YAML `type: sudoku` entries. The protocol filter value is `sudoku`. `/c?client=clash` and `/c?client=mihomo` export these nodes as YAML. The native v2ray and Surge outputs skip them.
+- MASQUE accepts compatible `masque://` links and Mihomo YAML `type: masque` entries. The protocol filter value is `masque`. Use `client=clash` or `client=mihomo` for YAML and `client=uri` for node links. These outputs carry the client private key. The native v2ray and Surge outputs skip MASQUE.
 
 ### Update Node
 **POST** `/nodes/update` — **form**
@@ -835,6 +836,8 @@ All writes are demo-restricted. Demo mode also restricts reads for webhooks, bas
 **Telegram:** **GET** `/settings/telegram` · **POST** `/settings/telegram` · **POST** `/settings/telegram/test` · **GET** `/settings/telegram/status` · **POST** `/settings/telegram/reconnect`
 
 **Cloudflared:** **GET** `/settings/cloudflared` · **POST** `/settings/cloudflared` · **POST** `/settings/cloudflared/start` · **POST** `/settings/cloudflared/stop` · **DELETE** `/settings/cloudflared/token`
+
+These endpoints require a login session. The status payload reports `running` while the connector process is active and `retrying` while an automatic retry is pending. `lastError` retains the latest redacted connector diagnostic. Stopping the connector cancels pending retries and disables automatic startup.
 
 **Sub-Store:** **GET** `/settings/substore` · **POST** `/settings/substore` · **POST** `/settings/substore/test`
 
