@@ -125,7 +125,7 @@ SQLite is used by default. To switch to MySQL or PostgreSQL, set the database co
 > Set the image to `zerodeng/sublink-pro:preview` to follow published Preview builds. For fixed tags, one-line installation, and upgrades, see the [📦 Installation Guide](docs/user/installation.md).
 
 > [!TIP]
-> The Docker image includes `cloudflared`. After signing in, open `User Center -> Cloudflare Tunnel`, enter the token, and start it. When auto connect is enabled, the Tunnel connects when the service starts.
+> The Docker image includes `cloudflared`. After signing in, open `User Center -> Cloudflare Tunnel`, enter the token, and start it. With auto-connect enabled, SublinkPro starts the tunnel with the service and retries if the connector exits unexpectedly.
 
 ### Migrate from SQLite to MySQL / PostgreSQL
 
@@ -170,7 +170,7 @@ in credentials; URI components are decoded once, including when links are re-exp
 |:---|:---|
 | **v2ray** | base64 common format, without Clash/mihomo specific protocols such as Mieru, Snell, OpenVPN, and Sudoku |
 | **URI** | Plain-text list of stored node links, one per line, built into SublinkPro |
-| **clash / mihomo** | ss, ssr, trojan, vmess, vless, hy, hy2, tuic, AnyTLS, Socks5, HTTP, HTTPS, Mieru, Snell, OpenVPN, Sudoku |
+| **clash / mihomo** | ss, ssr, trojan, vmess, vless, hy, hy2, tuic, AnyTLS, Socks5, HTTP, HTTPS, Mieru, Snell, OpenVPN, Sudoku, [MASQUE](docs/user/features/subscription-share.md#masque-support) |
 | **surge** | ss, trojan, vmess, VLESS, hy2, tuic, AnyTLS, Snell |
 
 > VLESS and Trojan REALITY `spx` / `pqv` parameters are preserved through share links, field editing and Clash YAML import/export (`spider-x` / `mldsa65-verify`). Xray clients use the existing `v2ray` output. Execution requires a compatible core; Surge skips settings it cannot represent. See [REALITY compatibility](docs/user/features/subscription-share.md#vless-reality-compatibility).
