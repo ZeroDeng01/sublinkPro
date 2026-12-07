@@ -197,6 +197,7 @@ type Proxy struct {
 	Token          string   `yaml:"token,omitempty"`          // Tuic 令牌v4
 
 	SudokuOptions *SudokuProxyOptions `yaml:"-" json:"-"`
+	MasqueOptions *MasqueProxyOptions `yaml:"-" json:"-"`
 
 	// OpenVPN 特有字段
 	Proto                string            `yaml:"proto,omitempty"`                 // OpenVPN 传输协议 (tcp/udp)
