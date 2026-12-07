@@ -83,7 +83,7 @@
     "eslint-plugin-prettier": "5.5.7",
     "eslint-plugin-react": "7.37.5",
     "eslint-plugin-react-hooks": "7.1.1",
-    "prettier": "3.10.1",
+    "prettier": "3.10.2",
     "sass": "1.108.2",
     "vite-plugin-pwa": "^1.2.0"
   },
