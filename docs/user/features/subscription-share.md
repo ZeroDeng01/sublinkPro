@@ -22,6 +22,8 @@ The new subscription share management feature replaces the old single Token mode
 
 Use **Copy** next to a client URL or in its QR code dialog. If the browser does not allow automatic copying, select the displayed URL and copy it manually. This can depend on browser support when accessing the Web UI over a NAS's HTTP address.
 
+Clash and Mihomo subscriptions keep template comments, key order and non-empty inline lists. Empty lists use block style when populated with nodes. YAML encoding may normalize spacing, blank lines and line endings. Subscription output scripts run afterward and can reformat the result.
+
 ---
 
 ## ⏰ Expiration Policies
