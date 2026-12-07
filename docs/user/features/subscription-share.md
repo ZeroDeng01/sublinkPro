@@ -174,6 +174,7 @@ Matching marks appear in service order, joined by ` · ` by default. When nothin
 ## VLESS XHTTP Output Notes
 
 - When a subscription node is VLESS with `xhttp` transport, `/c?client=clash` outputs `network: xhttp` and `xhttp-opts`.
+- Clash/mihomo output preserves configured padding, uplink, session, sequence, connection reuse, and download settings. [Mihomo XHTTP options](https://wiki.metacubex.one/config/proxies/transport/#xhttp-opts)
 - If the VLESS URL carries `encryption`, `/c?client=clash` preserves it as the top level mihomo `encryption` field.
 - `/c?client=v2ray` continues to output the VLESS URL and preserves `type=xhttp`, `path`, `host`, `mode`, and `extra`.
 - When top level VLESS `ech` is Xray DNS / URI style, `/c?client=clash` outputs top level `ech-opts` within what mihomo can express. Recognizable query domains map to `query-server-name`.

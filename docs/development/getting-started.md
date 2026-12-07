@@ -380,18 +380,15 @@ This repository handles `vless + xhttp` with these rules:
   - `host` maps to `xhttp-opts.host`
   - `mode` maps to `xhttp-opts.mode`
   - `extra` is decoded as JSON first, then mapped to `xhttp-opts`
-- Supported fields inside `extra`:
+- Fields inside `extra` map in both directions.
   - `headers` maps to `xhttp-opts.headers`
   - `noGRPCHeader` maps to `xhttp-opts.no-grpc-header`
-  - `xPaddingBytes` maps to `xhttp-opts.x-padding-bytes`
+  - `xPaddingBytes`, `xPaddingObfsMode`, `xPaddingKey`, `xPaddingHeader`, `xPaddingPlacement` and `xPaddingMethod` map to the corresponding `x-padding-*` fields
+  - `sessionIDPlacement`, `sessionIDKey`, `sessionIDTable` and `sessionIDLength` map to the `session-*` fields. Input also accepts `sessionPlacement` and `sessionKey`.
+  - `seqPlacement`, `seqKey`, `uplinkHTTPMethod`, `uplinkDataPlacement`, `uplinkDataKey`, `uplinkChunkSize`, `scMaxEachPostBytes` and `scMinPostsIntervalMs` map to the corresponding hyphenated fields
+  - `xmux` maps to `reuse-settings`, including connection limits, reuse counts, and keepalive
   - `downloadSettings` maps to `xhttp-opts.download-settings`
-- Common supported subfields inside `downloadSettings` include:
-  - `path`, `host`, `headers`, `server`, `port`, `tls`, `alpn`
-  - `skipCertVerify` maps to `skip-cert-verify`
-  - `clientFingerprint` maps to `client-fingerprint`
-  - `privateKey` maps to `private-key`
-  - `realityOpts` maps to `reality-opts`
-  - `echOpts` maps to `ech-opts`
+- SublinkPro stores `downloadSettings` as a flat object. It includes `path`, `host`, `headers`, `xmux`, `server`, `port`, `tls`, `alpn`, `servername`, `fingerprint`, and `certificate`. It also maps `skipCertVerify`, `nameCertVerify`, `clientFingerprint`, `privateKey`, `realityOpts`, `echOpts`, `shadowTLSOpts`, `restlsOpts`, and `jlsOpts` to their hyphenated equivalents. Explicit values such as `false` and empty download headers survive the round trip.
 
 Two ECH meanings must be kept separate:
 

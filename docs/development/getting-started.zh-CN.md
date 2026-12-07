@@ -380,18 +380,15 @@ MustRegisterProtocol(newProxyProtocolSpec(...))
   - `host` → `xhttp-opts.host`
   - `mode` → `xhttp-opts.mode`
   - `extra` → 先解码 JSON，再映射到 `xhttp-opts`
-- `extra` 当前已支持的字段：
+- `extra` 中的字段支持双向映射。
   - `headers` → `xhttp-opts.headers`
   - `noGRPCHeader` → `xhttp-opts.no-grpc-header`
-  - `xPaddingBytes` → `xhttp-opts.x-padding-bytes`
+  - `xPaddingBytes`、`xPaddingObfsMode`、`xPaddingKey`、`xPaddingHeader`、`xPaddingPlacement` 和 `xPaddingMethod` 对应各 `x-padding-*` 字段
+  - `sessionIDPlacement`、`sessionIDKey`、`sessionIDTable` 和 `sessionIDLength` 对应各 `session-*` 字段。读入时也兼容 `sessionPlacement` 和 `sessionKey`。
+  - `seqPlacement`、`seqKey`、`uplinkHTTPMethod`、`uplinkDataPlacement`、`uplinkDataKey`、`uplinkChunkSize`、`scMaxEachPostBytes` 和 `scMinPostsIntervalMs` 对应各自的连字符字段
+  - `xmux` 对应 `reuse-settings`，包括连接限制、复用次数和保活时间
   - `downloadSettings` → `xhttp-opts.download-settings`
-- `downloadSettings` 中当前已支持的常见子字段包括：
-  - `path`、`host`、`headers`、`server`、`port`、`tls`、`alpn`
-  - `skipCertVerify` → `skip-cert-verify`
-  - `clientFingerprint` → `client-fingerprint`
-  - `privateKey` → `private-key`
-  - `realityOpts` → `reality-opts`
-  - `echOpts` → `ech-opts`
+- SublinkPro 将 `downloadSettings` 保存为扁平对象。其中包含 `path`、`host`、`headers`、`xmux`、`server`、`port`、`tls`、`alpn`、`servername`、`fingerprint` 和 `certificate`。`skipCertVerify`、`nameCertVerify`、`clientFingerprint`、`privateKey`、`realityOpts`、`echOpts`、`shadowTLSOpts`、`restlsOpts` 和 `jlsOpts` 对应各自的连字符字段。往返转换会保留显式设置的 `false` 和空下载请求头等值。
 
 需要特别区分两类 ECH 语义：
 

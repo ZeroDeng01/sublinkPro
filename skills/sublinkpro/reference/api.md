@@ -326,6 +326,7 @@ All management endpoints under this base path are demo-restricted, including tok
 **GET** `/c/` (query: `?token=<shareToken>&client=<idx>`)
 - Use `--raw` to read the subscription body directly.
 - `client=uri` returns the built-in `text/plain; charset=utf-8` output, one stored node URI per line, with subscription filtering, ordering and renaming applied. Existing `v2ray-uri` and `v2rayuri` aliases also select this format. Import compatibility depends on the client's support for the individual URI schemes.
+- `client=clash` and `client=mihomo` preserve configured VLESS XHTTP padding, uplink, session, sequence, connection reuse, and download settings in `xhttp-opts`.
 - `client=surge` includes VLESS (Surge iOS 6.0.0+ / Mac 6.12.0+): TCP/RAW, WS/HTTPUpgrade, TLS/REALITY, Vision, gRPC and XHTTP. Unsupported combinations, ECH and XHTTP `downloadSettings` are skipped. See [subscription compatibility](https://github.com/ZeroDeng01/sublinkPro/blob/main/docs/user/features/subscription-share.md#vless-in-surge).
 - `token` is the **share token** (from `/shares/get` or `/shares/add`), NOT the API key.
 - Client type auto-detected from User-Agent, or force with `client`.

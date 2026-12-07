@@ -7,6 +7,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sublink/database"
@@ -15,6 +17,8 @@ import (
 	"sublink/node/protocol"
 	"sync/atomic"
 	"testing"
+
+	"gopkg.in/yaml.v3"
 )
 
 type airportSyncTestReporter struct {
@@ -52,6 +56,80 @@ func fetchAirportSyncTestRows(t *testing.T, airportID int) []models.Node {
 		t.Fatal(err)
 	}
 	return nodes
+}
+
+func TestAirportSyncRestoresVLESSXHTTPPaddingOnRefresh(t *testing.T) {
+	const upstream = `proxies:
+  - name: node-a
+    type: vless
+    server: 203.0.113.10
+    port: 2053
+    uuid: 11111111-1111-4111-8111-111111111111
+    tls: true
+    skip-cert-verify: true
+    servername: server.node-a.example
+    client-fingerprint: chrome
+    network: xhttp
+    xhttp-opts:
+      path: /proxyip=aaa.aaa.example
+      host: server.node-a.example
+      mode: stream-one
+      x-padding-header: "111111"
+      x-padding-key: _811111
+      x-padding-method: tokenish
+      x-padding-obfs-mode: true
+      x-padding-placement: queryInHeader
+`
+	setupSubscriptionCountryBackfillTestDB(t)
+	airport := newAirportSyncTestAirport(t, "padding", "https://example.test/padding")
+	var config ClashConfig
+	if err := yaml.Unmarshal([]byte(upstream), &config); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if _, err := scheduleClashToNodeLinks(ctx, airport.ID, config.Proxies, airport.Name, nil, nil, false); err != nil {
+		t.Fatal(err)
+	}
+	rows := fetchAirportSyncTestRows(t, airport.ID)
+	if len(rows) != 1 {
+		t.Fatalf("initial node count = %d, want 1", len(rows))
+	}
+	id := rows[0].ID
+	// Simulate the old import, which hashed the full YAML but saved a link without the padding.
+	legacy := protocol.ConvertProxyToVless(config.Proxies[0])
+	legacy.Query.Extra = ""
+	if err := models.UpdateNodeFields(id, map[string]any{"link": protocol.EncodeVLESSURL(legacy)}); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := scheduleClashToNodeLinks(ctx, airport.ID, config.Proxies, airport.Name, nil, nil, false); err != nil {
+		t.Fatal(err)
+	}
+	rows = fetchAirportSyncTestRows(t, airport.ID)
+	if len(rows) != 1 || rows[0].ID != id {
+		t.Fatalf("refresh did not retain the existing node ID %d", id)
+	}
+	templatePath := filepath.Join(t.TempDir(), "clash.yaml")
+	if err := os.WriteFile(templatePath, []byte("proxies: []\nproxy-groups: []\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	link := protocol.Urls{Url: rows[0].Link, ClashExtra: rows[0].ClashExtra}
+	rendered, err := protocol.EncodeClash([]protocol.Urls{link}, protocol.OutputConfig{Clash: templatePath})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var output ClashConfig
+	if err := yaml.Unmarshal(rendered, &output); err != nil {
+		t.Fatal(err)
+	}
+	if len(output.Proxies) != 1 {
+		t.Fatalf("exported node count = %d, want 1", len(output.Proxies))
+	}
+	for key, want := range config.Proxies[0].XHTTP_opts {
+		if got := output.Proxies[0].XHTTP_opts[key]; got != want {
+			t.Errorf("xhttp-opts.%s = %#v, want %#v", key, got, want)
+		}
+	}
 }
 
 func TestAirportSyncPreservesLegacyRowsAcrossReorderedYAML(t *testing.T) {

@@ -3,6 +3,7 @@ package protocol
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/url"
 	"sort"
 	"strconv"
@@ -151,7 +152,6 @@ func buildVLESSProxy(link Urls, config OutputConfig) (Proxy, error) {
 	DeleteOpts(h2Opts)
 	DeleteOpts(httpOpts)
 	DeleteOpts(grpcOpts)
-	DeleteOpts(xhttpOpts)
 	DeleteOpts(realityOpts)
 	if vless.Query.Security == "reality" && vless.Query.SupportX25519MLKEM768 != nil {
 		realityOpts["support-x25519mlkem768"] = *vless.Query.SupportX25519MLKEM768
@@ -587,7 +587,7 @@ func buildVLESSXHTTPOpts(query VLESSQuery) map[string]any {
 	if query.Mode != "" {
 		xhttpOpts["mode"] = query.Mode
 	}
-	mergeXHTTPExtraMap(xhttpOpts, parseVLESSXHTTPExtra(query.Extra))
+	maps.Copy(xhttpOpts, parseVLESSXHTTPExtra(query.Extra))
 	return xhttpOpts
 }
 
@@ -619,7 +619,7 @@ func parseVLESSXHTTPExtra(extra string) map[string]any {
 	if err := json.Unmarshal([]byte(extra), &parsed); err != nil {
 		return nil
 	}
-	return normalizeVLESSXHTTPExtra(parsed)
+	return mapVLESSXHTTPFields(parsed, vlessXHTTPFields, true)
 }
 
 func buildVLESSECHOpts(ech string) map[string]any {
@@ -655,91 +655,117 @@ func buildVLESSECHQuery(echOpts map[string]any) string {
 	return strings.TrimSpace(config)
 }
 
-func normalizeVLESSXHTTPExtra(extra map[string]any) map[string]any {
-	if len(extra) == 0 {
-		return nil
-	}
-	normalized := map[string]any{}
-	if headers, ok := extra["headers"].(map[string]any); ok && len(headers) > 0 {
-		normalized["headers"] = headers
-	}
-	if noGRPCHeader, ok := extra["noGRPCHeader"]; ok {
-		normalized["no-grpc-header"] = noGRPCHeader
-	}
-	if xPaddingBytes, ok := extra["xPaddingBytes"]; ok {
-		normalized["x-padding-bytes"] = xPaddingBytes
-	}
-	if downloadSettings, ok := extra["downloadSettings"].(map[string]any); ok && len(downloadSettings) > 0 {
-		if normalizedDownloadSettings := normalizeVLESSXHTTPDownloadSettings(downloadSettings); len(normalizedDownloadSettings) > 0 {
-			normalized["download-settings"] = normalizedDownloadSettings
-		}
-	}
-	DeleteOpts(normalized)
-	if len(normalized) == 0 {
-		return nil
-	}
-	return normalized
+// A single mapping keeps YAML imports and VLESS URL exports symmetric.
+type vlessXHTTPField struct {
+	extra    string
+	alias    string
+	children map[string]vlessXHTTPField
 }
 
-func normalizeVLESSXHTTPDownloadSettings(settings map[string]any) map[string]any {
-	if len(settings) == 0 {
-		return nil
-	}
-	normalized := map[string]any{}
-	for key, value := range settings {
-		switch key {
-		case "path", "host", "headers", "server", "port", "tls", "alpn", "certificate", "servername":
-			normalized[key] = value
-		case "noGRPCHeader":
-			normalized["no-grpc-header"] = value
-		case "xPaddingBytes":
-			normalized["x-padding-bytes"] = value
-		case "echOpts":
-			if echOpts, ok := value.(map[string]any); ok && len(echOpts) > 0 {
-				if normalizedECHOpts := normalizeVLESSECHOptsMap(echOpts); len(normalizedECHOpts) > 0 {
-					normalized["ech-opts"] = normalizedECHOpts
-				}
-			}
-		case "realityOpts":
-			normalized["reality-opts"] = value
-		case "skipCertVerify":
-			normalized["skip-cert-verify"] = value
-		case "fingerprint":
-			normalized["fingerprint"] = value
-		case "privateKey":
-			normalized["private-key"] = value
-		case "serverName":
-			normalized["servername"] = value
-		case "clientFingerprint":
-			normalized["client-fingerprint"] = value
+var vlessXHTTPReuseFields = map[string]vlessXHTTPField{
+	"max-concurrency":     {extra: "maxConcurrency"},
+	"max-connections":     {extra: "maxConnections"},
+	"c-max-reuse-times":   {extra: "cMaxReuseTimes"},
+	"h-max-request-times": {extra: "hMaxRequestTimes"},
+	"h-max-reusable-secs": {extra: "hMaxReusableSecs"},
+	"h-keep-alive-period": {extra: "hKeepAlivePeriod"},
+}
+
+var vlessXHTTPFields = map[string]vlessXHTTPField{
+	"headers":                  {},
+	"no-grpc-header":           {extra: "noGRPCHeader"},
+	"x-padding-bytes":          {extra: "xPaddingBytes"},
+	"x-padding-obfs-mode":      {extra: "xPaddingObfsMode"},
+	"x-padding-key":            {extra: "xPaddingKey"},
+	"x-padding-header":         {extra: "xPaddingHeader"},
+	"x-padding-placement":      {extra: "xPaddingPlacement"},
+	"x-padding-method":         {extra: "xPaddingMethod"},
+	"uplink-http-method":       {extra: "uplinkHTTPMethod"},
+	"session-placement":        {extra: "sessionIDPlacement", alias: "sessionPlacement"},
+	"session-key":              {extra: "sessionIDKey", alias: "sessionKey"},
+	"session-table":            {extra: "sessionIDTable"},
+	"session-length":           {extra: "sessionIDLength"},
+	"seq-placement":            {extra: "seqPlacement"},
+	"seq-key":                  {extra: "seqKey"},
+	"uplink-data-placement":    {extra: "uplinkDataPlacement"},
+	"uplink-data-key":          {extra: "uplinkDataKey"},
+	"uplink-chunk-size":        {extra: "uplinkChunkSize"},
+	"sc-max-each-post-bytes":   {extra: "scMaxEachPostBytes"},
+	"sc-min-posts-interval-ms": {extra: "scMinPostsIntervalMs"},
+	"reuse-settings":           {extra: "xmux", children: vlessXHTTPReuseFields},
+	"download-settings": {extra: "downloadSettings", children: map[string]vlessXHTTPField{
+		"path":               {},
+		"host":               {},
+		"headers":            {},
+		"reuse-settings":     {extra: "xmux", children: vlessXHTTPReuseFields},
+		"server":             {},
+		"port":               {},
+		"tls":                {},
+		"alpn":               {},
+		"shadow-tls-opts":    {extra: "shadowTLSOpts"},
+		"restls-opts":        {extra: "restlsOpts"},
+		"jls-opts":           {extra: "jlsOpts"},
+		"reality-opts":       {extra: "realityOpts"},
+		"skip-cert-verify":   {extra: "skipCertVerify"},
+		"name-cert-verify":   {extra: "nameCertVerify"},
+		"fingerprint":        {},
+		"certificate":        {},
+		"private-key":        {extra: "privateKey"},
+		"servername":         {alias: "serverName"},
+		"client-fingerprint": {extra: "clientFingerprint"},
+		// Retain these options in links generated by earlier SublinkPro versions.
+		"no-grpc-header":  {extra: "noGRPCHeader"},
+		"x-padding-bytes": {extra: "xPaddingBytes"},
+		"ech-opts": {extra: "echOpts", children: map[string]vlessXHTTPField{
+			"enable":            {},
+			"config":            {},
+			"query-server-name": {extra: "queryServerName", alias: "query-server-name"},
+		}},
+	}},
+}
+
+func mapVLESSXHTTPFields(source map[string]any, fields map[string]vlessXHTTPField, toClash bool) map[string]any {
+	mapped := make(map[string]any)
+	for clash, field := range fields {
+		extra := field.extra
+		if extra == "" {
+			extra = clash
 		}
+		input, output := clash, extra
+		if toClash {
+			input, output = extra, clash
+		}
+		value, exists := source[input]
+		if !exists && toClash && field.alias != "" {
+			value, exists = source[field.alias]
+		}
+		if !exists || value == nil {
+			continue
+		}
+		if clash == "headers" {
+			if _, ok := value.(map[string]any); !ok {
+				continue
+			}
+		}
+		if field.children != nil {
+			children, ok := value.(map[string]any)
+			if !ok {
+				continue
+			}
+			mappedChildren := mapVLESSXHTTPFields(children, field.children, toClash)
+			if len(children) > 0 && len(mappedChildren) == 0 {
+				continue
+			}
+			value = mappedChildren
+		}
+		// Explicit zero values can override inherited download options.
+		mapped[output] = value
 	}
-	DeleteOpts(normalized)
-	if len(normalized) == 0 {
-		return nil
-	}
-	return normalized
+	return mapped
 }
 
 func buildVLESSXHTTPExtra(xhttpOpts map[string]any) string {
-	if len(xhttpOpts) == 0 {
-		return ""
-	}
-	extra := map[string]any{}
-	if headers, ok := xhttpOpts["headers"].(map[string]any); ok && len(headers) > 0 {
-		extra["headers"] = headers
-	}
-	if noGRPCHeader, ok := xhttpOpts["no-grpc-header"]; ok {
-		extra["noGRPCHeader"] = noGRPCHeader
-	}
-	if xPaddingBytes, ok := xhttpOpts["x-padding-bytes"]; ok {
-		extra["xPaddingBytes"] = xPaddingBytes
-	}
-	if downloadSettings, ok := xhttpOpts["download-settings"].(map[string]any); ok && len(downloadSettings) > 0 {
-		if extraDownloadSettings := buildVLESSXHTTPExtraDownloadSettings(downloadSettings); len(extraDownloadSettings) > 0 {
-			extra["downloadSettings"] = extraDownloadSettings
-		}
-	}
+	extra := mapVLESSXHTTPFields(xhttpOpts, vlessXHTTPFields, false)
 	if len(extra) == 0 {
 		return ""
 	}
@@ -748,93 +774,6 @@ func buildVLESSXHTTPExtra(xhttpOpts map[string]any) string {
 		return ""
 	}
 	return string(encoded)
-}
-
-func buildVLESSXHTTPExtraDownloadSettings(settings map[string]any) map[string]any {
-	if len(settings) == 0 {
-		return nil
-	}
-	extraSettings := map[string]any{}
-	for key, value := range settings {
-		switch key {
-		case "path", "host", "headers", "server", "port", "tls", "alpn", "certificate", "fingerprint", "servername":
-			extraSettings[key] = value
-		case "no-grpc-header":
-			extraSettings["noGRPCHeader"] = value
-		case "x-padding-bytes":
-			extraSettings["xPaddingBytes"] = value
-		case "ech-opts":
-			if echOpts, ok := value.(map[string]any); ok && len(echOpts) > 0 {
-				if extraECHOpts := buildVLESSECHExtraOptsMap(echOpts); len(extraECHOpts) > 0 {
-					extraSettings["echOpts"] = extraECHOpts
-				}
-			}
-		case "reality-opts":
-			extraSettings["realityOpts"] = value
-		case "skip-cert-verify":
-			extraSettings["skipCertVerify"] = value
-		case "private-key":
-			extraSettings["privateKey"] = value
-		case "client-fingerprint":
-			extraSettings["clientFingerprint"] = value
-		}
-	}
-	if len(extraSettings) == 0 {
-		return nil
-	}
-	return extraSettings
-}
-
-func normalizeVLESSECHOptsMap(echOpts map[string]any) map[string]any {
-	if len(echOpts) == 0 {
-		return nil
-	}
-	normalized := map[string]any{}
-	for key, value := range echOpts {
-		switch key {
-		case "enable", "config":
-			normalized[key] = value
-		case "queryServerName", "query-server-name":
-			normalized["query-server-name"] = value
-		}
-	}
-	DeleteOpts(normalized)
-	if len(normalized) == 0 {
-		return nil
-	}
-	return normalized
-}
-
-func buildVLESSECHExtraOptsMap(echOpts map[string]any) map[string]any {
-	if len(echOpts) == 0 {
-		return nil
-	}
-	extraECHOpts := map[string]any{}
-	for key, value := range echOpts {
-		switch key {
-		case "enable", "config":
-			extraECHOpts[key] = value
-		case "query-server-name", "queryServerName":
-			extraECHOpts["queryServerName"] = value
-		}
-	}
-	DeleteOpts(extraECHOpts)
-	if len(extraECHOpts) == 0 {
-		return nil
-	}
-	return extraECHOpts
-}
-
-func mergeXHTTPExtraMap(target map[string]any, extra map[string]any) {
-	if len(target) == 0 || len(extra) == 0 {
-		for key, value := range extra {
-			target[key] = value
-		}
-		return
-	}
-	for key, value := range extra {
-		target[key] = value
-	}
 }
 
 func applyVLESSXHTTPSkipCertOverride(xhttpOpts map[string]any, forceSkipCert bool) {

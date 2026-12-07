@@ -50,11 +50,10 @@ If a selected HTTP provider fails or some entries cannot be converted, the refre
 - Airport subscription import now supports `type=xhttp` in `vless://` links.
 - When the upstream subscription is Clash / mihomo YAML and a node is `type: vless` with `network: xhttp`, the system reads `xhttp-opts` and writes it back as a VLESS URL.
 - Supported top level URL fields include `type`, `encryption`, `path`, `host`, `mode`, `extra`, and `ech`.
-- Supported fields in `extra` that map to mihomo include `headers`, `noGRPCHeader`, `xPaddingBytes`, `downloadSettings`, and known subfields.
+- The VLESS URL's `extra` carries XHTTP headers, padding, session, sequence, uplink, connection reuse, and download options through to Clash/mihomo output. After upgrading, refresh the airport subscription to recover omitted options from the upstream configuration.
 - Top level `ech` maps first to mihomo top level `ech-opts`: fixed base64 ECHConfig values are written to `config`, while Xray DNS / URI style values are mapped on a best effort basis to what mihomo can express.
 - When the airport subscription itself is Clash/mihomo YAML and import can only restore `query-server-name` from top level `ech-opts`, the system rebuilds the saved node link before storage as `ech=<query-server-name>+https://dns.alidns.com/dns-query` using local compatibility rules.
 - `extra.downloadSettings.echOpts` still maps only to mihomo `xhttp-opts.download-settings.ech-opts`. It is not mixed with top level `ech-opts`.
-- Extensions that exist on the Xray side but have no current public mihomo carrying field, such as `xmux` and `sessionPlacement`, are treated as unsupported. They are not silently downgraded to `http`, `h2`, or `grpc`.
 
 ### Mieru compatibility
 

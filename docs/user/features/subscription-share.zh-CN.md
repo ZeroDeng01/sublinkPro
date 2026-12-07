@@ -172,6 +172,7 @@ $Name$ServiceMarks({"prefix":" · ","services":[{"provider":"youtube_premium","l
 ## VLESS XHTTP 输出说明
 
 - 当订阅中的节点为 VLESS 且传输层为 `xhttp` 时，`/c?client=clash` 会输出 `network: xhttp` 与 `xhttp-opts`。
+- Clash/mihomo 输出会保留已配置的填充、上行、会话、序列号、连接复用和下载设置。[Mihomo XHTTP 参数](https://wiki.metacubex.one/config/proxies/transport/#xhttp-opts)
 - 如果 VLESS URL 带有 `encryption`，`/c?client=clash` 会保留为 mihomo 顶层 `encryption` 字段。
 - `/c?client=v2ray` 会继续输出 VLESS URL，并保留 `type=xhttp`、`path`、`host`、`mode` 与 `extra`。
 - 当顶层 VLESS `ech` 为 Xray 的 DNS / URI 风格时，`/c?client=clash` 会按 mihomo 可表达的范围输出顶层 `ech-opts`，其中可识别的查询域名会映射到 `query-server-name`。

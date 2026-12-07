@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -408,6 +409,122 @@ func TestConvertProxyToVlessXHTTP(t *testing.T) {
 	encoded := EncodeVLESSURL(vless)
 	assertContains(t, "EncodedType", encoded, "type=xhttp")
 	assertContains(t, "EncodedEncryption", encoded, "encryption=mlkem768x25519plus.native.0rtt.test-key")
+}
+
+func TestVlessXHTTPOptionsRoundTrip(t *testing.T) {
+	const source = `name: xhttp
+type: vless
+server: node.example.com
+port: 443
+uuid: 12345678-1234-1234-1234-123456789abc
+tls: true
+network: xhttp
+xhttp-opts:
+  path: /upload
+  host: cdn.example.com
+  mode: packet-up
+  headers: {User-Agent: example}
+  no-grpc-header: false
+  x-padding-bytes: "100-1000"
+  x-padding-obfs-mode: false
+  x-padding-key: x_padding
+  x-padding-header: "111111"
+  x-padding-placement: queryInHeader
+  x-padding-method: tokenish
+  uplink-http-method: PUT
+  session-placement: header
+  session-key: X-Session
+  session-table: Base62
+  session-length: "16-32"
+  seq-placement: query
+  seq-key: seq
+  uplink-data-placement: cookie
+  uplink-data-key: packet
+  uplink-chunk-size: 0
+  sc-max-each-post-bytes: "1000-2000"
+  sc-min-posts-interval-ms: 30
+  reuse-settings:
+    max-concurrency: "16-32"
+    max-connections: "0"
+    c-max-reuse-times: "0"
+    h-max-request-times: "600-900"
+    h-max-reusable-secs: "1800-3000"
+    h-keep-alive-period: -1
+  download-settings:
+    path: ""
+    host: download.example.com
+    headers: {}
+    reuse-settings: {max-connections: "2-4", h-keep-alive-period: 0}
+    server: download-backend.example.com
+    port: 8443
+    tls: true
+    alpn: [h2]
+    ech-opts: {enable: true, query-server-name: dns.example.com}
+    shadow-tls-opts: {version: 3, password: example}
+    restls-opts: {password: example}
+    jls-opts: {password: example}
+    reality-opts: {public-key: example}
+    skip-cert-verify: false
+    name-cert-verify: download.example.com
+    fingerprint: example
+    certificate: example
+    private-key: example
+    servername: tls.example.com
+    client-fingerprint: chrome
+`
+	var input Proxy
+	if err := yaml.Unmarshal([]byte(source), &input); err != nil {
+		t.Fatal(err)
+	}
+	link, err := EncodeProxyLink(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	proxy, err := LinkToProxy(Urls{Url: link}, OutputConfig{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rendered, err := yaml.Marshal(proxy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var output Proxy
+	if err := yaml.Unmarshal(rendered, &output); err != nil {
+		t.Fatal(err)
+	}
+	if len(output.XHTTP_opts) != len(input.XHTTP_opts) {
+		t.Errorf("xhttp option count = %d, want %d", len(output.XHTTP_opts), len(input.XHTTP_opts))
+	}
+	for key, want := range input.XHTTP_opts {
+		if got := output.XHTTP_opts[key]; !reflect.DeepEqual(got, want) {
+			t.Errorf("xhttp-opts.%s = %#v, want %#v", key, got, want)
+		}
+	}
+}
+
+func TestVlessXHTTPExtraAcceptsOlderFieldNames(t *testing.T) {
+	opts := parseVLESSXHTTPExtra(`{
+		"sessionPlacement": "header",
+		"sessionKey": "X-Session",
+		"sessionIDKey": "X-Session-ID",
+		"xmux": {},
+		"downloadSettings": {
+			"serverName": "download.example.com",
+			"echOpts": {"query-server-name": "dns.example.com"}
+		}
+	}`)
+	want := map[string]any{
+		"session-placement": "header",
+		"session-key":       "X-Session-ID",
+		"reuse-settings":    map[string]any{},
+		"download-settings": map[string]any{
+			"servername": "download.example.com",
+			"ech-opts":   map[string]any{"query-server-name": "dns.example.com"},
+		},
+	}
+	if !reflect.DeepEqual(opts, want) {
+		t.Fatalf("xhttp-opts = %#v, want %#v", opts, want)
+	}
 }
 
 func TestConvertProxyToVlessPreservesTopLevelECH(t *testing.T) {
