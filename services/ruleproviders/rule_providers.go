@@ -15,7 +15,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"sublink/database"
 	"sublink/models"
 )
 
@@ -169,7 +168,9 @@ func fetchContent(ctx context.Context, client *http.Client, raw string, rejectHT
 func Save(ctx context.Context, row models.RuleProvider) (models.RuleProvider, error) {
 	var old models.RuleProvider
 	if row.ID != 0 {
-		if err := database.DB.Omit("content", "binary_content").First(&old, row.ID).Error; err != nil {
+		var err error
+		old, err = models.GetRuleProviderMetadata(row.ID)
+		if err != nil {
 			return row, err
 		}
 	}
@@ -182,11 +183,11 @@ func Save(ctx context.Context, row models.RuleProvider) (models.RuleProvider, er
 	if err := validate(&row); err != nil {
 		return row, err
 	}
-	var count int64
-	if err := database.DB.Model(&models.RuleProvider{}).Where("name = ? AND id <> ?", row.Name, row.ID).Count(&count).Error; err != nil {
+	exists, err := models.RuleProviderNameExists(row.Name, row.ID)
+	if err != nil {
 		return row, err
 	}
-	if count > 0 {
+	if exists {
 		return row, errors.New("文件名已被占用")
 	}
 	writeContent := row.Source == "manual"
@@ -216,29 +217,12 @@ func Save(ctx context.Context, row models.RuleProvider) (models.RuleProvider, er
 	} else if row.ID == 0 {
 		row.Content, row.BinaryContent, row.Size, row.LastFetchAt, row.LastFetchError, row.ContentAvailable = "", nil, 0, nil, "", false
 	}
-	var err error
 	if row.ID == 0 {
 		// 时间由服务器生成，避免请求中的旧时间影响公开文件的缓存判断。
 		row.CreatedAt, row.UpdatedAt = time.Time{}, time.Time{}
-		err = database.DB.Create(&row).Error
+		err = row.Add()
 	} else {
-		columns := []string{"name", "display_name", "source", "remote_url", "refresh_minutes", "content_kind"}
-		if row.Source == "manual" || writeContent {
-			columns = append(columns, "last_fetch_at", "last_fetch_error")
-		}
-		// 保存远程配置不回写缓存；手动替换文件或成功切换格式时才写正文。
-		if writeContent {
-			columns = append(columns, "content", "binary_content", "content_available", "size")
-		}
-		query := database.DB.Model(&models.RuleProvider{}).Where("id = ? AND content_kind = ?", row.ID, old.ContentKind)
-		if old.ContentKind != row.ContentKind {
-			query = query.Where("updated_at = ?", old.UpdatedAt)
-		}
-		result := query.Select(columns).Updates(&row)
-		err = result.Error
-		if err == nil && result.RowsAffected == 0 {
-			err = errors.New("规则集已变更，请重新保存")
-		}
+		err = row.Update(old, writeContent)
 	}
 	if err != nil {
 		return row, err
@@ -269,17 +253,6 @@ func setContent(row *models.RuleProvider, content []byte) {
 	row.ContentAvailable = true
 }
 
-func Delete(id int) error {
-	result := database.DB.Delete(&models.RuleProvider{}, id)
-	if result.Error != nil {
-		return result.Error
-	}
-	if result.RowsAffected == 0 {
-		return errors.New("规则集不存在")
-	}
-	return nil
-}
-
 // 下载失败已写入记录，保存配置仍算成功；数据库失败则必须交给调用者处理。
 type downloadFailure struct{ error }
 
@@ -293,7 +266,7 @@ func refresh(ctx context.Context, id int, client *http.Client) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	row, err := models.GetRuleProvider(id)
+	row, err := models.GetRuleProviderMetadata(id)
 	if err != nil {
 		return err
 	}
@@ -305,21 +278,11 @@ func refresh(ctx context.Context, id int, client *http.Client) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	updates := map[string]any{"last_fetch_error": ""}
-	if fetchErr != nil {
-		// Updates会推进UpdatedAt，使普通上游失败也按配置周期重试，而非每分钟重试。
-		updates["last_fetch_error"] = fetchErr.Error()
-	} else {
+	if fetchErr == nil {
 		setContent(&row, content)
-		updates["content"], updates["binary_content"], updates["size"], updates["last_fetch_at"], updates["content_available"] = row.Content, row.BinaryContent, row.Size, time.Now(), true
 	}
-	// 抓取期间用户可能编辑或删除记录，旧请求不能覆盖新配置。
-	result := database.DB.Model(&models.RuleProvider{}).Where("id = ? AND updated_at = ?", row.ID, row.UpdatedAt).Updates(updates)
-	if result.Error != nil {
-		return result.Error
-	}
-	if result.RowsAffected == 0 {
-		return errors.New("规则集已变更，请重新更新")
+	if err := models.UpdateRuleProviderFetchResult(row, fetchErr); err != nil {
+		return err
 	}
 	if fetchErr != nil {
 		return downloadFailure{fetchErr}
@@ -354,8 +317,8 @@ func refreshAll(ctx context.Context, dueOnly bool, client *http.Client) (Refresh
 		return RefreshSummary{}, errors.New("远程规则集正在更新，请稍后再试")
 	}
 	defer refreshAllMu.Unlock()
-	rows := []models.RuleProvider{}
-	if err := database.DB.Omit("content", "binary_content").Where("source = ?", "remote").Order("id ASC").Find(&rows).Error; err != nil {
+	rows, err := models.ListRemoteRuleProviders()
+	if err != nil {
 		return RefreshSummary{}, err
 	}
 	now := time.Now()

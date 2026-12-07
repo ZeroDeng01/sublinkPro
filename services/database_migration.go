@@ -1551,6 +1551,7 @@ func reloadRuntimeStateAfterMigration() error {
 
 	initializers := []func() error{
 		models.InitNodeCache,
+		models.InitRuleProviderCache,
 		models.InitSettingCache,
 		models.InitUserCache,
 		models.InitScriptCache,

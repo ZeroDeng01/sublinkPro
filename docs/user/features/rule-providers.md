@@ -71,6 +71,8 @@ Set `behavior` and `format` to match the file content. The client's `interval` c
 
 `GET /ruleset/:name` and `HEAD /ruleset/:name` do not require a dashboard login and support `Last-Modified` / `If-Modified-Since` conditional requests. A remote provider with no successfully fetched content returns HTTP 503; a failed update after an earlier success continues to serve the old content. Unknown filenames return HTTP 404. Do not store passwords, subscription tokens or other secrets in these files: anyone who knows the URL can read them. Renaming a file changes its URL, so update any referring templates. Deleting a provider stops serving that file.
 
+Published files are preloaded into the existing in-memory cache at startup. Downloads normally read memory rather than querying the database; successful writes and backup imports synchronize the cache. The database remains the persistent source.
+
 ## Scope and reference
 
 The [Miaomiaowu project](https://github.com/iluobei/miaomiaowu) informed the manual / remote sources, individual refresh, scheduled fetching and public download flow. SublinkPro implements these with its own dashboard, authorization and scheduling, and adds bulk refresh of all remote providers.

@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 
-	"sublink/database"
 	"sublink/models"
 	"sublink/services/ruleproviders"
 	"sublink/utils"
@@ -102,7 +101,7 @@ func RuleProviderDelete(c *gin.Context) {
 		utils.FailWithI18n(c, "规则集ID无效", "ruleProviders.messages.invalidId", nil)
 		return
 	}
-	if err = ruleproviders.Delete(id); err != nil {
+	if err = models.DeleteRuleProvider(id); err != nil {
 		ruleProviderFailure(c, err)
 		return
 	}
@@ -138,8 +137,8 @@ func RuleProviderRefreshAll(c *gin.Context) {
 
 // 客户端拉取规则文件没有后台登录态，仅此只读下载接口公开。
 func RuleProviderDownload(c *gin.Context) {
-	var row models.RuleProvider
-	if err := database.DB.Where("name = ?", c.Param("name")).First(&row).Error; err != nil {
+	row, err := models.GetRuleProviderByName(c.Param("name"))
+	if err != nil {
 		c.String(http.StatusNotFound, "规则集不存在")
 		return
 	}

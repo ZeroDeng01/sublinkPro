@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -16,6 +17,7 @@ import (
 	"sublink/models"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 func TestRuleProviderPublicDownload(t *testing.T) {
@@ -34,6 +36,13 @@ func TestRuleProviderPublicDownload(t *testing.T) {
 		if err := database.DB.Create(&row).Error; err != nil {
 			t.Fatal(err)
 		}
+	}
+	if err := models.InitRuleProviderCache(); err != nil {
+		t.Fatal(err)
+	}
+	var queries atomic.Int32
+	if err := database.DB.Callback().Query().Before("gorm:query").Register("test:count_rule_download_queries", func(_ *gorm.DB) { queries.Add(1) }); err != nil {
+		t.Fatal(err)
 	}
 	router := gin.New()
 	router.GET("/ruleset/:name", RuleProviderDownload)
@@ -64,6 +73,9 @@ func TestRuleProviderPublicDownload(t *testing.T) {
 	router.ServeHTTP(notModified, request)
 	if notModified.Code != 304 {
 		t.Fatalf("条件下载应返回304，实际%d", notModified.Code)
+	}
+	if n := queries.Load(); n != 0 {
+		t.Fatalf("GET/HEAD/304下载已预加载的规则集不应查询数据库，实际%d次", n)
 	}
 	for path, want := range map[string]int{"/ruleset/empty.txt": 200, "/ruleset/pending.yaml": 503, "/ruleset/missing.yaml": 404} {
 		if got := get(http.MethodGet, path).Code; got != want {
@@ -127,6 +139,9 @@ func TestRuleProviderBinaryUploadAndDownload(t *testing.T) {
 	database.DB = testutil.OpenMemoryDB(t, t.Name())
 	t.Cleanup(func() { database.DB = old })
 	if err := database.DB.AutoMigrate(&models.RuleProvider{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := models.InitRuleProviderCache(); err != nil {
 		t.Fatal(err)
 	}
 	router := gin.New()
