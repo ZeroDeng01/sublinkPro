@@ -1,6 +1,7 @@
 package protocol
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"io"
@@ -13,6 +14,8 @@ import (
 	"strings"
 	"sublink/cache"
 	"sublink/utils"
+	"unicode"
+	"unicode/utf8"
 
 	"gopkg.in/yaml.v3"
 )
@@ -385,6 +388,23 @@ func LinkToProxy(link Urls, config OutputConfig) (Proxy, error) {
 	return proxy, nil
 }
 
+// isValidClashTLSServerName 检查 Clash/mihomo 导出时的 TLS SNI/Servername 是否合法。
+// 空字符串表示未显式设置，允许通过；拒绝非法 UTF-8、控制字符、不可打印字符、空白字符以及带协议头的 URL。
+func isValidClashTLSServerName(s string) bool {
+	if s == "" {
+		return true
+	}
+	if !utf8.ValidString(s) || strings.Contains(s, "://") {
+		return false
+	}
+	for _, r := range s {
+		if unicode.IsControl(r) || !unicode.IsPrint(r) || unicode.IsSpace(r) {
+			return false
+		}
+	}
+	return true
+}
+
 // EncodeClash 用于生成 Clash 配置文件
 // 输入: 节点链接列表, SQL配置
 // 输出: Clash 配置文件的 YAML 字节流
@@ -392,11 +412,23 @@ func EncodeClash(urls []Urls, config OutputConfig) ([]byte, error) {
 	// 传入urls，解析urls，生成proxys
 	// yamlfile 为模板文件
 	var proxys []Proxy
+	// skipped 记录因 SNI/Servername 非法而被移除的节点名，交给 decodeClash 统一清理代理组和 dialer-proxy 引用
+	skipped := make(map[string]bool)
 
 	for _, link := range urls {
 		proxy, err := LinkToProxy(link, config)
 		if err != nil {
 			utils.Error("链接转换失败: %s", err.Error())
+			continue
+		}
+		if !isValidClashTLSServerName(proxy.Sni) {
+			utils.Warn("跳过包含非法 SNI 的节点: %s (sni=%q)", proxy.Name, proxy.Sni)
+			skipped[proxy.Name] = true
+			continue
+		}
+		if !isValidClashTLSServerName(proxy.Servername) {
+			utils.Warn("跳过包含非法 Servername 的节点: %s (servername=%q)", proxy.Name, proxy.Servername)
+			skipped[proxy.Name] = true
 			continue
 		}
 		proxys = append(proxys, proxy)
@@ -412,7 +444,7 @@ func EncodeClash(urls []Urls, config OutputConfig) ([]byte, error) {
 	}
 
 	// 生成Clash配置文件
-	return DecodeClash(proxys, config.Clash, config.CustomProxyGroups)
+	return decodeClash(proxys, config.Clash, skipped, config.CustomProxyGroups)
 }
 
 // DecodeClash 用于解析 Clash 配置文件并合并新节点
@@ -420,6 +452,12 @@ func EncodeClash(urls []Urls, config OutputConfig) ([]byte, error) {
 // yamlfile: 模板文件路径或 URL
 // customGroups: 自定义代理组列表（可选，由链式代理规则生成）
 func DecodeClash(proxys []Proxy, yamlfile string, customGroups ...[]CustomProxyGroup) ([]byte, error) {
+	return decodeClash(proxys, yamlfile, nil, customGroups...)
+}
+
+// decodeClash 是 DecodeClash 的实现。
+// removed: 调用方已移除的节点名（例如 SNI 非法），与端口范围无法表示的节点一起从代理组和 dialer-proxy 引用中清理。
+func decodeClash(proxys []Proxy, yamlfile string, removed map[string]bool, customGroups ...[]CustomProxyGroup) ([]byte, error) {
 	// 读取 YAML 文件
 	var data []byte
 	var err error
@@ -456,10 +494,33 @@ func DecodeClash(proxys []Proxy, yamlfile string, customGroups ...[]CustomProxyG
 		}
 	}
 	// 解析 YAML 文件
+	var document yaml.Node
+	if err := yaml.Unmarshal(data, &document); err != nil {
+		return nil, err
+	}
+	// 空模板没有文档节点，按原来的 map 解码逻辑作为空配置处理。
+	if document.Kind == 0 {
+		document.Kind, document.Tag = yaml.MappingNode, "!!map"
+	}
+	// config 沿用原来的合并逻辑，document 保留注释和顺序；修改时同步更新两者。
 	config := make(map[string]any)
-	err = yaml.Unmarshal(data, &config)
+	err = document.Decode(&config)
 	if err != nil {
 		utils.Error("error: %v", err)
+		return nil, err
+	}
+
+	root := &document
+	if document.Kind == yaml.DocumentNode {
+		root = document.Content[0]
+	}
+	root.Kind, root.Tag, root.Value = yaml.MappingNode, "!!map", ""
+	proxyNodes, err := clashSequence(root, "proxies", config["proxies"])
+	if err != nil {
+		return nil, err
+	}
+	groupNodes, err := clashSequence(root, "proxy-groups", config["proxy-groups"])
+	if err != nil {
 		return nil, err
 	}
 
@@ -472,15 +533,38 @@ func DecodeClash(proxys []Proxy, yamlfile string, customGroups ...[]CustomProxyG
 	// 定义一个代理列表名字
 	ProxiesNameList := []string{}
 	// 添加新代理
-	skipped := make(map[string]bool)
+	skipped := make(map[string]bool, len(removed))
+	for name := range removed {
+		skipped[name] = true
+	}
+	outbounds := make([]Proxy, 0, len(proxys))
 	for _, p := range proxys {
 		outbound, ok := p.clashPortRange()
 		if !ok {
 			skipped[p.Name] = true
 			continue
 		}
+		outbounds = append(outbounds, outbound)
+	}
+	// 通过 dialer-proxy 依赖已移除节点的节点也必须移除，否则 mihomo 会拒绝整个配置；依赖可能是多级的，循环直到不再变化
+	for changed := len(skipped) > 0; changed; {
+		changed = false
+		outbounds = slices.DeleteFunc(outbounds, func(p Proxy) bool {
+			if p.Dialer_proxy == "" || !skipped[p.Dialer_proxy] {
+				return false
+			}
+			utils.Warn("跳过依赖已移除前置代理的节点: %s (dialer-proxy=%q)", p.Name, p.Dialer_proxy)
+			skipped[p.Name] = true
+			changed = true
+			return true
+		})
+	}
+	for _, outbound := range outbounds {
 		ProxiesNameList = append(ProxiesNameList, outbound.Name)
 		proxies = append(proxies, outbound)
+		if err := appendClashItem(proxyNodes, outbound); err != nil {
+			return nil, err
+		}
 	}
 	// proxies = append(proxies, newProxy)
 	config["proxies"] = proxies
@@ -558,13 +642,46 @@ func DecodeClash(proxys []Proxy, yamlfile string, customGroups ...[]CustomProxyG
 			continue
 		}
 
+		// 新组直接编码；模板组只更新成员列表，保留其余字段的注释和顺序。
+		var membersNode *yaml.Node
+		members, _ := proxyGroup["proxies"].([]any)
+		// 过滤在下方几个 continue 之前：即使不追加节点，也可能需要同步删除成员。
+		needsMembers := len(skipped) > 0 && len(members) > 0 || proxyGroup["type"] != "relay" && proxyGroup["_custom_group"] != true && !shouldPreserveProxyGroup(proxyGroup)
+		if i < len(groupNodes.Content) && needsMembers {
+			groupNode := groupNodes.Content[i]
+			if groupNode.Kind == yaml.AliasNode {
+				if err := replaceClashNode(groupNode, proxyGroup); err != nil {
+					return nil, err
+				}
+			}
+			membersNode, err = clashSequence(groupNode, "proxies", proxyGroup["proxies"])
+			if err != nil {
+				return nil, err
+			}
+		}
+
 		if members, ok := proxyGroup["proxies"].([]any); ok && len(skipped) > 0 {
+			if membersNode != nil {
+				index := 0
+				membersNode.Content = slices.DeleteFunc(membersNode.Content, func(entry *yaml.Node) bool {
+					name, _ := members[index].(string)
+					index++
+					if !skipped[name] {
+						return false
+					}
+					keepClashComment(membersNode, entry)
+					return true
+				})
+			}
 			filtered := slices.DeleteFunc(members, func(entry any) bool {
 				name, _ := entry.(string)
 				return skipped[name]
 			})
 			if len(members) > 0 && len(filtered) == 0 && !shouldPreserveProxyGroup(proxyGroup) {
 				filtered = []any{"REJECT"}
+				if membersNode != nil {
+					membersNode.Content = clashMemberNodes([]string{"REJECT"})
+				}
 			}
 			proxyGroup["proxies"] = filtered
 		}
@@ -620,6 +737,24 @@ func DecodeClash(proxys []Proxy, yamlfile string, customGroups ...[]CustomProxyG
 			for j := placeholderIndex + 1; j < len(existingProxies); j++ {
 				newProxies = append(newProxies, existingProxies[j])
 			}
+			if membersNode != nil {
+				placeholder := membersNode.Content[placeholderIndex]
+				inserted := clashMemberNodes(ProxiesNameList)
+				if len(inserted) > 0 {
+					inserted[0].HeadComment, inserted[0].LineComment = placeholder.HeadComment, placeholder.LineComment
+					inserted[len(inserted)-1].FootComment = placeholder.FootComment
+				} else {
+					keepClashComment(membersNode, placeholder)
+				}
+				membersNode.Content = slices.Replace(membersNode.Content, placeholderIndex, placeholderIndex+1, inserted...)
+			}
+			// 只有占位符且没有任何可用节点时（例如全部节点被过滤），mihomo 不接受空代理组，使用 REJECT 兜底
+			if len(newProxies) == 0 {
+				newProxies = []any{"REJECT"}
+				if membersNode != nil {
+					membersNode.Content = clashMemberNodes([]string{"REJECT"})
+				}
+			}
 			proxyGroup["proxies"] = newProxies
 			proxyGroups[i] = proxyGroup
 			continue
@@ -633,9 +768,20 @@ func DecodeClash(proxys []Proxy, yamlfile string, customGroups ...[]CustomProxyG
 			for _, newProxy := range ProxiesNameList {
 				validProxies = append(validProxies, newProxy)
 			}
-			// 如果仍然为空，插入 DIRECT 作为后备
+			// 如果仍然为空，插入后备：节点全部被过滤时使用 REJECT，避免流量绕过代理直连；否则保持原有的 DIRECT
 			if len(validProxies) == 0 {
-				validProxies = append(validProxies, "DIRECT")
+				if len(skipped) > 0 {
+					validProxies = append(validProxies, "REJECT")
+				} else {
+					validProxies = append(validProxies, "DIRECT")
+				}
+			}
+			if membersNode != nil {
+				for _, member := range validProxies {
+					if err := appendClashItem(membersNode, member); err != nil {
+						return nil, err
+					}
+				}
 			}
 			proxyGroup["proxies"] = validProxies
 			proxyGroups[i] = proxyGroup
@@ -645,10 +791,92 @@ func DecodeClash(proxys []Proxy, yamlfile string, customGroups ...[]CustomProxyG
 
 	config["proxy-groups"] = proxyGroups
 
-	// 将修改后的内容写回文件
-	newData, err := yaml.Marshal(config)
-	if err != nil {
-		utils.Error("error: %v", err)
+	// 模板组与节点树按下标对应；自定义组追加在末尾，只需编码新增的组。
+	for _, group := range proxyGroups[len(groupNodes.Content):] {
+		if err := appendClashItem(groupNodes, group); err != nil {
+			return nil, err
+		}
 	}
-	return newData, nil
+
+	// 将修改后的内容写回文件
+	var buf bytes.Buffer
+	enc := yaml.NewEncoder(&buf)
+	enc.SetIndent(2)
+	if err := enc.Encode(&document); err != nil {
+		return nil, err
+	}
+	if err := enc.Close(); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+func appendClashItem(list *yaml.Node, value any) error {
+	var item yaml.Node
+	if err := item.Encode(value); err != nil {
+		return err
+	}
+	list.Content = append(list.Content, &item)
+	return nil
+}
+
+// 只在字段不存在或不是本地列表（如 YAML 别名）时，用解析后的值初始化列表。
+func clashSequence(mapping *yaml.Node, key string, value any) (*yaml.Node, error) {
+	var field *yaml.Node
+	for i := 0; i < len(mapping.Content); i += 2 {
+		k, v := mapping.Content[i], mapping.Content[i+1]
+		if k.Value != key {
+			continue
+		}
+		// []/null 后的行注释挂在值节点上；转为块式列表前挪到键上，避免落到下一个字段。
+		if (v.Kind == yaml.ScalarNode || v.Kind == yaml.SequenceNode && len(v.Content) == 0) && k.LineComment == "" {
+			k.LineComment, v.LineComment = v.LineComment, ""
+		}
+		if v.Kind == yaml.SequenceNode {
+			if len(v.Content) == 0 {
+				v.Style &^= yaml.FlowStyle
+			}
+			return v, nil
+		}
+		field = v
+		break
+	}
+	if field == nil {
+		field = new(yaml.Node)
+		mapping.Content = append(mapping.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: key}, field)
+	}
+	items, _ := value.([]any)
+	if err := replaceClashNode(field, items); err != nil {
+		return nil, err
+	}
+	field.Style = 0 // 新建的列表用块样式，已有行内列表保持原样。
+	return field, nil
+}
+
+func replaceClashNode(node *yaml.Node, value any) error {
+	var next yaml.Node
+	if err := next.Encode(value); err != nil {
+		return err
+	}
+	next.HeadComment, next.LineComment, next.FootComment = node.HeadComment, node.LineComment, node.FootComment
+	next.Anchor = node.Anchor
+	*node = next
+	return nil
+}
+
+func keepClashComment(list, entry *yaml.Node) {
+	for _, note := range []string{entry.HeadComment, entry.LineComment, entry.FootComment} {
+		if note != "" {
+			// 列表尾注释可能被 yaml.v3 移到后续空列表前，导致无效 YAML；移除成员的注释放在列表开头。
+			list.HeadComment = strings.TrimSpace(list.HeadComment + "\n" + note)
+		}
+	}
+}
+
+func clashMemberNodes(names []string) []*yaml.Node {
+	nodes := make([]*yaml.Node, 0, len(names))
+	for _, name := range names {
+		nodes = append(nodes, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: name})
+	}
+	return nodes
 }
