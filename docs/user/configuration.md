@@ -77,6 +77,10 @@ See the full guide at [Cloudflare Tunnel remote access](features/cloudflare-tunn
 
 Administrators configure the gateway under **System Settings → Proxy gateway**. The gateway is disabled by default, and its initial SOCKS5 listener uses `127.0.0.1:1080`. Settings are stored in the database, and passwords are encrypted using the instance's API encryption key. See the [Proxy Gateway guide](features/proxy-gateway.md) for listener setup, username routing, sticky sessions, and curl examples.
 
+## Rule-provider GitHub fetch proxy
+
+Choose **GitHub fetch proxy** on the **Rule providers** page. Direct fetching is the default; automatic selection and fixed built-in accelerators are optional. The setting is stored in the database, requires no environment variable or YAML field, and applies to immediate, manual, bulk and scheduled rule-provider fetches. See [Rule providers](features/rule-providers.md#use-a-fetch-proxy-when-github-is-unreachable) for supported links and third-party privacy considerations.
+
 ## Command Line Flags
 
 ```bash
