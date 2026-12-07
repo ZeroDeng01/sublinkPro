@@ -45,6 +45,7 @@ import {
   refreshRuleProvider,
   refreshAllRuleProviders
 } from 'api/ruleProviders';
+import { getSystemDomain } from 'api/settings';
 import { copyText } from 'utils/clipboard';
 import { formatDateTime, formatNumber } from 'i18n/locales';
 import GitHubProxySettings from './components/GitHubProxySettings';
@@ -111,6 +112,7 @@ export default function RuleProvidersPage() {
   const mobile = useMediaQuery(theme.breakpoints.down('md'));
   const language = i18n.resolvedLanguage || i18n.language;
   const [items, setItems] = useState([]);
+  const [systemDomain, setSystemDomain] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [search, setSearch] = useState('');
@@ -126,8 +128,9 @@ export default function RuleProvidersPage() {
     setLoading(true);
     setError('');
     try {
-      const response = await getRuleProviders();
+      const [response, domainResponse] = await Promise.all([getRuleProviders(), getSystemDomain()]);
       setItems(response.data);
+      setSystemDomain(domainResponse.data?.systemDomain || '');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -143,7 +146,9 @@ export default function RuleProvidersPage() {
     [items, search]
   );
   const remoteCount = items.filter((item) => item.source === 'remote').length;
-  const downloadURL = (name) => `${window.location.origin}/ruleset/${encodeURIComponent(name)}`;
+  // 与订阅地址一致：优先使用应用配置，不将管理页面域名误当作客户端下载地址。
+  const serverUrl = (systemDomain || window.location.origin).replace(/\/+$/, '');
+  const downloadURL = (name) => `${serverUrl}/ruleset/${encodeURIComponent(name)}`;
   const updateField = (key) => (event) => setForm((value) => ({ ...value, [key]: event.target.value }));
   const date = (value) => (value ? formatDateTime(value, language, { dateStyle: 'medium', timeStyle: 'short' }) : t('ruleProviders.never'));
 

@@ -50,7 +50,7 @@ Accelerators are third parties that can see the request URL and returned content
 
 ## Reference a provider in a subscription template
 
-**Copy remote URL** beside a remote source copies its upstream URL. **Copy download URL** copies the public URL hosted by this instance.
+**Copy remote URL** beside a remote source copies its upstream URL. **Copy download URL** copies the public URL hosted by this instance. Download links use the subscription address configured in application settings first; when it is empty, they use the browser origin.
 
 Copy the download URL beside a record and use it in your template. The domain and rule name below are examples:
 
