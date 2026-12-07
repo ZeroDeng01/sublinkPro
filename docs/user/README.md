@@ -17,6 +17,7 @@ English | [简体中文](README.zh-CN.md)
 
 - [Import and refresh airport subscriptions](features/airport.md)
 - [Share subscriptions and control access](features/subscription-share.md)
+- [Host rule providers and refresh remote files](features/rule-providers.md)
 - [Choose proxy routes and configure sticky sessions](features/proxy-gateway.md)
 - [Build a proxy chain](features/chain-proxy.md)
 - [Automatically tag nodes](features/tags.md)

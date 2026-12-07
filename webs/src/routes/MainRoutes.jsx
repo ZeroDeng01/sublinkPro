@@ -13,6 +13,7 @@ const NodeMapPage = Loadable(lazy(() => import('views/dashboard/NodeMap')));
 // views routing
 const NodeList = Loadable(lazy(() => import('views/nodes')));
 const SubscriptionList = Loadable(lazy(() => import('views/subscriptions')));
+const RuleProvidersPage = Loadable(lazy(() => import('views/rule-providers')));
 const TemplateList = Loadable(lazy(() => import('views/templates')));
 const ScriptList = Loadable(lazy(() => import('views/scripts')));
 const AccessKeyList = Loadable(lazy(() => import('views/accesskeys')));
@@ -77,6 +78,10 @@ const MainRoutes = {
         {
           path: 'subs',
           element: <SubscriptionList />
+        },
+        {
+          path: 'rule-providers',
+          element: <RuleProvidersPage />
         },
         {
           path: 'templates',

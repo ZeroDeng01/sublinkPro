@@ -253,6 +253,7 @@ func RunMigrations() error {
 		{name: "NodeCheckProfile", model: &NodeCheckProfile{}},
 		{name: "NodeCheckJob", model: &NodeCheckJob{}},
 		{name: "CountryRule", model: &CountryRule{}},
+		{name: "RuleProvider", model: &RuleProvider{}},
 	}
 
 	for _, table := range baseTables {

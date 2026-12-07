@@ -463,6 +463,9 @@ func Run() {
 		sch.Start()
 	}
 
+	if err := models.InitRuleProviderCache(); err != nil {
+		utils.Error("加载规则集到缓存失败: %v", err)
+	}
 	if err := models.InitNodeCache(); err != nil {
 		utils.Error("加载节点到缓存失败: %v", err)
 	}
@@ -650,6 +653,7 @@ func Run() {
 	routers.Tasks(r)
 	routers.GeoIP(r)
 	routers.Host(r)
+	routers.RuleProviders(r)
 	routers.Share(r)
 	routers.Airport(r)
 	routers.GroupSort(r)
