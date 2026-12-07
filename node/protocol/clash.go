@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sublink/cache"
 	"sublink/utils"
+	"unicode"
+	"unicode/utf8"
 
 	"gopkg.in/yaml.v3"
 )
@@ -385,6 +387,23 @@ func LinkToProxy(link Urls, config OutputConfig) (Proxy, error) {
 	return proxy, nil
 }
 
+// isValidClashTLSServerName 检查 Clash/mihomo 导出时的 TLS SNI/Servername 是否合法。
+// 空字符串表示未显式设置，允许通过；拒绝非法 UTF-8、控制字符、不可打印字符、空白字符以及带协议头的 URL。
+func isValidClashTLSServerName(s string) bool {
+	if s == "" {
+		return true
+	}
+	if !utf8.ValidString(s) || strings.Contains(s, "://") {
+		return false
+	}
+	for _, r := range s {
+		if unicode.IsControl(r) || !unicode.IsPrint(r) || unicode.IsSpace(r) {
+			return false
+		}
+	}
+	return true
+}
+
 // EncodeClash 用于生成 Clash 配置文件
 // 输入: 节点链接列表, SQL配置
 // 输出: Clash 配置文件的 YAML 字节流
@@ -392,11 +411,23 @@ func EncodeClash(urls []Urls, config OutputConfig) ([]byte, error) {
 	// 传入urls，解析urls，生成proxys
 	// yamlfile 为模板文件
 	var proxys []Proxy
+	// skipped 记录因 SNI/Servername 非法而被移除的节点名，交给 decodeClash 统一清理代理组和 dialer-proxy 引用
+	skipped := make(map[string]bool)
 
 	for _, link := range urls {
 		proxy, err := LinkToProxy(link, config)
 		if err != nil {
 			utils.Error("链接转换失败: %s", err.Error())
+			continue
+		}
+		if !isValidClashTLSServerName(proxy.Sni) {
+			utils.Warn("跳过包含非法 SNI 的节点: %s (sni=%q)", proxy.Name, proxy.Sni)
+			skipped[proxy.Name] = true
+			continue
+		}
+		if !isValidClashTLSServerName(proxy.Servername) {
+			utils.Warn("跳过包含非法 Servername 的节点: %s (servername=%q)", proxy.Name, proxy.Servername)
+			skipped[proxy.Name] = true
 			continue
 		}
 		proxys = append(proxys, proxy)
@@ -412,7 +443,7 @@ func EncodeClash(urls []Urls, config OutputConfig) ([]byte, error) {
 	}
 
 	// 生成Clash配置文件
-	return DecodeClash(proxys, config.Clash, config.CustomProxyGroups)
+	return decodeClash(proxys, config.Clash, skipped, config.CustomProxyGroups)
 }
 
 // DecodeClash 用于解析 Clash 配置文件并合并新节点
@@ -420,6 +451,12 @@ func EncodeClash(urls []Urls, config OutputConfig) ([]byte, error) {
 // yamlfile: 模板文件路径或 URL
 // customGroups: 自定义代理组列表（可选，由链式代理规则生成）
 func DecodeClash(proxys []Proxy, yamlfile string, customGroups ...[]CustomProxyGroup) ([]byte, error) {
+	return decodeClash(proxys, yamlfile, nil, customGroups...)
+}
+
+// decodeClash 是 DecodeClash 的实现。
+// removed: 调用方已移除的节点名（例如 SNI 非法），与端口范围无法表示的节点一起从代理组和 dialer-proxy 引用中清理。
+func decodeClash(proxys []Proxy, yamlfile string, removed map[string]bool, customGroups ...[]CustomProxyGroup) ([]byte, error) {
 	// 读取 YAML 文件
 	var data []byte
 	var err error
@@ -472,13 +509,33 @@ func DecodeClash(proxys []Proxy, yamlfile string, customGroups ...[]CustomProxyG
 	// 定义一个代理列表名字
 	ProxiesNameList := []string{}
 	// 添加新代理
-	skipped := make(map[string]bool)
+	skipped := make(map[string]bool, len(removed))
+	for name := range removed {
+		skipped[name] = true
+	}
+	outbounds := make([]Proxy, 0, len(proxys))
 	for _, p := range proxys {
 		outbound, ok := p.clashPortRange()
 		if !ok {
 			skipped[p.Name] = true
 			continue
 		}
+		outbounds = append(outbounds, outbound)
+	}
+	// 通过 dialer-proxy 依赖已移除节点的节点也必须移除，否则 mihomo 会拒绝整个配置；依赖可能是多级的，循环直到不再变化
+	for changed := len(skipped) > 0; changed; {
+		changed = false
+		outbounds = slices.DeleteFunc(outbounds, func(p Proxy) bool {
+			if p.Dialer_proxy == "" || !skipped[p.Dialer_proxy] {
+				return false
+			}
+			utils.Warn("跳过依赖已移除前置代理的节点: %s (dialer-proxy=%q)", p.Name, p.Dialer_proxy)
+			skipped[p.Name] = true
+			changed = true
+			return true
+		})
+	}
+	for _, outbound := range outbounds {
 		ProxiesNameList = append(ProxiesNameList, outbound.Name)
 		proxies = append(proxies, outbound)
 	}
@@ -620,6 +677,10 @@ func DecodeClash(proxys []Proxy, yamlfile string, customGroups ...[]CustomProxyG
 			for j := placeholderIndex + 1; j < len(existingProxies); j++ {
 				newProxies = append(newProxies, existingProxies[j])
 			}
+			// 只有占位符且没有任何可用节点时（例如全部节点被过滤），mihomo 不接受空代理组，使用 REJECT 兜底
+			if len(newProxies) == 0 {
+				newProxies = []any{"REJECT"}
+			}
 			proxyGroup["proxies"] = newProxies
 			proxyGroups[i] = proxyGroup
 			continue
@@ -633,9 +694,13 @@ func DecodeClash(proxys []Proxy, yamlfile string, customGroups ...[]CustomProxyG
 			for _, newProxy := range ProxiesNameList {
 				validProxies = append(validProxies, newProxy)
 			}
-			// 如果仍然为空，插入 DIRECT 作为后备
+			// 如果仍然为空，插入后备：节点全部被过滤时使用 REJECT，避免流量绕过代理直连；否则保持原有的 DIRECT
 			if len(validProxies) == 0 {
-				validProxies = append(validProxies, "DIRECT")
+				if len(skipped) > 0 {
+					validProxies = append(validProxies, "REJECT")
+				} else {
+					validProxies = append(validProxies, "DIRECT")
+				}
 			}
 			proxyGroup["proxies"] = validProxies
 			proxyGroups[i] = proxyGroup
