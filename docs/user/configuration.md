@@ -30,7 +30,7 @@ SublinkPro supports several configuration methods. Priority from highest to lowe
 | `SUBLINK_LOG_PATH` | Log directory | ./logs |
 | `SUBLINK_JWT_SECRET` | JWT signing secret | Generated automatically |
 | `SUBLINK_API_ENCRYPTION_KEY` | API encryption key | Generated automatically |
-| `SUBLINK_EXPIRE_DAYS` | Token expiration days | 14 |
+| `SUBLINK_EXPIRE_DAYS` | Lifetime in days for newly issued login JWTs | 14 |
 | `SUBLINK_LOGIN_FAIL_COUNT` | Login failure limit | 5 |
 | `SUBLINK_LOGIN_FAIL_WINDOW` | Login failure window, in minutes | 1 |
 | `SUBLINK_LOGIN_BAN_DURATION` | Login ban duration, in minutes | 10 |

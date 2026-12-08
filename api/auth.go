@@ -17,13 +17,14 @@ import (
 
 // 获取token
 func GetToken(user *models.User) (string, error) {
+	now := time.Now().UTC()
 	credentialSign := models.GenerateCredentialSign(user.Username, user.Password)
 	c := &middlewares.JwtClaims{
 		Username:       user.Username,
 		CredentialSign: credentialSign,
 		RegisteredClaims: jwt.RegisteredClaims{
-			ExpiresAt: jwt.NewNumericDate(time.Now().Add(24 * time.Hour * 14)), // 14天后过期
-			IssuedAt:  jwt.NewNumericDate(time.Now()),                          // 签发时间
+			ExpiresAt: jwt.NewNumericDate(now.AddDate(0, 0, config.GetExpireDays())),
+			IssuedAt:  jwt.NewNumericDate(now),
 			Subject:   user.Username,
 		},
 	}

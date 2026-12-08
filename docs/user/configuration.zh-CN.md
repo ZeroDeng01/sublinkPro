@@ -30,7 +30,7 @@ SublinkPro 支持多种配置方式，优先级从高到低为：
 | `SUBLINK_LOG_PATH` | 日志目录                            | ./logs                              |
 | `SUBLINK_JWT_SECRET` | JWT签名密钥                         | (自动生成)                              |
 | `SUBLINK_API_ENCRYPTION_KEY` | API加密密钥                         | (自动生成)                              |
-| `SUBLINK_EXPIRE_DAYS` | Token过期天数                       | 14                                  |
+| `SUBLINK_EXPIRE_DAYS` | 新签发登录 JWT 的有效天数           | 14                                  |
 | `SUBLINK_LOGIN_FAIL_COUNT` | 登录失败次数限制                        | 5                                   |
 | `SUBLINK_LOGIN_FAIL_WINDOW` | 登录失败窗口(分钟)                      | 1                                   |
 | `SUBLINK_LOGIN_BAN_DURATION` | 登录封禁时间(分钟)                      | 10                                  |

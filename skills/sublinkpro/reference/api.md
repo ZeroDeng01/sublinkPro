@@ -94,7 +94,7 @@ Field-name casing is inconsistent across modules (e.g. node filters are lowerCam
 ### Login (JWT) — usually not needed; prefer X-API-Key
 **POST** `/api/v1/auth/login` — **form-encoded**
 - Fields: `username`, `password`, `captchaKey`, `captchaCode`, `rememberMe`, optional `turnstileToken`
-- Returns a JWT (14-day expiry) or an MFA challenge. Captcha is on by default, which is why headless login is impractical — use an API key instead.
+- Returns a JWT or an MFA challenge. The lifetime of newly issued login JWTs follows `SUBLINK_EXPIRE_DAYS` (14 days by default). Captcha is on by default, which is why headless login is impractical — use an API key instead.
 
 ### Get Captcha
 **GET** `/api/v1/auth/captcha`
