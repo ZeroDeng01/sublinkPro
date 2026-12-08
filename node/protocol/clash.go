@@ -493,7 +493,10 @@ func decodeClash(proxys []Proxy, yamlfile string, removed map[string]bool, custo
 			cache.SetTemplateContent(filename, string(data))
 		}
 	}
-	// 解析 YAML 文件
+	// yaml.v3 解析 CRLF 注释会多出空行；只处理 UTF-8，避免误改 UTF-16 字符。
+	if bytes.Contains(data, []byte("\r\n")) && utf8.Valid(data) {
+		data = bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n"))
+	}
 	var document yaml.Node
 	if err := yaml.Unmarshal(data, &document); err != nil {
 		return nil, err

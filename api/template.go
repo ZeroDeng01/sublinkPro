@@ -32,6 +32,33 @@ type Temp struct {
 	CreateDate       string `json:"create_date"`
 }
 
+type templateSaveRequest struct {
+	Filename         string `json:"filename"`
+	OldName          string `json:"oldname"`
+	Text             string `json:"text"`
+	Category         string `json:"category"`
+	RuleSource       string `json:"ruleSource"`
+	UseProxy         bool   `json:"useProxy"`
+	ProxyLink        string `json:"proxyLink"`
+	EnableIncludeAll bool   `json:"enableIncludeAll"`
+}
+
+func (req *templateSaveRequest) bind(c *gin.Context) error {
+	if c.ContentType() == gin.MIMEJSON {
+		return c.ShouldBindJSON(req)
+	}
+	// 旧客户端仍通过表单提交，按原规则读取字段。
+	req.Filename = c.PostForm("filename")
+	req.OldName = c.PostForm("oldname")
+	req.Text = c.PostForm("text")
+	req.Category = c.PostForm("category")
+	req.RuleSource = c.PostForm("ruleSource")
+	req.UseProxy = c.PostForm("useProxy") == "true"
+	req.ProxyLink = c.PostForm("proxyLink")
+	req.EnableIncludeAll = c.PostForm("enableIncludeAll") == "true"
+	return nil
+}
+
 type TemplateEditSessionAcceptRequest struct {
 	CurrentText string `json:"currentText"`
 }
@@ -242,34 +269,31 @@ func GetTempS(c *gin.Context) {
 	utils.OkDetailed(c, "ok", temps)
 }
 func UpdateTemp(c *gin.Context) {
-	filename := c.PostForm("filename")
-	oldname := c.PostForm("oldname")
-	text := c.PostForm("text")
-	category := c.PostForm("category")
-	ruleSource := c.PostForm("ruleSource")
-	useProxy := c.PostForm("useProxy") == "true"
-	proxyLink := c.PostForm("proxyLink")
-	enableIncludeAll := c.PostForm("enableIncludeAll") == "true"
+	var req templateSaveRequest
+	if err := req.bind(c); err != nil {
+		utils.FailWithMsg(c, "参数错误: "+err.Error())
+		return
+	}
 
-	if filename == "" || oldname == "" || text == "" {
+	if req.Filename == "" || req.OldName == "" || req.Text == "" {
 		utils.FailWithMsg(c, "文件名或内容不能为空")
 		return
 	}
 
 	// 默认类别为 clash
-	if category == "" {
-		category = "clash"
+	if req.Category == "" {
+		req.Category = "clash"
 	}
 
 	// 验证旧文件名以防止目录遍历
-	oldFullPath, err := safeFilePath(oldname)
+	oldFullPath, err := safeFilePath(req.OldName)
 	if err != nil {
 		utils.FailWithMsg(c, "旧文件名非法: "+err.Error())
 		return
 	}
 
 	// 验证新文件名以防止目录遍历
-	newFullPath, err := safeFilePath(filename)
+	newFullPath, err := safeFilePath(req.Filename)
 	if err != nil {
 		utils.FailWithMsg(c, "新文件名非法: "+err.Error())
 		return
@@ -308,7 +332,7 @@ func UpdateTemp(c *gin.Context) {
 	}
 
 	// 写入文件内容到新的安全路径
-	err = os.WriteFile(newFullPath, []byte(text), 0666)
+	err = os.WriteFile(newFullPath, []byte(req.Text), 0666)
 	if err != nil {
 		utils.Error("修改文件内容失败: %v", err)
 		utils.FailWithMsg(c, "修改失败")
@@ -316,35 +340,35 @@ func UpdateTemp(c *gin.Context) {
 	}
 
 	// 同步更新模板内容缓存
-	if oldname != filename {
+	if req.OldName != req.Filename {
 		// 文件名变更，先删除旧缓存
-		cache.InvalidateTemplateContent(oldname)
+		cache.InvalidateTemplateContent(req.OldName)
 	}
-	cache.SetTemplateContent(filename, text)
+	cache.SetTemplateContent(req.Filename, req.Text)
 
 	// 更新数据库中的模板元数据
 	var tmpl models.Template
-	if err := tmpl.FindByName(oldname); err != nil {
+	if err := tmpl.FindByName(req.OldName); err != nil {
 		// 如果数据库中不存在，创建新记录
 		tmpl = models.Template{
-			Name:             filename,
-			Category:         category,
-			RuleSource:       ruleSource,
-			UseProxy:         useProxy,
-			ProxyLink:        proxyLink,
-			EnableIncludeAll: enableIncludeAll,
+			Name:             req.Filename,
+			Category:         req.Category,
+			RuleSource:       req.RuleSource,
+			UseProxy:         req.UseProxy,
+			ProxyLink:        req.ProxyLink,
+			EnableIncludeAll: req.EnableIncludeAll,
 		}
 		if err := tmpl.Add(); err != nil {
 			utils.Error("创建模板元数据失败: %v", err)
 		}
 	} else {
 		// 更新现有记录
-		tmpl.Name = filename
-		tmpl.Category = category
-		tmpl.RuleSource = ruleSource
-		tmpl.UseProxy = useProxy
-		tmpl.ProxyLink = proxyLink
-		tmpl.EnableIncludeAll = enableIncludeAll
+		tmpl.Name = req.Filename
+		tmpl.Category = req.Category
+		tmpl.RuleSource = req.RuleSource
+		tmpl.UseProxy = req.UseProxy
+		tmpl.ProxyLink = req.ProxyLink
+		tmpl.EnableIncludeAll = req.EnableIncludeAll
 		if err := tmpl.Update(); err != nil {
 			utils.Error("更新模板元数据失败: %v", err)
 		}
@@ -422,25 +446,18 @@ func writeTemplateFileAndMeta(filename, oldname, text, category, ruleSource stri
 	return tmpl.Add()
 }
 func AddTemp(c *gin.Context) {
-	filename := c.PostForm("filename")
-	text := c.PostForm("text")
-	category := c.PostForm("category")
-	ruleSource := c.PostForm("ruleSource")
-	useProxy := c.PostForm("useProxy") == "true"
-	proxyLink := c.PostForm("proxyLink")
-	enableIncludeAll := c.PostForm("enableIncludeAll") == "true"
+	var req templateSaveRequest
+	if err := req.bind(c); err != nil {
+		utils.FailWithMsg(c, "参数错误: "+err.Error())
+		return
+	}
 
-	if filename == "" || text == "" {
+	if req.Filename == "" || req.Text == "" {
 		utils.FailWithMsg(c, "文件名或内容不能为空")
 		return
 	}
 
-	// 默认类别为 clash
-	if category == "" {
-		category = "clash"
-	}
-
-	if err := writeTemplateFileAndMeta(filename, "", text, category, ruleSource, useProxy, proxyLink, enableIncludeAll); err != nil {
+	if err := writeTemplateFileAndMeta(req.Filename, "", req.Text, req.Category, req.RuleSource, req.UseProxy, req.ProxyLink, req.EnableIncludeAll); err != nil {
 		utils.Error("创建模板失败: %v", err)
 		utils.FailWithMsg(c, err.Error())
 		return
