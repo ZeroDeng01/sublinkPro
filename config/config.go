@@ -275,6 +275,17 @@ func Get() *AppConfig {
 	return globalConfig
 }
 
+// GetExpireDays 获取登录令牌的有效天数。
+func GetExpireDays() int {
+	configMutex.RLock()
+	defer configMutex.RUnlock()
+
+	if globalConfig != nil && globalConfig.ExpireDays > 0 {
+		return globalConfig.ExpireDays
+	}
+	return DefaultExpireDays
+}
+
 // GetJwtSecret 获取JWT密钥
 func GetJwtSecret() string {
 	configMutex.RLock()
