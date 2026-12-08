@@ -653,6 +653,60 @@ func TestEncodeClash(t *testing.T) {
 	assertContains(t, "Clash代理组", output, "- Clash-SS")
 }
 
+func TestDecodeClashWritesReadableFlags(t *testing.T) {
+	const name = "[Crosswall]🇯🇵 日本AA1"
+	const template = `# 示例 "\U0001F1EF" 不应替换
+proxies: []
+proxy-groups:
+  - name: 🇯🇵 日本
+    type: select
+    proxies: [__ALL_PROXIES__]
+dns:
+  nameserver-policy: {"+.example.org": ["system"]}
+pattern: &pattern "🇯🇵\\bJP\\b\\U0001F1EF"
+alias: *pattern
+labels: ["東京", "🚀", "🇸🇬"]
+invisible: "node\U000E0061"
+note: |
+  字面 "\U0001F1EF"
+port-as-text: "443"
+`
+	path := filepath.Join(t.TempDir(), "readable-flags.yaml")
+	if err := os.WriteFile(path, []byte(template), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	data, err := DecodeClash([]Proxy{{Name: name, Type: "ss"}}, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := string(data)
+	assertContains(t, "节点名称", out, `name: "[Crosswall]🇯🇵 日本AA1"`)
+	assertContains(t, "组内引用", out, `proxies: ["[Crosswall]🇯🇵 日本AA1"]`)
+	assertContains(t, "保留注释", out, `# 示例 "\U0001F1EF" 不应替换`)
+	assertContains(t, "不可见标签", out, `invisible: "node\U000E0061"`)
+	assertContains(t, "保留块文本", out, `字面 "\U0001F1EF"`)
+	assertContains(t, "保留 DNS 格式", out, `{"+.example.org": ["system"]}`)
+	assertContains(t, "保留字符串类型", out, `port-as-text: "443"`)
+	assertContains(t, "行内多字节字符", out, `["東京", "🚀", "🇸🇬"]`)
+
+	var fields map[string]any
+	if err := yaml.Unmarshal(data, &fields); err != nil {
+		t.Fatal(err)
+	}
+	if fields["alias"] != `🇯🇵\bJP\b\U0001F1EF` {
+		t.Fatalf("正则或别名被改变: %q", fields["alias"])
+	}
+}
+
+func TestReadableClashYAMLCommentLineBreaks(t *testing.T) {
+	for _, sep := range []string{"\r", "\r\n", "\n", "\u0085", "\u2028", "\u2029"} {
+		comment := "# 示例" + sep + "# note\n"
+		input := comment + `name: "\U0001F1EF\U0001F1F5"` + "\n"
+		want := comment + `name: "🇯🇵"` + "\n"
+		assertEqualString(t, "注释换行后的位置", want, string(readableClashYAML([]byte(input))))
+	}
+}
+
 func TestEncodeClashPreservesProviderGroupsAndEmoji(t *testing.T) {
 	tempDir := t.TempDir()
 	templatePath := filepath.Join(tempDir, "clash-provider-template.yaml")
