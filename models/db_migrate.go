@@ -229,6 +229,8 @@ func RunMigrations() error {
 	}{
 		{name: "User", model: &User{}},
 		{name: "MFALoginChallenge", model: &MFALoginChallenge{}},
+		{name: "UserPasskey", model: &UserPasskey{}},
+		{name: "PasskeyChallenge", model: &PasskeyChallenge{}},
 		{name: "Subcription", model: &Subcription{}},
 		{name: "Node", model: &Node{}},
 		{name: "SubLogs", model: &SubLogs{}},

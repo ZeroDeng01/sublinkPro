@@ -23,9 +23,11 @@ import AnimateButton from 'ui-component/extended/AnimateButton';
 import CustomFormControl from 'ui-component/extended/Form/CustomFormControl';
 import TurnstileDialog from 'ui-component/TurnstileDialog';
 import { useAuth } from 'contexts/AuthContext';
-import { getCaptcha } from 'api/auth';
+import { getCaptcha, getPasskeyAuthStatus } from 'api/auth';
+import { isWebAuthnSupported } from 'utils/webauthn';
 
 // assets
+import FingerprintIcon from '@mui/icons-material/Fingerprint';
 import Visibility from '@mui/icons-material/Visibility';
 import VisibilityOff from '@mui/icons-material/VisibilityOff';
 import RefreshIcon from '@mui/icons-material/Refresh';
@@ -42,7 +44,7 @@ const CAPTCHA_MODE = {
 export default function AuthLogin() {
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const { login, verifyMfa, rememberedUsernameKey } = useAuth();
+  const { login, loginWithPasskey, verifyMfa, rememberedUsernameKey } = useAuth();
   const turnstileDialogRef = useRef(null);
 
   const [username, setUsername] = useState('');
@@ -52,6 +54,8 @@ export default function AuthLogin() {
   const [captchaBase64, setCaptchaBase64] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [passkeyLoading, setPasskeyLoading] = useState(false);
+  const [passkeyAvailable, setPasskeyAvailable] = useState(false);
   const [error, setError] = useState('');
   const [rememberMe, setRememberMe] = useState(false);
   const [mfaCode, setMfaCode] = useState('');
@@ -93,6 +97,27 @@ export default function AuthLogin() {
   useEffect(() => {
     fetchCaptcha();
   }, [fetchCaptcha]);
+
+  useEffect(() => {
+    if (!isWebAuthnSupported()) {
+      return;
+    }
+    let mounted = true;
+    getPasskeyAuthStatus()
+      .then((res) => {
+        if (mounted) {
+          setPasskeyAvailable(Boolean(res?.data?.enabled));
+        }
+      })
+      .catch(() => {
+        if (mounted) {
+          setPasskeyAvailable(false);
+        }
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -233,6 +258,22 @@ export default function AuthLogin() {
       setError(t('auth.mfa.verifyFailed'));
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handlePasskeyLogin = async () => {
+    setError('');
+    setPasskeyLoading(true);
+    try {
+      const result = await loginWithPasskey(username, rememberMe);
+      if (result.success) {
+        resetMfaState();
+        navigate('/dashboard/default');
+      } else if (result.message) {
+        setError(result.message);
+      }
+    } finally {
+      setPasskeyLoading(false);
     }
   };
 
@@ -511,7 +552,7 @@ export default function AuthLogin() {
             size="large"
             type="submit"
             variant="contained"
-            disabled={loading}
+            disabled={loading || passkeyLoading}
             sx={{ position: 'relative' }}
           >
             {loading && <CircularProgress size={20} color="inherit" sx={{ position: 'absolute', left: 16 }} />}
@@ -519,6 +560,39 @@ export default function AuthLogin() {
           </Button>
         </AnimateButton>
       </Box>
+
+      {passkeyAvailable && (
+        <Box sx={{ mt: 2 }}>
+          <Divider sx={{ mb: 2 }}>
+            <Typography variant="caption" color="text.secondary">
+              {t('auth.passkey.orDivider')}
+            </Typography>
+          </Divider>
+          <Button
+            fullWidth
+            size="large"
+            variant="outlined"
+            color="inherit"
+            startIcon={passkeyLoading ? <CircularProgress size={18} color="inherit" /> : <FingerprintIcon />}
+            onClick={handlePasskeyLogin}
+            disabled={loading || passkeyLoading}
+            sx={{
+              minHeight: 44,
+              borderWidth: '0.5px',
+              borderColor: 'divider',
+              color: 'text.primary',
+              bgcolor: 'background.paper',
+              '&:hover': {
+                borderWidth: '0.5px',
+                borderColor: 'divider',
+                bgcolor: 'action.hover'
+              }
+            }}
+          >
+            {passkeyLoading ? t('auth.passkey.verifying') : t('auth.passkey.loginBtn')}
+          </Button>
+        </Box>
+      )}
     </form>
   );
 

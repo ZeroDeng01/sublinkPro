@@ -99,6 +99,11 @@ Field-name casing is inconsistent across modules (e.g. node filters are lowerCam
 ### Get Captcha
 **GET** `/api/v1/auth/captcha`
 
+### Passkey Sign-in (WebAuthn)
+- **GET** `/api/v1/auth/passkey/status` — returns whether any passkeys are registered (`{enabled: bool}`)
+- **POST** `/api/v1/auth/passkey/login/begin` — **JSON** (`{"username": ""}` optional); returns `{challengeId, options}`
+- **POST** `/api/v1/auth/passkey/login/finish` — **JSON** (`{"challengeId": "...", "credential": {...}}`); requires user verification (UV) and returns a Passkey-bound JWT whose lifetime follows `SUBLINK_EXPIRE_DAYS` (14 days by default)
+
 ### Create API Key
 **POST** `/api/v1/accesskey/add` — **JSON** (demo-restricted)
 ```json
@@ -125,11 +130,16 @@ Base: `/api/v1/users`
 - **POST** `/users/update` — **form** `username`, `password` (updates login credentials)
 - **POST** `/users/change-password` — **JSON** (change password with old-password check)
 - **POST** `/users/update-profile` — **JSON** (username / nickname)
-- **GET** `/users/mfa` — TOTP status
+- **GET** `/users/mfa` — TOTP and Passkey status (includes `passkeyCount`)
 - **POST** `/users/mfa/totp/begin` — **JSON**
 - **POST** `/users/mfa/totp/confirm` — **JSON**
 - **POST** `/users/mfa/totp/disable` — **JSON**
 - **POST** `/users/mfa/recovery-codes/regenerate` — **JSON**
+- **GET** `/users/mfa/passkeys` — list current user's passkeys
+- **POST** `/users/mfa/passkeys/register/begin` — **JSON** (`password`, optional `code` when TOTP enabled; demo-restricted)
+- **POST** `/users/mfa/passkeys/register/finish` — **JSON** (`challengeId`, optional `name`, `credential`; demo-restricted)
+- **PATCH** `/users/mfa/passkeys/{id}` — **JSON** (`{"name": "..."}`; demo-restricted)
+- **DELETE** `/users/mfa/passkeys/{id}` — **JSON** (`password`, optional `code` when TOTP enabled; immediately revokes sessions signed in with that passkey; demo-restricted)
 
 ---
 

@@ -478,6 +478,9 @@ func Run() {
 	if err := models.InitUserCache(); err != nil {
 		utils.Error("加载用户到缓存失败: %v", err)
 	}
+	if err := models.InitPasskeyCache(); err != nil {
+		utils.Error("加载通行密钥到缓存失败: %v", err)
+	}
 	if err := models.InitScriptCache(); err != nil {
 		utils.Error("加载脚本到缓存失败: %v", err)
 	}

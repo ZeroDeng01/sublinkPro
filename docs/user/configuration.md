@@ -44,6 +44,8 @@ SublinkPro supports several configuration methods. Priority from highest to lowe
 | `SUBLINK_ADMIN_PASSWORD` | Initial admin password | 123456 |
 | `SUBLINK_ADMIN_PASSWORD_REST` | Reset admin password | Enter the new admin password |
 | `SUBLINK_MFA_RESET_SECRET` | Secret used to generate restricted TOTP emergency reset tokens, environment variable only | - |
+| `SUBLINK_WEBAUTHN_RP_ID` | Optional custom WebAuthn Passkey RP ID (e.g., `example.com`) | Auto-derived from request `Host`/`Origin` |
+| `SUBLINK_WEBAUTHN_RP_ORIGINS` | Optional comma-separated list of allowed WebAuthn Passkey origins (e.g., `https://sub.example.com`) | Auto-derived from incoming HTTPS request |
 | `SUBLINK_DEMO_MODE` | Enable demo mode, memory database and some sensitive operations disabled | false |
 | `SUBLINK_FEATURE` | Experimental feature flags | Reserved experimental flags, comma separated. Node preview is now stable and no longer needs configuration |
 

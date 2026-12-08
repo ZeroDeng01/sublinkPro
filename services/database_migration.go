@@ -219,6 +219,9 @@ func executeDatabaseMigration(ctx context.Context, taskID, uploadPath, originalN
 		if err := importUsers(state); err != nil {
 			return err
 		}
+		if err := importUserPasskeys(state); err != nil {
+			return err
+		}
 		if err := reportStep(fmt.Sprintf("用户导入完成，共 %d 条", state.result.Imported["users"]), nil); err != nil {
 			return err
 		}
@@ -707,6 +710,8 @@ func clearTargetBusinessData(tx *gorm.DB) error {
 		&models.Node{},
 		&models.SystemSetting{},
 		&models.Webhook{},
+		&models.UserPasskey{},
+		&models.PasskeyChallenge{},
 		&models.User{},
 	}
 
@@ -738,6 +743,21 @@ func importUsers(state *databaseMigrationState) error {
 		return fmt.Errorf("导入用户失败: %w", err)
 	}
 	state.result.Imported["users"] = len(users)
+	return nil
+}
+
+func importUserPasskeys(state *databaseMigrationState) error {
+	if !state.source.Migrator().HasTable(&models.UserPasskey{}) {
+		return nil
+	}
+	var passkeys []models.UserPasskey
+	if err := state.source.Find(&passkeys).Error; err != nil {
+		return fmt.Errorf("读取源通行密钥失败: %w", err)
+	}
+	if err := insertRecords(state.tx, passkeys); err != nil {
+		return fmt.Errorf("导入通行密钥失败: %w", err)
+	}
+	state.result.Imported["user_passkeys"] = len(passkeys)
 	return nil
 }
 
@@ -1554,6 +1574,7 @@ func reloadRuntimeStateAfterMigration() error {
 		models.InitRuleProviderCache,
 		models.InitSettingCache,
 		models.InitUserCache,
+		models.InitPasskeyCache,
 		models.InitScriptCache,
 		models.InitAirportCache,
 		models.InitGroupAirportSortCache,

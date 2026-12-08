@@ -25,7 +25,9 @@ func getJwtSecret() []byte {
 // JwtClaims jwt声明
 type JwtClaims struct {
 	Username       string `json:"username"`
-	CredentialSign string `json:"cs"` // 凭证签名，用于密码/用户名变更后使JWT失效
+	CredentialSign string `json:"cs"`             // 凭证签名，用于密码/用户名变更后使JWT失效
+	AuthMethod     string `json:"am,omitempty"`   // 认证方式：空为密码/TOTP，passkey 为通行密钥
+	PasskeyID      int    `json:"pkid,omitempty"` // 签发该会话的通行密钥ID，删除后即时失效
 	jwt.RegisteredClaims
 }
 
@@ -74,8 +76,9 @@ func AuthToken(c *gin.Context) {
 		c.Abort()
 		return
 	}
-	// 验证凭证签名，用于检测密码或用户名是否已变更
-	if !models.VerifyCredentialSign(mc.Username, mc.CredentialSign) {
+	// 验证凭证签名，用于检测密码或用户名是否已变更；若为 Passkey 会话，同时校验密钥仍存在
+	if !models.VerifyCredentialSign(mc.Username, mc.CredentialSign) ||
+		(mc.PasskeyID > 0 && !models.PasskeyExistsForUser(mc.Username, mc.PasskeyID)) {
 		errMsg := "登录已过期，请重新登录"
 		// 对SSE请求特殊处理：发送认证失败事件
 		if strings.HasSuffix(c.Request.URL.Path, "/api/sse") {

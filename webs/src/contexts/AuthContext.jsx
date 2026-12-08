@@ -4,7 +4,8 @@ import { useNavigate } from 'react-router-dom';
 import i18n from 'i18n';
 
 // API imports
-import { login as loginApi, logout as logoutApi, getUserInfo, verifyMfaLogin } from 'api/auth';
+import { login as loginApi, logout as logoutApi, getUserInfo, verifyMfaLogin, beginPasskeyLogin, finishPasskeyLogin } from 'api/auth';
+import { isWebAuthnSupported, prepareRequestOptions, serializeAssertionCredential } from 'utils/webauthn';
 
 const REMEMBERED_USERNAME_KEY = 'sublink_remembered_username';
 
@@ -279,13 +280,14 @@ export function AuthProvider({ children }) {
     async ({ accessToken, tokenType, rememberMe = false, username = '' }) => {
       localStorage.setItem('accessToken', `${tokenType} ${accessToken}`);
 
-      if (rememberMe) {
-        localStorage.setItem(REMEMBERED_USERNAME_KEY, username);
-      } else {
+      const userResponse = await getUserInfo();
+      const resolvedUsername = username || userResponse.data?.username || '';
+      if (rememberMe && resolvedUsername) {
+        localStorage.setItem(REMEMBERED_USERNAME_KEY, resolvedUsername);
+      } else if (!rememberMe) {
         localStorage.removeItem(REMEMBERED_USERNAME_KEY);
       }
 
-      const userResponse = await getUserInfo();
       setUser(userResponse.data);
       setIsAuthenticated(true);
       connectSSE();
@@ -416,6 +418,62 @@ export function AuthProvider({ children }) {
     }
   };
 
+  const loginWithPasskey = async (username = '', rememberMe = false) => {
+    if (!isWebAuthnSupported()) {
+      return {
+        success: false,
+        message: i18n.t('auth.passkey.unsupported', '当前浏览器不支持通行密钥（Passkey）')
+      };
+    }
+
+    try {
+      const beginRes = await beginPasskeyLogin({ username: username.trim() });
+      const beginData = getPayloadData(beginRes);
+      if (!beginData.challengeId || !beginData.options) {
+        return {
+          success: false,
+          message: i18n.t('auth.passkey.beginFailed', '无法发起通行密钥登录，请稍后重试')
+        };
+      }
+
+      const publicKey = prepareRequestOptions(beginData.options);
+      const credential = await navigator.credentials.get({ publicKey });
+      if (!credential) {
+        return {
+          success: false,
+          message: i18n.t('auth.passkey.cancelled', '已取消通行密钥验证')
+        };
+      }
+
+      const finishRes = await finishPasskeyLogin({
+        challengeId: beginData.challengeId,
+        credential: serializeAssertionCredential(credential)
+      });
+      const tokenPayload = normalizeTokenPayload(finishRes);
+      if (!tokenPayload) {
+        return {
+          success: false,
+          message: i18n.t('auth.login.noToken', '登录响应缺少访问令牌，请稍后重试')
+        };
+      }
+
+      await finalizeAuth({ ...tokenPayload, rememberMe, username });
+      return { success: true };
+    } catch (error) {
+      if (error?.name === 'NotAllowedError' || error?.name === 'AbortError') {
+        return {
+          success: false,
+          message: i18n.t('auth.passkey.cancelled', '已取消通行密钥验证')
+        };
+      }
+      console.error('Passkey 登录失败:', error);
+      return {
+        success: false,
+        message: error?.message || i18n.t('auth.passkey.loginFailed', '通行密钥登录失败，请重试')
+      };
+    }
+  };
+
   // 登出
   const logout = async () => {
     try {
@@ -447,6 +505,7 @@ export function AuthProvider({ children }) {
       isInitialized,
       notifications,
       login,
+      loginWithPasskey,
       verifyMfa,
       logout,
       rememberedUsernameKey: REMEMBERED_USERNAME_KEY,

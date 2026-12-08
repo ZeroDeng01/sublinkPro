@@ -45,6 +45,15 @@
       "noToken": "Verification succeeded, but no access token was received.",
       "defaultMessage": "Two-factor verification is required"
     },
+    "passkey": {
+      "loginBtn": "Sign in with Passkey",
+      "verifying": "Verifying passkey...",
+      "orDivider": "or",
+      "unsupported": "Passkeys are not supported in this browser or origin (HTTPS or localhost required)",
+      "beginFailed": "Unable to start passkey sign-in. Please try again later.",
+      "cancelled": "Passkey verification was cancelled",
+      "loginFailed": "Passkey sign-in failed. Please try again."
+    },
     "fallback": {
       "noPermission": "You do not have permission to access this resource",
       "unauthorized": "Unauthorized access",
@@ -1144,7 +1153,9 @@
       },
       "status": {
         "totpEnabled": "Two-factor authentication enabled",
-        "totpDisabled": "Two-factor authentication disabled"
+        "totpDisabled": "Two-factor authentication disabled",
+        "passkeyCount": "Passkeys: {{count}}",
+        "passkeyDisabled": "No passkeys"
       },
       "actions": {
         "changePassword": "Change password",
@@ -1280,6 +1291,42 @@
         "passwordChanged": "Password changed successfully. Signing in again...",
         "oldPasswordIncorrect": "Old password is incorrect",
         "changeFailed": "Change failed: {{message}}"
+      },
+      "passkey": {
+        "title": "Passkeys",
+        "empty": "No passkeys added yet. Add a passkey to sign in without a password using biometrics, a security key, or a password manager.",
+        "syncedBadge": "Synced",
+        "createdAt": "Added {{time}}",
+        "lastUsedAt": "Last used {{time}}",
+        "neverUsed": "Never",
+        "actions": {
+          "add": "Add Passkey",
+          "continueRegister": "Continue with device",
+          "rename": "Rename"
+        },
+        "fields": {
+          "name": "Passkey name",
+          "namePlaceholder": "e.g., MacBook Touch ID, iPhone, Bitwarden"
+        },
+        "addDialog": {
+          "title": "Add Passkey"
+        },
+        "renameDialog": {
+          "title": "Rename Passkey"
+        },
+        "deleteDialog": {
+          "title": "Delete Passkey",
+          "warning": "Delete passkey \"{{name}}\"? All active sessions signed in with this passkey will be revoked immediately."
+        },
+        "messages": {
+          "added": "Passkey added",
+          "addFailed": "Failed to add passkey: {{message}}",
+          "renamed": "Passkey renamed",
+          "renameFailed": "Failed to rename passkey: {{message}}",
+          "deleted": "Passkey deleted",
+          "deleteFailed": "Failed to delete passkey: {{message}}",
+          "nameRequired": "Please enter a passkey name"
+        }
       }
     },
     "databaseMigration": {
