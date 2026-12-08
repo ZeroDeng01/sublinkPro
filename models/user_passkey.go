@@ -396,6 +396,15 @@ func CreateUserPasskey(user *User, userHandle, name string, cred *webauthn.Crede
 	passkeyMu.Lock()
 	defer passkeyMu.Unlock()
 
+	// Reject a registration that is still using the username from before a rename.
+	var current User
+	if err := database.DB.Select("username").First(&current, user.ID).Error; err != nil {
+		return nil, err
+	}
+	if current.Username != user.Username {
+		return nil, gorm.ErrRecordNotFound
+	}
+
 	if err := database.DB.Create(pk).Error; err != nil {
 		return nil, err
 	}
@@ -490,26 +499,16 @@ func UpdatePasskeyUsage(passkeyID int, cred *webauthn.Credential, usedAt time.Ti
 	return nil
 }
 
-// SyncPasskeyUsername 当用户修改用户名时同步 Passkey 记录与缓存
-func SyncPasskeyUsername(userID int, newUsername string) error {
-	if database.DB == nil {
-		return nil
-	}
-
-	passkeyMu.Lock()
-	defer passkeyMu.Unlock()
-
-	if err := database.DB.Model(&UserPasskey{}).Where("user_id = ?", userID).Update("username", newUsername).Error; err != nil {
-		return err
+// updatePasskeyUsername updates Passkeys within the account rename transaction.
+func updatePasskeyUsername(tx *gorm.DB, userID int, newUsername string) ([]UserPasskey, error) {
+	if err := tx.Model(&UserPasskey{}).Where("user_id = ?", userID).Update("username", newUsername).Error; err != nil {
+		return nil, err
 	}
 	var passkeys []UserPasskey
-	if err := database.DB.Where("user_id = ?", userID).Order("id ASC").Find(&passkeys).Error; err != nil {
-		return err
+	if err := tx.Where("user_id = ?", userID).Find(&passkeys).Error; err != nil {
+		return nil, err
 	}
-	for _, pk := range passkeys {
-		passkeyCache.Set(pk.ID, pk)
-	}
-	return nil
+	return passkeys, nil
 }
 
 // CreatePasskeyChallenge 持久化一次性 WebAuthn 挑战并顺带清理过期记录

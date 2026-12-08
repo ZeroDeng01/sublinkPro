@@ -169,11 +169,15 @@ func TestUserPasskeyCRUDCacheAndRevocation(t *testing.T) {
 		t.Fatalf("rename passkey failed: %+v err=%v", renamed, err)
 	}
 
-	if err := SyncPasskeyUsername(user.ID, "renamed-admin"); err != nil {
+	if err := user.UpdateProfile("renamed-admin", user.Nickname); err != nil {
 		t.Fatalf("sync username failed: %v", err)
 	}
 	if !PasskeyExistsForUser("renamed-admin", pk.ID) {
 		t.Fatal("expected passkey cache to reflect updated username")
+	}
+	lateCredential := &webauthn.Credential{ID: []byte("late-registration")}
+	if _, err := CreateUserPasskey(user, handleStr, "Pending registration", lateCredential); !errors.Is(err, gorm.ErrRecordNotFound) {
+		t.Fatalf("register Passkey using the old username: got %v, want record not found", err)
 	}
 
 	if err := DeleteUserPasskey(user.ID, pk.ID); err != nil {
@@ -184,6 +188,41 @@ func TestUserPasskeyCRUDCacheAndRevocation(t *testing.T) {
 	}
 	if HasAnyPasskeys() {
 		t.Fatal("expected HasAnyPasskeys to return false after deleting last passkey")
+	}
+}
+
+func TestUserRenameRollsBackWhenPasskeyUpdateFails(t *testing.T) {
+	user := setupPasskeyModelTestDB(t)
+	handle, _, err := ResolveOrCreatePasskeyUserHandle(user.ID)
+	if err != nil {
+		t.Fatalf("resolve user handle: %v", err)
+	}
+	passkey, err := CreateUserPasskey(user, handle, "Test key", &webauthn.Credential{ID: []byte("rename-rollback")})
+	if err != nil {
+		t.Fatalf("create Passkey: %v", err)
+	}
+	if err := database.DB.Exec(`CREATE TRIGGER reject_passkey_username_update
+		BEFORE UPDATE OF username ON user_passkeys
+		BEGIN SELECT RAISE(ABORT, 'passkey username update blocked'); END`).Error; err != nil {
+		t.Fatalf("create failure trigger: %v", err)
+	}
+	if err := user.UpdateProfile("new-name", "New nickname"); err == nil {
+		t.Fatal("expected user rename to fail with the Passkey update")
+	}
+
+	var stored User
+	if err := database.DB.First(&stored, user.ID).Error; err != nil {
+		t.Fatalf("load persisted user: %v", err)
+	}
+	if stored.Username != user.Username || stored.Nickname != user.Nickname {
+		t.Fatal("failed rename modified the persisted user")
+	}
+	cached, err := FindUserByID(user.ID)
+	if err != nil || cached.Username != user.Username || cached.Nickname != user.Nickname {
+		t.Fatalf("failed rename changed the cached user: %v", err)
+	}
+	if !PasskeyExistsForUser(user.Username, passkey.ID) || PasskeyExistsForUser("new-name", passkey.ID) {
+		t.Fatal("failed rename changed Passkey ownership in the cache")
 	}
 }
 

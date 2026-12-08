@@ -99,6 +99,8 @@ func newPasskeyTestRouter() *gin.Engine {
 	userGroup.Use(middlewares.AuthToken)
 	{
 		userGroup.GET("/me", UserMe)
+		userGroup.POST("/update", middlewares.DemoModeRestrict, UserSet)
+		userGroup.POST("/update-profile", middlewares.DemoModeRestrict, UserUpdateProfile)
 		userGroup.GET("/mfa", GetMFAStatus)
 		userGroup.GET("/mfa/passkeys", ListUserPasskeys)
 		userGroup.POST("/mfa/passkeys/register/begin", middlewares.DemoModeRestrict, BeginPasskeyRegistration)
@@ -412,65 +414,8 @@ func TestPasskeyEmptyAccountRegisterAndLoginRoundTrip(t *testing.T) {
 		{name: "username-scoped", body: `{"username":"alice"}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			beginReq := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/auth/passkey/login/begin", bytes.NewBufferString(tc.body))
-			beginReq.Header.Set("Content-Type", "application/json")
-			beginReq.Header.Set("Origin", origin)
-			beginReq.Host = rpID
-			wBegin := httptest.NewRecorder()
-			r.ServeHTTP(wBegin, beginReq)
-
-			var beginResp struct {
-				Code int `json:"code"`
-				Data struct {
-					ChallengeID string `json:"challengeId"`
-					Options     struct {
-						PublicKey struct {
-							Challenge        string `json:"challenge"`
-							UserVerification string `json:"userVerification"`
-						} `json:"publicKey"`
-					} `json:"options"`
-				} `json:"data"`
-			}
-			if err := json.Unmarshal(wBegin.Body.Bytes(), &beginResp); err != nil {
-				t.Fatalf("unmarshal login begin: %v body=%s", err, wBegin.Body.String())
-			}
-			if beginResp.Code != 200 || beginResp.Data.ChallengeID == "" {
-				t.Fatalf("login begin failed: %+v raw=%s", beginResp, wBegin.Body.String())
-			}
-			if beginResp.Data.Options.PublicKey.UserVerification != "required" {
-				t.Fatalf("expected userVerification=required, got %q", beginResp.Data.Options.PublicKey.UserVerification)
-			}
-
-			assertionJSON := vkey.makeAssertionCredential(t, beginResp.Data.Options.PublicKey.Challenge, true)
-			finishBody, err := json.Marshal(map[string]any{
-				"challengeId": beginResp.Data.ChallengeID,
-				"credential":  assertionJSON,
-			})
-			if err != nil {
-				t.Fatalf("marshal login finish: %v", err)
-			}
-			finishReq := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/auth/passkey/login/finish", bytes.NewReader(finishBody))
-			finishReq.Header.Set("Content-Type", "application/json")
-			finishReq.Header.Set("Origin", origin)
-			finishReq.Host = rpID
-			wFinish := httptest.NewRecorder()
-			r.ServeHTTP(wFinish, finishReq)
-
-			var finishResp struct {
-				Code int `json:"code"`
-				Data struct {
-					AccessToken string `json:"accessToken"`
-					AuthMethod  string `json:"authMethod"`
-				} `json:"data"`
-			}
-			if err := json.Unmarshal(wFinish.Body.Bytes(), &finishResp); err != nil {
-				t.Fatalf("unmarshal login finish: %v body=%s", err, wFinish.Body.String())
-			}
-			if finishResp.Code != 200 || finishResp.Data.AccessToken == "" || finishResp.Data.AuthMethod != "passkey" {
-				t.Fatalf("login finish failed: %+v raw=%s", finishResp, wFinish.Body.String())
-			}
-
-			claims, err := middlewares.ParseToken(finishResp.Data.AccessToken)
+			token := signInWithTestPasskey(t, r, vkey, tc.body)
+			claims, err := middlewares.ParseToken(token)
 			if err != nil {
 				t.Fatalf("parse issued passkey JWT: %v", err)
 			}
@@ -485,11 +430,140 @@ func TestPasskeyEmptyAccountRegisterAndLoginRoundTrip(t *testing.T) {
 			}
 
 			meReq := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/users/me", nil)
-			meReq.Header.Set("Authorization", "Bearer "+finishResp.Data.AccessToken)
+			meReq.Header.Set("Authorization", "Bearer "+token)
 			wMe := httptest.NewRecorder()
 			r.ServeHTTP(wMe, meReq)
 			if wMe.Code != http.StatusOK {
 				t.Fatalf("GET /api/v1/users/me with passkey JWT returned %d body=%s", wMe.Code, wMe.Body.String())
+			}
+		})
+	}
+}
+
+func signInWithTestPasskey(t *testing.T, r *gin.Engine, vkey *virtualWebAuthnKey, beginBody string) string {
+	t.Helper()
+	post := func(path string, payload []byte) apiJSONResponse {
+		t.Helper()
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, path, bytes.NewReader(payload))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Origin", vkey.origin)
+		req.Host = vkey.rpID
+		response := httptest.NewRecorder()
+		r.ServeHTTP(response, req)
+		result := decodeAPIResponse(t, response)
+		if result.Code != http.StatusOK {
+			t.Fatalf("%s failed: %s", path, response.Body.String())
+		}
+		return result
+	}
+
+	begin := post("/api/v1/auth/passkey/login/begin", []byte(beginBody))
+	var challenge struct {
+		ID      string `json:"challengeId"`
+		Options struct {
+			PublicKey struct {
+				Challenge        string `json:"challenge"`
+				UserVerification string `json:"userVerification"`
+			} `json:"publicKey"`
+		} `json:"options"`
+	}
+	if err := json.Unmarshal(begin.Data, &challenge); err != nil {
+		t.Fatalf("decode login challenge: %v", err)
+	}
+	if challenge.ID == "" || challenge.Options.PublicKey.UserVerification != "required" {
+		t.Fatalf("unexpected login challenge: %+v", challenge)
+	}
+	finishBody, err := json.Marshal(map[string]any{
+		"challengeId": challenge.ID,
+		"credential":  vkey.makeAssertionCredential(t, challenge.Options.PublicKey.Challenge, true),
+	})
+	if err != nil {
+		t.Fatalf("encode login assertion: %v", err)
+	}
+	finish := post("/api/v1/auth/passkey/login/finish", finishBody)
+	var login struct {
+		Token      string `json:"accessToken"`
+		AuthMethod string `json:"authMethod"`
+	}
+	if err := json.Unmarshal(finish.Data, &login); err != nil {
+		t.Fatalf("decode Passkey login: %v", err)
+	}
+	if login.Token == "" || login.AuthMethod != "passkey" {
+		t.Fatalf("unexpected login result: method=%q, token present=%t", login.AuthMethod, login.Token != "")
+	}
+	return login.Token
+}
+
+func TestDiscoverablePasskeyLoginAfterUsernameChange(t *testing.T) {
+	const newUsername = "alice-renamed"
+	tests := []struct {
+		name, path, contentType, body string
+	}{
+		{
+			name:        "profile",
+			path:        "/api/v1/users/update-profile",
+			contentType: "application/json",
+			body:        `{"username":"alice-renamed","nickname":"","password":"Password123!"}`,
+		},
+		{
+			name:        "legacy account update",
+			path:        "/api/v1/users/update",
+			contentType: "application/x-www-form-urlencoded",
+			body:        "username=alice-renamed&password=NewPassword123",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			user := setupAuthPasskeyTestDB(t)
+			r := newPasskeyTestRouter()
+			passwordToken, err := GetToken(user)
+			if err != nil {
+				t.Fatalf("issue password JWT: %v", err)
+			}
+			vkey, _ := registerPasskeyForEmptyUser(t, r, passwordToken, "sub.example.com", "https://sub.example.com")
+			oldPasskeyToken := signInWithTestPasskey(t, r, vkey, `{}`)
+
+			renameReq := httptest.NewRequestWithContext(t.Context(), http.MethodPost, tt.path, bytes.NewBufferString(tt.body))
+			renameReq.Header.Set("Content-Type", tt.contentType)
+			renameReq.Header.Set("Authorization", "Bearer "+passwordToken)
+			renameResponse := httptest.NewRecorder()
+			r.ServeHTTP(renameResponse, renameReq)
+			if result := decodeAPIResponse(t, renameResponse); result.Code != http.StatusOK {
+				t.Fatalf("rename failed: %s", renameResponse.Body.String())
+			}
+
+			getProfile := func(token string) *httptest.ResponseRecorder {
+				req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/users/me", nil)
+				req.Header.Set("Authorization", "Bearer "+token)
+				response := httptest.NewRecorder()
+				r.ServeHTTP(response, req)
+				return response
+			}
+
+			newToken := signInWithTestPasskey(t, r, vkey, `{}`)
+			profile := getProfile(newToken)
+			if profile.Code != http.StatusOK {
+				t.Fatalf("new Passkey JWT rejected after rename: HTTP %d, %s", profile.Code, profile.Body.String())
+			}
+			var data struct {
+				UserID   int    `json:"userId"`
+				Username string `json:"username"`
+				Nickname string `json:"nickname"`
+			}
+			if err := json.Unmarshal(decodeAPIResponse(t, profile).Data, &data); err != nil {
+				t.Fatalf("decode renamed profile: %v", err)
+			}
+			if data.UserID != user.ID || data.Username != newUsername {
+				t.Fatalf("unexpected renamed profile: %+v", data)
+			}
+			if tt.name == "profile" && data.Nickname != "" {
+				t.Fatalf("profile update did not clear nickname: %q", data.Nickname)
+			}
+			if oldProfile := getProfile(oldPasskeyToken); oldProfile.Code != http.StatusForbidden {
+				t.Errorf("old Passkey JWT after rename returned HTTP %d, want 403", oldProfile.Code)
+			}
+			if oldProfile := getProfile(passwordToken); oldProfile.Code != http.StatusForbidden {
+				t.Errorf("old password JWT after rename returned HTTP %d, want 403", oldProfile.Code)
 			}
 		})
 	}

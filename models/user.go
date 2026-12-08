@@ -94,23 +94,55 @@ func (user *User) Create() error {
 }
 
 // Set 设置用户 (Write-Through)
-func (user *User) Set(UpdateUser *User) error {
-	if UpdateUser.Password != "" {
-		hashedPassword, err := HashPassword(UpdateUser.Password)
+func (user *User) Set(updateUser *User) error {
+	if updateUser.Password != "" {
+		hashedPassword, err := HashPassword(updateUser.Password)
 		if err != nil {
 			return err
 		}
-		UpdateUser.Password = hashedPassword
+		updateUser.Password = hashedPassword
 	}
-	err := database.DB.Where("username = ?", user.Username).Updates(UpdateUser).Error
+	return user.update(updateUser)
+}
+
+// UpdateProfile 更新用户名和昵称，允许将昵称清空。
+func (user *User) UpdateProfile(username, nickname string) error {
+	return user.update(map[string]any{"username": username, "nickname": nickname})
+}
+
+func (user *User) update(fields any) error {
+	// Hold the Passkey lock through the transaction and cache updates so concurrent
+	// Passkey writes cannot restore a record with the old username.
+	passkeyMu.Lock()
+	defer passkeyMu.Unlock()
+
+	var updated User
+	var passkeys []UserPasskey
+	err := database.DB.Transaction(func(tx *gorm.DB) error {
+		current := User{ID: user.ID}
+		if err := tx.Where("username = ?", user.Username).First(&current).Error; err != nil {
+			return err
+		}
+		if err := tx.Model(&User{ID: current.ID}).Updates(fields).Error; err != nil {
+			return err
+		}
+		if err := tx.First(&updated, current.ID).Error; err != nil {
+			return err
+		}
+		if updated.Username == current.Username {
+			return nil
+		}
+		var err error
+		passkeys, err = updatePasskeyUsername(tx, current.ID, updated.Username)
+		return err
+	})
 	if err != nil {
 		return err
 	}
-	// 更新缓存
-	var updated User
-	if err := database.DB.Where("username = ?", user.Username).First(&updated).Error; err == nil {
-		userCache.Set(updated.ID, updated)
+	for _, passkey := range passkeys {
+		passkeyCache.Set(passkey.ID, passkey)
 	}
+	userCache.Set(updated.ID, updated)
 	return nil
 }
 
