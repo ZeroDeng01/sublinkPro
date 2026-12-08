@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -71,6 +72,63 @@ func setupTemplateAPITestDB(t *testing.T) {
 		}
 		testutil.CloseDB(t, db)
 	})
+}
+
+func TestSaveTemplateJSONPreservesLineEndings(t *testing.T) {
+	setupTemplateAPITestDB(t)
+	baseTemplateDir = t.TempDir()
+
+	for _, tc := range []struct {
+		handler gin.HandlerFunc
+		oldname string
+		text    string
+	}{
+		{AddTemp, "", "# 一行注释\n# 下一行注释\nmode: rule\n"},
+		{UpdateTemp, "test.yaml", "# 编辑后的注释\r\nmode: global\r\n"},
+	} {
+		body := gin.H{"filename": "test.yaml", "oldname": tc.oldname, "text": tc.text}
+		recorder := performJSONRequest(t, tc.handler, http.MethodPost, body)
+		if response := decodeAPIResponse(t, recorder); response.Code != 200 {
+			t.Fatalf("save template: %s", recorder.Body.String())
+		}
+		got, err := os.ReadFile(filepath.Join(baseTemplateDir, "test.yaml"))
+		if err != nil || string(got) != tc.text {
+			t.Fatalf("saved template = %q, err = %v; want %q", got, err, tc.text)
+		}
+	}
+}
+
+func TestAddTempAcceptsMultipartForm(t *testing.T) {
+	setupTemplateAPITestDB(t)
+	baseTemplateDir = t.TempDir()
+	text := "# legacy\r\nmode: rule\r\n"
+
+	var body bytes.Buffer
+	form := multipart.NewWriter(&body)
+	for key, value := range map[string]string{"filename": "legacy.yaml", "text": text, "useProxy": "true"} {
+		if err := form.WriteField(key, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := form.Close(); err != nil {
+		t.Fatal(err)
+	}
+	recorder := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(recorder)
+	c.Request = httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/", &body)
+	c.Request.Header.Set("Content-Type", form.FormDataContentType())
+	AddTemp(c)
+	if response := decodeAPIResponse(t, recorder); response.Code != 200 {
+		t.Fatalf("save form template: %s", recorder.Body.String())
+	}
+	got, err := os.ReadFile(filepath.Join(baseTemplateDir, "legacy.yaml"))
+	if err != nil || string(got) != text {
+		t.Fatalf("saved template = %q, err = %v; want %q", got, err, text)
+	}
+	var tmpl models.Template
+	if err := tmpl.FindByName("legacy.yaml"); err != nil || !tmpl.UseProxy {
+		t.Fatalf("useProxy = %v, err = %v", tmpl.UseProxy, err)
+	}
 }
 
 func TestGetTempSInfersSurgeCategoryWithoutMetadata(t *testing.T) {

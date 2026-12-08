@@ -231,37 +231,19 @@ export function getTemplates(params = {}) {
 
 // 添加模板
 export function addTemplate(data) {
-  const formData = new FormData();
-  Object.keys(data).forEach((key) => {
-    if (data[key] !== undefined && data[key] !== null) {
-      formData.append(key, data[key]);
-    }
-  });
   return request({
     url: '/v1/template/add',
     method: 'post',
-    data: formData,
-    headers: {
-      'Content-Type': 'multipart/form-data'
-    }
+    data
   });
 }
 
 // 更新模板
 export function updateTemplate(data) {
-  const formData = new FormData();
-  Object.keys(data).forEach((key) => {
-    if (data[key] !== undefined && data[key] !== null) {
-      formData.append(key, data[key]);
-    }
-  });
   return request({
     url: '/v1/template/update',
     method: 'post',
-    data: formData,
-    headers: {
-      'Content-Type': 'multipart/form-data'
-    }
+    data
   });
 }
 
