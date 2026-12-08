@@ -4,14 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import i18n from 'i18n';
 
 // API imports
-import {
-  login as loginApi,
-  logout as logoutApi,
-  getUserInfo,
-  verifyMfaLogin,
-  beginPasskeyLogin,
-  finishPasskeyLogin
-} from 'api/auth';
+import { login as loginApi, logout as logoutApi, getUserInfo, verifyMfaLogin, beginPasskeyLogin, finishPasskeyLogin } from 'api/auth';
 import { isWebAuthnSupported, prepareRequestOptions, serializeAssertionCredential } from 'utils/webauthn';
 
 const REMEMBERED_USERNAME_KEY = 'sublink_remembered_username';

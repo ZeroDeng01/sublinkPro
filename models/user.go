@@ -29,6 +29,7 @@ type User struct {
 	TOTPPendingSecret        string
 	TOTPPendingRecoveryCodes string `gorm:"type:text"`
 	TOTPRecoveryCodes        string `gorm:"type:text"`
+	PasskeyUserHandle        string `gorm:"size:128" json:"-"`
 }
 
 type MFALoginChallenge struct {

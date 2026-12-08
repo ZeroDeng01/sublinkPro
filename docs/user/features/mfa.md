@@ -136,11 +136,11 @@ Once at least one passkey is registered, the login page shows a **Sign in with P
 
 ### 3. Session Lifetime & Immediate Revocation
 
-Under `Settings -> Personal Settings -> Security Settings -> Passkeys`, you can configure the **Passkey sign-in session lifetime**:
+Passkey sign-ins share `SUBLINK_EXPIRE_DAYS` (default `14` days) with password sign-ins while binding each session to the specific passkey used:
 
-- **Never expires by default (`0` days)**: convenient for self-hosted admin panels on trusted personal devices.
-- **Customizable lifetime**: pick a preset (`7 / 30 / 90 / 365` days) or enter any custom duration from `1` to `3650` days.
-- **Immediate revocation**: even when set to never expire, deleting a passkey, changing your password, or changing your username immediately invalidates sessions issued by that passkey.
+- **Unified lifetime**: configure `SUBLINK_EXPIRE_DAYS` on the server to adjust JWT expiration for both password and passkey logins.
+- **Required user verification (UV)**: passwordless sign-in requires the authenticator to verify the holder (biometrics or PIN).
+- **Immediate revocation**: deleting a passkey, changing your password, or changing your username immediately invalidates all sessions issued by that passkey.
 
 ### 4. Reverse Proxy & Multi-Domain Deployments (Optional)
 

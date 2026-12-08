@@ -127,7 +127,6 @@ export default function ProfileSettings({ showMessage, loading, setLoading }) {
         recoveryCodes: data.recoveryCodes || [],
         recoveryCodesRemaining: data.recoveryCodesRemaining ?? 0,
         passkeyCount: data.passkeyCount ?? 0,
-        passkeySessionTtlDays: data.passkeySessionTtlDays ?? 0,
         issuer: data.issuer || '',
         accountName: data.accountName || ''
       });

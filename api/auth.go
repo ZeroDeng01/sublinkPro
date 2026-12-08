@@ -32,34 +32,23 @@ func GetToken(user *models.User) (string, error) {
 	return token.SignedString([]byte(config.GetJwtSecret()))
 }
 
-// GetPasskeyToken 为 Passkey 登录签发 JWT；有效期遵循系统设置（默认 0 表示永久有效）
-func GetPasskeyToken(user *models.User, passkeyID int) (string, *time.Time, int, error) {
+// GetPasskeyToken 为 Passkey 登录签发 JWT，与密码登录共用 SUBLINK_EXPIRE_DAYS 有效期并绑定 Passkey ID 以便吊销
+func GetPasskeyToken(user *models.User, passkeyID int) (string, error) {
+	now := time.Now().UTC()
 	credentialSign := models.GenerateCredentialSign(user.Username, user.Password)
-	ttlDays := models.GetPasskeySessionTTLDays()
-	now := time.Now()
-	registered := jwt.RegisteredClaims{
-		IssuedAt: jwt.NewNumericDate(now),
-		Subject:  user.Username,
-	}
-	var expiresAt *time.Time
-	if ttlDays > 0 {
-		exp := now.Add(time.Duration(ttlDays) * 24 * time.Hour)
-		expiresAt = &exp
-		registered.ExpiresAt = jwt.NewNumericDate(exp)
-	}
 	claims := &middlewares.JwtClaims{
-		Username:         user.Username,
-		CredentialSign:   credentialSign,
-		AuthMethod:       "passkey",
-		PasskeyID:        passkeyID,
-		RegisteredClaims: registered,
+		Username:       user.Username,
+		CredentialSign: credentialSign,
+		AuthMethod:     "passkey",
+		PasskeyID:      passkeyID,
+		RegisteredClaims: jwt.RegisteredClaims{
+			ExpiresAt: jwt.NewNumericDate(now.AddDate(0, 0, config.GetExpireDays())),
+			IssuedAt:  jwt.NewNumericDate(now),
+			Subject:   user.Username,
+		},
 	}
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	signed, err := token.SignedString([]byte(config.GetJwtSecret()))
-	if err != nil {
-		return "", nil, ttlDays, err
-	}
-	return signed, expiresAt, ttlDays, nil
+	return token.SignedString([]byte(config.GetJwtSecret()))
 }
 
 // GetCaptcha 获取验证码配置和图形验证码

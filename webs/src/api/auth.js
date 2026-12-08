@@ -187,11 +187,3 @@ export function deletePasskey(id, data) {
     data
   });
 }
-
-export function updatePasskeySettings(data) {
-  return request({
-    url: '/v1/users/mfa/passkeys/settings',
-    method: 'put',
-    data
-  });
-}

@@ -1,6 +1,9 @@
 package models
 
 import (
+	"errors"
+	"fmt"
+	"sync"
 	"testing"
 	"time"
 
@@ -9,6 +12,7 @@ import (
 
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
+	"gorm.io/gorm"
 )
 
 func setupPasskeyModelTestDB(t *testing.T) *User {
@@ -55,32 +59,57 @@ func setupPasskeyModelTestDB(t *testing.T) *User {
 	return user
 }
 
-func TestPasskeySessionTTLSettingDefaultsAndValidation(t *testing.T) {
-	setupPasskeyModelTestDB(t)
+func TestResolveOrCreatePasskeyUserHandleStableForEmptyAccount(t *testing.T) {
+	user := setupPasskeyModelTestDB(t)
 
-	if got := GetPasskeySessionTTLDays(); got != 0 {
-		t.Fatalf("expected default passkey session TTL 0 (permanent), got %d", got)
+	const workers = 8
+	start := make(chan struct{})
+	results := make([]string, workers)
+	errs := make([]error, workers)
+
+	var wg sync.WaitGroup
+	for i := range workers {
+		wg.Add(1)
+		go func(idx int) {
+			defer wg.Done()
+			<-start
+			h, raw, err := ResolveOrCreatePasskeyUserHandle(user.ID)
+			if err != nil {
+				errs[idx] = err
+				return
+			}
+			if len(raw) != passkeyUserHandleByteLength {
+				errs[idx] = fmt.Errorf("unexpected handle length %d", len(raw))
+				return
+			}
+			results[idx] = h
+		}(i)
+	}
+	close(start)
+	wg.Wait()
+
+	for i, err := range errs {
+		if err != nil {
+			t.Fatalf("worker %d failed: %v", i, err)
+		}
+	}
+	want := results[0]
+	if want == "" {
+		t.Fatal("expected non-empty user handle")
+	}
+	for i, got := range results {
+		if got != want {
+			t.Fatalf("worker %d got handle %q, want %q", i, got, want)
+		}
 	}
 
-	if err := SetPasskeySessionTTLDays(30); err != nil {
-		t.Fatalf("set 30 days failed: %v", err)
+	// Clearing caches and resolving again still returns the persisted user handle
+	if err := InitUserCache(); err != nil {
+		t.Fatalf("reload user cache: %v", err)
 	}
-	if got := GetPasskeySessionTTLDays(); got != 30 {
-		t.Fatalf("expected 30 days, got %d", got)
-	}
-
-	if err := SetPasskeySessionTTLDays(0); err != nil {
-		t.Fatalf("set 0 (permanent) failed: %v", err)
-	}
-	if got := GetPasskeySessionTTLDays(); got != 0 {
-		t.Fatalf("expected 0 (permanent), got %d", got)
-	}
-
-	if err := SetPasskeySessionTTLDays(-1); err == nil {
-		t.Fatal("expected error for negative TTL days")
-	}
-	if err := SetPasskeySessionTTLDays(MaxPasskeySessionTTLDays + 1); err == nil {
-		t.Fatal("expected error for TTL days exceeding maximum")
+	afterReload, _, err := ResolveOrCreatePasskeyUserHandle(user.ID)
+	if err != nil || afterReload != want {
+		t.Fatalf("expected persisted handle %q after cache reload, got %q err=%v", want, afterReload, err)
 	}
 }
 
@@ -155,6 +184,81 @@ func TestUserPasskeyCRUDCacheAndRevocation(t *testing.T) {
 	}
 	if HasAnyPasskeys() {
 		t.Fatal("expected HasAnyPasskeys to return false after deleting last passkey")
+	}
+}
+
+func TestDeletePasskeyNotResurrectedByConcurrentRenameOrUsageUpdate(t *testing.T) {
+	user := setupPasskeyModelTestDB(t)
+
+	handleStr, _, err := ResolveOrCreatePasskeyUserHandle(user.ID)
+	if err != nil {
+		t.Fatalf("resolve handle: %v", err)
+	}
+
+	for round := range 40 {
+		rawCredID := []byte(fmt.Sprintf("cred-race-round-%d", round))
+		cred := &webauthn.Credential{
+			ID:        rawCredID,
+			PublicKey: []byte("fake-public-key"),
+		}
+		pk, err := CreateUserPasskey(user, handleStr, fmt.Sprintf("Key-%d", round), cred)
+		if err != nil {
+			t.Fatalf("round %d create passkey: %v", round, err)
+		}
+
+		start := make(chan struct{})
+		var (
+			wg        sync.WaitGroup
+			deleteErr error
+		)
+
+		wg.Add(4)
+		go func() {
+			defer wg.Done()
+			<-start
+			deleteErr = DeleteUserPasskey(user.ID, pk.ID)
+		}()
+		go func() {
+			defer wg.Done()
+			<-start
+			_, _ = RenameUserPasskey(user.ID, pk.ID, fmt.Sprintf("Renamed-%d", round))
+		}()
+		go func() {
+			defer wg.Done()
+			<-start
+			updated := *cred
+			updated.Authenticator.SignCount = uint32(round + 1)
+			_ = UpdatePasskeyUsage(pk.ID, &updated, time.Now())
+		}()
+		go func() {
+			defer wg.Done()
+			<-start
+			_ = PasskeyExistsForUser(user.Username, pk.ID)
+		}()
+
+		close(start)
+		wg.Wait()
+
+		if deleteErr != nil {
+			t.Fatalf("round %d delete failed: %v", round, deleteErr)
+		}
+		if PasskeyExistsForUser(user.Username, pk.ID) {
+			t.Fatalf("round %d deleted passkey %d resurrected in auth check", round, pk.ID)
+		}
+		if _, exists := passkeyCache.Get(pk.ID); exists {
+			t.Fatalf("round %d deleted passkey %d resurrected in cache", round, pk.ID)
+		}
+
+		// Subsequent rename/usage updates after delete must fail and leave cache clean
+		if _, err := RenameUserPasskey(user.ID, pk.ID, "AfterDelete"); !errors.Is(err, gorm.ErrRecordNotFound) {
+			t.Fatalf("round %d expected ErrRecordNotFound renaming deleted passkey, got %v", round, err)
+		}
+		if err := UpdatePasskeyUsage(pk.ID, cred, time.Now()); !errors.Is(err, gorm.ErrRecordNotFound) {
+			t.Fatalf("round %d expected ErrRecordNotFound updating deleted passkey, got %v", round, err)
+		}
+		if PasskeyExistsForUser(user.Username, pk.ID) {
+			t.Fatalf("round %d deleted passkey %d became valid after post-delete updates", round, pk.ID)
+		}
 	}
 }
 

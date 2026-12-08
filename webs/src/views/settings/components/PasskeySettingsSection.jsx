@@ -13,7 +13,6 @@ import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
-import Divider from '@mui/material/Divider';
 import IconButton from '@mui/material/IconButton';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
@@ -27,19 +26,9 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import FingerprintIcon from '@mui/icons-material/Fingerprint';
 import KeyOutlinedIcon from '@mui/icons-material/KeyOutlined';
-import SaveIcon from '@mui/icons-material/Save';
 
-import {
-  beginPasskeyRegistration,
-  deletePasskey,
-  finishPasskeyRegistration,
-  listPasskeys,
-  renamePasskey,
-  updatePasskeySettings
-} from 'api/auth';
+import { beginPasskeyRegistration, deletePasskey, finishPasskeyRegistration, listPasskeys, renamePasskey } from 'api/auth';
 import { isWebAuthnSupported, prepareCreationOptions, serializeRegistrationCredential } from 'utils/webauthn';
-
-const TTL_PRESETS = [0, 7, 30, 90, 365];
 
 function formatDateTime(value, fallback) {
   if (!value) {
@@ -59,9 +48,6 @@ export default function PasskeySettingsSection({ totpEnabled, showMessage, loadi
   const webAuthnSupported = isWebAuthnSupported();
 
   const [passkeys, setPasskeys] = useState([]);
-  const [sessionTtlDays, setSessionTtlDays] = useState(0);
-  const [customDaysInput, setCustomDaysInput] = useState('30');
-  const [useCustomDays, setUseCustomDays] = useState(false);
 
   // Add passkey dialog
   const [addDialogOpen, setAddDialogOpen] = useState(false);
@@ -83,18 +69,7 @@ export default function PasskeySettingsSection({ totpEnabled, showMessage, loadi
       const response = await listPasskeys();
       const data = response.data || {};
       const items = Array.isArray(data.passkeys) ? data.passkeys : [];
-      const ttl = Number.isInteger(data.sessionTtlDays) ? data.sessionTtlDays : 0;
       setPasskeys(items);
-      setSessionTtlDays(ttl);
-      if (ttl > 0 && !TTL_PRESETS.includes(ttl)) {
-        setUseCustomDays(true);
-        setCustomDaysInput(String(ttl));
-      } else {
-        setUseCustomDays(false);
-        if (ttl > 0) {
-          setCustomDaysInput(String(ttl));
-        }
-      }
     } catch (error) {
       console.error('获取通行密钥列表失败:', error);
     }
@@ -103,50 +78,6 @@ export default function PasskeySettingsSection({ totpEnabled, showMessage, loadi
   useEffect(() => {
     fetchPasskeys();
   }, [fetchPasskeys]);
-
-  const handleSelectPreset = (days) => {
-    setUseCustomDays(false);
-    setSessionTtlDays(days);
-    if (days > 0) {
-      setCustomDaysInput(String(days));
-    }
-  };
-
-  const handleSelectCustom = () => {
-    setUseCustomDays(true);
-    const parsed = parseInt(customDaysInput, 10);
-    if (!Number.isNaN(parsed) && parsed > 0) {
-      setSessionTtlDays(parsed);
-    }
-  };
-
-  const handleSaveSessionTtl = async () => {
-    const targetDays = useCustomDays ? parseInt(customDaysInput, 10) : sessionTtlDays;
-    if (Number.isNaN(targetDays) || targetDays < 0 || targetDays > 3650 || (useCustomDays && targetDays <= 0)) {
-      showMessage(t('settings.profilePanel.passkey.messages.invalidTtl'), 'warning');
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const response = await updatePasskeySettings({ sessionTtlDays: targetDays });
-      const saved = response.data?.sessionTtlDays ?? targetDays;
-      setSessionTtlDays(saved);
-      showMessage(t('settings.profilePanel.passkey.messages.ttlSaved'));
-      if (onChanged) {
-        onChanged();
-      }
-    } catch (error) {
-      showMessage(
-        t('settings.profilePanel.passkey.messages.ttlSaveFailed', {
-          message: error.response?.data?.message || error.message || t('common.unknown')
-        }),
-        'error'
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handleOpenAddDialog = () => {
     setNewPasskeyName('');
@@ -281,18 +212,6 @@ export default function PasskeySettingsSection({ totpEnabled, showMessage, loadi
     bgcolor: 'background.paper'
   };
 
-  const neutralChipSx = (selected) => ({
-    minHeight: 36,
-    border: '0.5px solid',
-    borderColor: 'divider',
-    bgcolor: selected ? 'action.selected' : 'background.paper',
-    color: selected ? 'primary.main' : 'text.primary',
-    fontWeight: selected ? 600 : 400,
-    '&:hover': {
-      bgcolor: selected ? 'action.selected' : 'action.hover'
-    }
-  });
-
   return (
     <Stack spacing={2.5}>
       <Card variant="outlined" sx={neutralSurfaceSx}>
@@ -416,78 +335,6 @@ export default function PasskeySettingsSection({ totpEnabled, showMessage, loadi
                 ))}
               </Stack>
             )}
-
-            <Divider />
-
-            <Stack spacing={1.5}>
-              <Typography variant="subtitle2">{t('settings.profilePanel.passkey.sessionTtl.title')}</Typography>
-
-              <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-                {TTL_PRESETS.map((days) => {
-                  const selected = !useCustomDays && sessionTtlDays === days;
-                  const label =
-                    days === 0
-                      ? t('settings.profilePanel.passkey.sessionTtl.permanent')
-                      : t('settings.profilePanel.passkey.sessionTtl.daysOption', { days });
-                  return (
-                    <Chip
-                      key={days}
-                      label={label}
-                      clickable
-                      onClick={() => handleSelectPreset(days)}
-                      sx={neutralChipSx(selected)}
-                    />
-                  );
-                })}
-                <Chip
-                  label={t('common.custom')}
-                  clickable
-                  onClick={handleSelectCustom}
-                  sx={neutralChipSx(useCustomDays)}
-                />
-              </Stack>
-
-              {useCustomDays && (
-                <TextField
-                  type="number"
-                  size="small"
-                  label={t('settings.profilePanel.passkey.sessionTtl.customDaysLabel')}
-                  value={customDaysInput}
-                  onChange={(e) => setCustomDaysInput(e.target.value)}
-                  inputProps={{ min: 1, max: 3650 }}
-                  helperText={t('settings.profilePanel.passkey.sessionTtl.customDaysHelper')}
-                  sx={{ maxWidth: 260 }}
-                />
-              )}
-
-              <Typography variant="caption" color="text.secondary">
-                {t('settings.profilePanel.passkey.sessionTtl.revocationNote')}
-              </Typography>
-
-              <Box>
-                <Button
-                  variant="outlined"
-                  color="inherit"
-                  startIcon={<SaveIcon />}
-                  onClick={handleSaveSessionTtl}
-                  disabled={loading}
-                  sx={{
-                    minHeight: 44,
-                    borderWidth: '0.5px',
-                    borderColor: 'divider',
-                    color: 'primary.main',
-                    bgcolor: 'background.paper',
-                    '&:hover': {
-                      borderWidth: '0.5px',
-                      borderColor: 'divider',
-                      bgcolor: 'action.hover'
-                    }
-                  }}
-                >
-                  {t('settings.profilePanel.passkey.actions.saveTtl')}
-                </Button>
-              </Box>
-            </Stack>
           </Stack>
         </CardContent>
       </Card>
@@ -601,9 +448,7 @@ export default function PasskeySettingsSection({ totpEnabled, showMessage, loadi
         <DialogTitle>{t('settings.profilePanel.passkey.deleteDialog.title')}</DialogTitle>
         <DialogContent dividers>
           <Stack spacing={2} sx={{ pt: 0.5 }}>
-            <Alert severity="warning">
-              {t('settings.profilePanel.passkey.deleteDialog.warning', { name: deleteTarget?.name || '' })}
-            </Alert>
+            <Alert severity="warning">{t('settings.profilePanel.passkey.deleteDialog.warning', { name: deleteTarget?.name || '' })}</Alert>
             <TextField
               fullWidth
               type="password"

@@ -2,6 +2,12 @@ package api
 
 import (
 	"bytes"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/binary"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -16,6 +22,7 @@ import (
 	"sublink/models"
 
 	"github.com/gin-gonic/gin"
+	"github.com/go-webauthn/webauthn/protocol/webauthncbor"
 	"github.com/go-webauthn/webauthn/webauthn"
 )
 
@@ -45,6 +52,7 @@ func setupAuthPasskeyTestDB(t *testing.T) *models.User {
 		cfg.APIEncryptionKey = "test-api-encryption-key-0123456789abcd"
 		cfg.JwtSecret = "test-passkey-jwt-secret"
 		cfg.CaptchaMode = config.CaptchaModeDisabled
+		cfg.ExpireDays = config.DefaultExpireDays
 	})
 	if err := models.InitSettingCache(); err != nil {
 		t.Fatalf("init setting cache: %v", err)
@@ -97,70 +105,478 @@ func newPasskeyTestRouter() *gin.Engine {
 		userGroup.POST("/mfa/passkeys/register/finish", middlewares.DemoModeRestrict, FinishPasskeyRegistration)
 		userGroup.PATCH("/mfa/passkeys/:id", middlewares.DemoModeRestrict, RenameUserPasskey)
 		userGroup.DELETE("/mfa/passkeys/:id", middlewares.DemoModeRestrict, DeleteUserPasskey)
-		userGroup.PUT("/mfa/passkeys/settings", middlewares.DemoModeRestrict, UpdatePasskeySettings)
 	}
 	return r
 }
 
-func TestPasskeyTokenLifetimeDefaultPermanentAndCustomTTL(t *testing.T) {
-	user := setupAuthPasskeyTestDB(t)
+type virtualWebAuthnKey struct {
+	rpID       string
+	origin     string
+	credID     []byte
+	userHandle []byte
+	priv       *ecdsa.PrivateKey
+	signCount  uint32
+}
 
-	handleStr, _, err := models.ResolveOrCreatePasskeyUserHandle(user.ID)
+func newVirtualWebAuthnKey(t *testing.T, rpID, origin string, userHandle []byte) *virtualWebAuthnKey {
+	t.Helper()
+	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
-		t.Fatalf("resolve handle: %v", err)
+		t.Fatalf("generate P-256 key: %v", err)
 	}
-	pk, err := models.CreateUserPasskey(user, handleStr, "Laptop", &webauthn.Credential{
-		ID:        []byte("cred-permanent-test"),
-		PublicKey: []byte("pub-key"),
-	})
-	if err != nil {
-		t.Fatalf("create passkey: %v", err)
+	credID := make([]byte, 32)
+	if _, err := rand.Read(credID); err != nil {
+		t.Fatalf("generate credID: %v", err)
 	}
-
-	// Default TTL is 0 (permanent -> ExpiresAt == nil)
-	tok, exp, ttlDays, err := GetPasskeyToken(user, pk.ID)
-	if err != nil {
-		t.Fatalf("GetPasskeyToken failed: %v", err)
-	}
-	if ttlDays != 0 || exp != nil {
-		t.Fatalf("expected permanent token (ttl=0, exp=nil), got ttl=%d exp=%v", ttlDays, exp)
-	}
-	claims, err := middlewares.ParseToken(tok)
-	if err != nil {
-		t.Fatalf("ParseToken failed for permanent token: %v", err)
-	}
-	if claims.ExpiresAt != nil {
-		t.Fatalf("expected nil ExpiresAt claim for permanent passkey token, got %v", claims.ExpiresAt)
-	}
-	if claims.AuthMethod != "passkey" || claims.PasskeyID != pk.ID {
-		t.Fatalf("unexpected claims: authMethod=%q passkeyID=%d", claims.AuthMethod, claims.PasskeyID)
-	}
-
-	// Custom TTL (e.g. 30 days)
-	if err := models.SetPasskeySessionTTLDays(30); err != nil {
-		t.Fatalf("set 30 days: %v", err)
-	}
-	tok30, exp30, ttl30, err := GetPasskeyToken(user, pk.ID)
-	if err != nil {
-		t.Fatalf("GetPasskeyToken(30d) failed: %v", err)
-	}
-	if ttl30 != 30 || exp30 == nil {
-		t.Fatalf("expected 30d expiry, got ttl=%d exp=%v", ttl30, exp30)
-	}
-	claims30, err := middlewares.ParseToken(tok30)
-	if err != nil {
-		t.Fatalf("ParseToken(30d) failed: %v", err)
-	}
-	if claims30.ExpiresAt == nil {
-		t.Fatal("expected non-nil ExpiresAt for 30d passkey token")
-	}
-	diffHours := time.Until(claims30.ExpiresAt.Time).Hours()
-	if diffHours < 29*24 || diffHours > 31*24 {
-		t.Fatalf("expected expiry ~30 days, got %.1f hours", diffHours)
+	return &virtualWebAuthnKey{
+		rpID:       rpID,
+		origin:     origin,
+		credID:     credID,
+		userHandle: append([]byte(nil), userHandle...),
+		priv:       priv,
 	}
 }
 
-func TestPasskeyPermanentJWTRevokedImmediatelyOnDelete(t *testing.T) {
+func (k *virtualWebAuthnKey) makeRegistrationCredential(t *testing.T, challenge string) json.RawMessage {
+	t.Helper()
+	clientData, err := json.Marshal(map[string]any{
+		"type":        "webauthn.create",
+		"challenge":   challenge,
+		"origin":      k.origin,
+		"crossOrigin": false,
+	})
+	if err != nil {
+		t.Fatalf("marshal clientData: %v", err)
+	}
+
+	pubBytes, err := k.priv.PublicKey.Bytes()
+	if err != nil || len(pubBytes) != 65 || pubBytes[0] != 0x04 {
+		t.Fatalf("encode P-256 public key bytes: len=%d err=%v", len(pubBytes), err)
+	}
+	coseKeyBytes, err := webauthncbor.Marshal(map[int]any{
+		1:  2,               // EC2
+		3:  -7,              // ES256
+		-1: 1,               // P-256
+		-2: pubBytes[1:33],  // X
+		-3: pubBytes[33:65], // Y
+	})
+	if err != nil {
+		t.Fatalf("marshal COSE key: %v", err)
+	}
+
+	k.signCount++
+	rpHash := sha256.Sum256([]byte(k.rpID))
+	var authData bytes.Buffer
+	authData.Write(rpHash[:])
+	authData.WriteByte(0x01 | 0x04 | 0x40) // UP | UV | AT
+	var countBuf [4]byte
+	binary.BigEndian.PutUint32(countBuf[:], k.signCount)
+	authData.Write(countBuf[:])
+	authData.Write(make([]byte, 16)) // AAGUID
+	var lenBuf [2]byte
+	binary.BigEndian.PutUint16(lenBuf[:], uint16(len(k.credID)))
+	authData.Write(lenBuf[:])
+	authData.Write(k.credID)
+	authData.Write(coseKeyBytes)
+
+	attObjBytes, err := webauthncbor.Marshal(map[string]any{
+		"fmt":      "none",
+		"attStmt":  map[string]any{},
+		"authData": authData.Bytes(),
+	})
+	if err != nil {
+		t.Fatalf("marshal attestationObject: %v", err)
+	}
+
+	encodedID := base64.RawURLEncoding.EncodeToString(k.credID)
+	payload, err := json.Marshal(map[string]any{
+		"id":    encodedID,
+		"rawId": encodedID,
+		"type":  "public-key",
+		"response": map[string]any{
+			"clientDataJSON":    base64.RawURLEncoding.EncodeToString(clientData),
+			"attestationObject": base64.RawURLEncoding.EncodeToString(attObjBytes),
+			"transports":        []string{"internal"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("marshal registration credential: %v", err)
+	}
+	return payload
+}
+
+func (k *virtualWebAuthnKey) makeAssertionCredential(t *testing.T, challenge string, userVerified bool) json.RawMessage {
+	t.Helper()
+	clientData, err := json.Marshal(map[string]any{
+		"type":        "webauthn.get",
+		"challenge":   challenge,
+		"origin":      k.origin,
+		"crossOrigin": false,
+	})
+	if err != nil {
+		t.Fatalf("marshal assertion clientData: %v", err)
+	}
+
+	k.signCount++
+	rpHash := sha256.Sum256([]byte(k.rpID))
+	flags := byte(0x01) // UP
+	if userVerified {
+		flags |= 0x04 // UV
+	}
+	var authData bytes.Buffer
+	authData.Write(rpHash[:])
+	authData.WriteByte(flags)
+	var countBuf [4]byte
+	binary.BigEndian.PutUint32(countBuf[:], k.signCount)
+	authData.Write(countBuf[:])
+
+	clientDataHash := sha256.Sum256(clientData)
+	signedData := append(append([]byte{}, authData.Bytes()...), clientDataHash[:]...)
+	digest := sha256.Sum256(signedData)
+	sig, err := ecdsa.SignASN1(rand.Reader, k.priv, digest[:])
+	if err != nil {
+		t.Fatalf("sign assertion: %v", err)
+	}
+
+	encodedID := base64.RawURLEncoding.EncodeToString(k.credID)
+	payload, err := json.Marshal(map[string]any{
+		"id":    encodedID,
+		"rawId": encodedID,
+		"type":  "public-key",
+		"response": map[string]any{
+			"authenticatorData": base64.RawURLEncoding.EncodeToString(authData.Bytes()),
+			"clientDataJSON":    base64.RawURLEncoding.EncodeToString(clientData),
+			"signature":         base64.RawURLEncoding.EncodeToString(sig),
+			"userHandle":        base64.RawURLEncoding.EncodeToString(k.userHandle),
+		},
+	})
+	if err != nil {
+		t.Fatalf("marshal assertion credential: %v", err)
+	}
+	return payload
+}
+
+func registerPasskeyForEmptyUser(t *testing.T, r *gin.Engine, authToken, rpID, origin string) (*virtualWebAuthnKey, int) {
+	t.Helper()
+
+	beginReq := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/users/mfa/passkeys/register/begin", bytes.NewBufferString(`{"password":"Password123!"}`))
+	beginReq.Header.Set("Content-Type", "application/json")
+	beginReq.Header.Set("Authorization", "Bearer "+authToken)
+	beginReq.Header.Set("Origin", origin)
+	beginReq.Host = rpID
+	wBegin := httptest.NewRecorder()
+	r.ServeHTTP(wBegin, beginReq)
+
+	var beginResp struct {
+		Code int    `json:"code"`
+		Msg  string `json:"msg"`
+		Data struct {
+			ChallengeID string `json:"challengeId"`
+			Options     struct {
+				PublicKey struct {
+					Challenge string `json:"challenge"`
+					RP        struct {
+						ID string `json:"id"`
+					} `json:"rp"`
+					User struct {
+						ID string `json:"id"`
+					} `json:"user"`
+					AuthenticatorSelection struct {
+						UserVerification string `json:"userVerification"`
+					} `json:"authenticatorSelection"`
+				} `json:"publicKey"`
+			} `json:"options"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(wBegin.Body.Bytes(), &beginResp); err != nil {
+		t.Fatalf("unmarshal begin register response: %v body=%s", err, wBegin.Body.String())
+	}
+	if beginResp.Code != 200 || beginResp.Data.ChallengeID == "" {
+		t.Fatalf("begin registration failed: %+v raw=%s", beginResp, wBegin.Body.String())
+	}
+	if beginResp.Data.Options.PublicKey.AuthenticatorSelection.UserVerification != "required" {
+		t.Fatalf("expected registration userVerification=required, got %q", beginResp.Data.Options.PublicKey.AuthenticatorSelection.UserVerification)
+	}
+
+	userHandle, err := base64.RawURLEncoding.DecodeString(beginResp.Data.Options.PublicKey.User.ID)
+	if err != nil || len(userHandle) == 0 {
+		t.Fatalf("decode user handle %q: %v", beginResp.Data.Options.PublicKey.User.ID, err)
+	}
+
+	vkey := newVirtualWebAuthnKey(t, rpID, origin, userHandle)
+	credJSON := vkey.makeRegistrationCredential(t, beginResp.Data.Options.PublicKey.Challenge)
+
+	finishBody, err := json.Marshal(map[string]any{
+		"challengeId": beginResp.Data.ChallengeID,
+		"name":        "Test Device",
+		"credential":  credJSON,
+	})
+	if err != nil {
+		t.Fatalf("marshal finish register body: %v", err)
+	}
+	finishReq := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/users/mfa/passkeys/register/finish", bytes.NewReader(finishBody))
+	finishReq.Header.Set("Content-Type", "application/json")
+	finishReq.Header.Set("Authorization", "Bearer "+authToken)
+	finishReq.Header.Set("Origin", origin)
+	finishReq.Host = rpID
+	wFinish := httptest.NewRecorder()
+	r.ServeHTTP(wFinish, finishReq)
+
+	var finishResp struct {
+		Code int    `json:"code"`
+		Msg  string `json:"msg"`
+		Data struct {
+			Passkey struct {
+				ID int `json:"id"`
+			} `json:"passkey"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(wFinish.Body.Bytes(), &finishResp); err != nil {
+		t.Fatalf("unmarshal finish register response: %v body=%s", err, wFinish.Body.String())
+	}
+	if finishResp.Code != 200 || finishResp.Data.Passkey.ID <= 0 {
+		t.Fatalf("finish registration from empty account failed: %+v raw=%s", finishResp, wFinish.Body.String())
+	}
+
+	return vkey, finishResp.Data.Passkey.ID
+}
+
+func TestGetPasskeyTokenUsesConfiguredExpiration(t *testing.T) {
+	previousConfig := *config.Get()
+	t.Cleanup(func() {
+		config.UpdateConfig(func(cfg *config.AppConfig) {
+			*cfg = previousConfig
+		})
+	})
+	t.Setenv("SUBLINK_DB_PATH", t.TempDir())
+
+	for _, tt := range []struct {
+		name       string
+		expireDays string
+		want       time.Duration
+	}{
+		{name: "default", want: 14 * 24 * time.Hour},
+		{name: "environment override", expireDays: "5", want: 5 * 24 * time.Hour},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("SUBLINK_EXPIRE_DAYS", tt.expireDays)
+			config.LoadBootstrap()
+			config.UpdateConfig(func(cfg *config.AppConfig) {
+				cfg.JwtSecret = "test-passkey-jwt-secret"
+			})
+
+			token, err := GetPasskeyToken(&models.User{Username: "test-user"}, 42)
+			if err != nil {
+				t.Fatalf("sign passkey token: %v", err)
+			}
+			claims, err := middlewares.ParseToken(token)
+			if err != nil {
+				t.Fatalf("parse passkey token: %v", err)
+			}
+			if claims.IssuedAt == nil || claims.ExpiresAt == nil {
+				t.Fatal("passkey token is missing an issuance or expiration time")
+			}
+			if got := claims.ExpiresAt.Sub(claims.IssuedAt.Time); got != tt.want {
+				t.Errorf("passkey token lifetime = %s, want %s", got, tt.want)
+			}
+			if claims.AuthMethod != "passkey" || claims.PasskeyID != 42 {
+				t.Errorf("unexpected passkey claims: authMethod=%q passkeyID=%d", claims.AuthMethod, claims.PasskeyID)
+			}
+		})
+	}
+}
+
+func TestPasskeyEmptyAccountRegisterAndLoginRoundTrip(t *testing.T) {
+	user := setupAuthPasskeyTestDB(t)
+	r := newPasskeyTestRouter()
+
+	const (
+		rpID   = "sub.example.com"
+		origin = "https://sub.example.com"
+	)
+
+	pwdToken, err := GetToken(user)
+	if err != nil {
+		t.Fatalf("GetToken: %v", err)
+	}
+
+	// Empty account registers its first passkey end-to-end
+	vkey, passkeyID := registerPasskeyForEmptyUser(t, r, pwdToken, rpID, origin)
+
+	// Verify both discoverable (empty body) and username-scoped login round-trips succeed
+	for _, tc := range []struct {
+		name string
+		body string
+	}{
+		{name: "discoverable", body: `{}`},
+		{name: "username-scoped", body: `{"username":"alice"}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			beginReq := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/auth/passkey/login/begin", bytes.NewBufferString(tc.body))
+			beginReq.Header.Set("Content-Type", "application/json")
+			beginReq.Header.Set("Origin", origin)
+			beginReq.Host = rpID
+			wBegin := httptest.NewRecorder()
+			r.ServeHTTP(wBegin, beginReq)
+
+			var beginResp struct {
+				Code int `json:"code"`
+				Data struct {
+					ChallengeID string `json:"challengeId"`
+					Options     struct {
+						PublicKey struct {
+							Challenge        string `json:"challenge"`
+							UserVerification string `json:"userVerification"`
+						} `json:"publicKey"`
+					} `json:"options"`
+				} `json:"data"`
+			}
+			if err := json.Unmarshal(wBegin.Body.Bytes(), &beginResp); err != nil {
+				t.Fatalf("unmarshal login begin: %v body=%s", err, wBegin.Body.String())
+			}
+			if beginResp.Code != 200 || beginResp.Data.ChallengeID == "" {
+				t.Fatalf("login begin failed: %+v raw=%s", beginResp, wBegin.Body.String())
+			}
+			if beginResp.Data.Options.PublicKey.UserVerification != "required" {
+				t.Fatalf("expected userVerification=required, got %q", beginResp.Data.Options.PublicKey.UserVerification)
+			}
+
+			assertionJSON := vkey.makeAssertionCredential(t, beginResp.Data.Options.PublicKey.Challenge, true)
+			finishBody, err := json.Marshal(map[string]any{
+				"challengeId": beginResp.Data.ChallengeID,
+				"credential":  assertionJSON,
+			})
+			if err != nil {
+				t.Fatalf("marshal login finish: %v", err)
+			}
+			finishReq := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/auth/passkey/login/finish", bytes.NewReader(finishBody))
+			finishReq.Header.Set("Content-Type", "application/json")
+			finishReq.Header.Set("Origin", origin)
+			finishReq.Host = rpID
+			wFinish := httptest.NewRecorder()
+			r.ServeHTTP(wFinish, finishReq)
+
+			var finishResp struct {
+				Code int `json:"code"`
+				Data struct {
+					AccessToken string `json:"accessToken"`
+					AuthMethod  string `json:"authMethod"`
+				} `json:"data"`
+			}
+			if err := json.Unmarshal(wFinish.Body.Bytes(), &finishResp); err != nil {
+				t.Fatalf("unmarshal login finish: %v body=%s", err, wFinish.Body.String())
+			}
+			if finishResp.Code != 200 || finishResp.Data.AccessToken == "" || finishResp.Data.AuthMethod != "passkey" {
+				t.Fatalf("login finish failed: %+v raw=%s", finishResp, wFinish.Body.String())
+			}
+
+			claims, err := middlewares.ParseToken(finishResp.Data.AccessToken)
+			if err != nil {
+				t.Fatalf("parse issued passkey JWT: %v", err)
+			}
+			if claims.AuthMethod != "passkey" || claims.PasskeyID != passkeyID {
+				t.Fatalf("unexpected JWT claims: am=%q pkid=%d want=%d", claims.AuthMethod, claims.PasskeyID, passkeyID)
+			}
+			if claims.IssuedAt == nil || claims.ExpiresAt == nil {
+				t.Fatal("issued passkey JWT missing iat/exp")
+			}
+			if got := claims.ExpiresAt.Sub(claims.IssuedAt.Time); got != 14*24*time.Hour {
+				t.Fatalf("issued passkey JWT lifetime = %s, want %s", got, 14*24*time.Hour)
+			}
+
+			meReq := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/users/me", nil)
+			meReq.Header.Set("Authorization", "Bearer "+finishResp.Data.AccessToken)
+			wMe := httptest.NewRecorder()
+			r.ServeHTTP(wMe, meReq)
+			if wMe.Code != http.StatusOK {
+				t.Fatalf("GET /api/v1/users/me with passkey JWT returned %d body=%s", wMe.Code, wMe.Body.String())
+			}
+		})
+	}
+}
+
+func TestPasskeyLoginRejectsMissingUserVerification(t *testing.T) {
+	user := setupAuthPasskeyTestDB(t)
+	r := newPasskeyTestRouter()
+
+	const (
+		rpID   = "sub.example.com"
+		origin = "https://sub.example.com"
+	)
+
+	pwdToken, err := GetToken(user)
+	if err != nil {
+		t.Fatalf("GetToken: %v", err)
+	}
+	vkey, _ := registerPasskeyForEmptyUser(t, r, pwdToken, rpID, origin)
+
+	for _, tc := range []struct {
+		name string
+		body string
+	}{
+		{name: "username-scoped without UV", body: `{"username":"alice"}`},
+		{name: "discoverable without UV", body: `{}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			beginReq := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/auth/passkey/login/begin", bytes.NewBufferString(tc.body))
+			beginReq.Header.Set("Content-Type", "application/json")
+			beginReq.Header.Set("Origin", origin)
+			beginReq.Host = rpID
+			wBegin := httptest.NewRecorder()
+			r.ServeHTTP(wBegin, beginReq)
+
+			var beginResp struct {
+				Code int `json:"code"`
+				Data struct {
+					ChallengeID string `json:"challengeId"`
+					Options     struct {
+						PublicKey struct {
+							Challenge        string `json:"challenge"`
+							UserVerification string `json:"userVerification"`
+						} `json:"publicKey"`
+					} `json:"options"`
+				} `json:"data"`
+			}
+			if err := json.Unmarshal(wBegin.Body.Bytes(), &beginResp); err != nil {
+				t.Fatalf("unmarshal login begin: %v", err)
+			}
+			if beginResp.Code != 200 || beginResp.Data.Options.PublicKey.UserVerification != "required" {
+				t.Fatalf("unexpected login begin: %+v raw=%s", beginResp, wBegin.Body.String())
+			}
+
+			// Valid ECDSA signature, UP=1, but UV=0 -> MUST be rejected!
+			assertionNoUV := vkey.makeAssertionCredential(t, beginResp.Data.Options.PublicKey.Challenge, false)
+			finishBody, err := json.Marshal(map[string]any{
+				"challengeId": beginResp.Data.ChallengeID,
+				"credential":  assertionNoUV,
+			})
+			if err != nil {
+				t.Fatalf("marshal login finish: %v", err)
+			}
+			finishReq := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/auth/passkey/login/finish", bytes.NewReader(finishBody))
+			finishReq.Header.Set("Content-Type", "application/json")
+			finishReq.Header.Set("Origin", origin)
+			finishReq.Host = rpID
+			wFinish := httptest.NewRecorder()
+			r.ServeHTTP(wFinish, finishReq)
+
+			var finishResp struct {
+				Code int `json:"code"`
+				Data struct {
+					AccessToken string `json:"accessToken"`
+				} `json:"data"`
+			}
+			if err := json.Unmarshal(wFinish.Body.Bytes(), &finishResp); err != nil {
+				t.Fatalf("unmarshal login finish: %v body=%s", err, wFinish.Body.String())
+			}
+			if finishResp.Code == 200 || finishResp.Data.AccessToken != "" {
+				t.Fatalf("expected assertion without UV flag to be rejected, got code=%d body=%s", finishResp.Code, wFinish.Body.String())
+			}
+		})
+	}
+}
+
+func TestPasskeyJWTRevokedImmediatelyOnDelete(t *testing.T) {
 	user := setupAuthPasskeyTestDB(t)
 	r := newPasskeyTestRouter()
 
@@ -176,7 +592,7 @@ func TestPasskeyPermanentJWTRevokedImmediatelyOnDelete(t *testing.T) {
 		t.Fatalf("create passkey: %v", err)
 	}
 
-	pkToken, _, _, err := GetPasskeyToken(user, pk.ID)
+	pkToken, err := GetPasskeyToken(user, pk.ID)
 	if err != nil {
 		t.Fatalf("GetPasskeyToken: %v", err)
 	}
@@ -185,7 +601,7 @@ func TestPasskeyPermanentJWTRevokedImmediatelyOnDelete(t *testing.T) {
 		t.Fatalf("GetToken: %v", err)
 	}
 
-	// Permanent Passkey JWT works before deletion
+	// Passkey JWT works before deletion
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/users/mfa/passkeys", nil)
 	req.Header.Set("Authorization", "Bearer "+pkToken)
 	w := httptest.NewRecorder()
@@ -195,7 +611,10 @@ func TestPasskeyPermanentJWTRevokedImmediatelyOnDelete(t *testing.T) {
 	}
 
 	// Delete the passkey via API (with password reauth)
-	delBody, _ := json.Marshal(map[string]string{"password": "Password123!"})
+	delBody, err := json.Marshal(map[string]string{"password": "Password123!"})
+	if err != nil {
+		t.Fatalf("marshal delete body: %v", err)
+	}
 	delReq := httptest.NewRequestWithContext(t.Context(), http.MethodDelete, "/api/v1/users/mfa/passkeys/"+strconv.Itoa(pk.ID), bytes.NewReader(delBody))
 	delReq.Header.Set("Content-Type", "application/json")
 	delReq.Header.Set("Authorization", "Bearer "+pwdToken)
@@ -205,7 +624,7 @@ func TestPasskeyPermanentJWTRevokedImmediatelyOnDelete(t *testing.T) {
 		t.Fatalf("expected 200 deleting passkey, got %d body=%s", delW.Code, delW.Body.String())
 	}
 
-	// Permanent Passkey JWT MUST now be rejected immediately
+	// Passkey JWT MUST now be rejected immediately
 	reqAfter := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/users/me", nil)
 	reqAfter.Header.Set("Authorization", "Bearer "+pkToken)
 	wAfter := httptest.NewRecorder()
@@ -224,7 +643,7 @@ func TestPasskeyPermanentJWTRevokedImmediatelyOnDelete(t *testing.T) {
 	}
 }
 
-func TestPasskeyBeginRegistrationLoginAndSettingsAPI(t *testing.T) {
+func TestPasskeyOriginValidationAndStatusAPI(t *testing.T) {
 	user := setupAuthPasskeyTestDB(t)
 	r := newPasskeyTestRouter()
 
@@ -251,27 +670,6 @@ func TestPasskeyBeginRegistrationLoginAndSettingsAPI(t *testing.T) {
 		t.Fatal("expected enabled=false when no passkeys exist")
 	}
 
-	// Update Passkey session TTL settings
-	setBody := bytes.NewBufferString(`{"sessionTtlDays":90}`)
-	setReq := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/api/v1/users/mfa/passkeys/settings", setBody)
-	setReq.Header.Set("Content-Type", "application/json")
-	setReq.Header.Set("Authorization", "Bearer "+token)
-	wSet := httptest.NewRecorder()
-	r.ServeHTTP(wSet, setReq)
-	if wSet.Code != http.StatusOK || models.GetPasskeySessionTTLDays() != 90 {
-		t.Fatalf("update settings failed: code=%d ttl=%d body=%s", wSet.Code, models.GetPasskeySessionTTLDays(), wSet.Body.String())
-	}
-
-	// Reset back to permanent (0)
-	resetReq := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/api/v1/users/mfa/passkeys/settings", bytes.NewBufferString(`{"sessionTtlDays":0}`))
-	resetReq.Header.Set("Content-Type", "application/json")
-	resetReq.Header.Set("Authorization", "Bearer "+token)
-	wReset := httptest.NewRecorder()
-	r.ServeHTTP(wReset, resetReq)
-	if wReset.Code != http.StatusOK || models.GetPasskeySessionTTLDays() != 0 {
-		t.Fatalf("reset to permanent failed: code=%d ttl=%d", wReset.Code, models.GetPasskeySessionTTLDays())
-	}
-
 	// Begin registration fails with wrong password
 	badReq := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/users/mfa/passkeys/register/begin", bytes.NewBufferString(`{"password":"wrong"}`))
 	badReq.Header.Set("Content-Type", "application/json")
@@ -283,37 +681,11 @@ func TestPasskeyBeginRegistrationLoginAndSettingsAPI(t *testing.T) {
 	var badResp struct {
 		Code int `json:"code"`
 	}
-	_ = json.Unmarshal(wBad.Body.Bytes(), &badResp)
+	if err := json.Unmarshal(wBad.Body.Bytes(), &badResp); err != nil {
+		t.Fatalf("unmarshal bad password resp: %v", err)
+	}
 	if badResp.Code == 200 {
 		t.Fatalf("expected failure for wrong password, got 200 body=%s", wBad.Body.String())
-	}
-
-	// Begin registration succeeds with HTTPS origin & correct password
-	beginReq := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/users/mfa/passkeys/register/begin", bytes.NewBufferString(`{"password":"Password123!"}`))
-	beginReq.Header.Set("Content-Type", "application/json")
-	beginReq.Header.Set("Authorization", "Bearer "+token)
-	beginReq.Header.Set("Origin", "https://sub.example.com")
-	beginReq.Host = "sub.example.com"
-	wBegin := httptest.NewRecorder()
-	r.ServeHTTP(wBegin, beginReq)
-	var beginResp struct {
-		Code int `json:"code"`
-		Data struct {
-			ChallengeID string `json:"challengeId"`
-			Options     struct {
-				PublicKey struct {
-					RP struct {
-						ID string `json:"id"`
-					} `json:"rp"`
-				} `json:"publicKey"`
-			} `json:"options"`
-		} `json:"data"`
-	}
-	if err := json.Unmarshal(wBegin.Body.Bytes(), &beginResp); err != nil {
-		t.Fatalf("unmarshal begin response: %v body=%s", err, wBegin.Body.String())
-	}
-	if beginResp.Code != 200 || beginResp.Data.ChallengeID == "" || beginResp.Data.Options.PublicKey.RP.ID != "sub.example.com" {
-		t.Fatalf("unexpected begin registration response: %+v raw=%s", beginResp, wBegin.Body.String())
 	}
 
 	// Cross-origin spoofing is rejected
@@ -327,7 +699,9 @@ func TestPasskeyBeginRegistrationLoginAndSettingsAPI(t *testing.T) {
 	var spoofResp struct {
 		Code int `json:"code"`
 	}
-	_ = json.Unmarshal(wSpoof.Body.Bytes(), &spoofResp)
+	if err := json.Unmarshal(wSpoof.Body.Bytes(), &spoofResp); err != nil {
+		t.Fatalf("unmarshal spoof resp: %v", err)
+	}
 	if spoofResp.Code == 200 {
 		t.Fatalf("expected cross-origin RPID spoof to be rejected, got 200")
 	}
@@ -343,39 +717,10 @@ func TestPasskeyBeginRegistrationLoginAndSettingsAPI(t *testing.T) {
 	var httpResp struct {
 		Code int `json:"code"`
 	}
-	_ = json.Unmarshal(wHTTP.Body.Bytes(), &httpResp)
+	if err := json.Unmarshal(wHTTP.Body.Bytes(), &httpResp); err != nil {
+		t.Fatalf("unmarshal http resp: %v", err)
+	}
 	if httpResp.Code == 200 {
 		t.Fatalf("expected plain HTTP non-localhost to be rejected, got 200")
-	}
-
-	// Add a passkey and verify discoverable login begin succeeds
-	handleStr, _, err := models.ResolveOrCreatePasskeyUserHandle(user.ID)
-	if err != nil {
-		t.Fatalf("resolve handle: %v", err)
-	}
-	if _, err := models.CreateUserPasskey(user, handleStr, "Phone", &webauthn.Credential{
-		ID:        []byte("cred-login-begin"),
-		PublicKey: []byte("pub-key"),
-	}); err != nil {
-		t.Fatalf("create passkey: %v", err)
-	}
-
-	loginReq := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/auth/passkey/login/begin", bytes.NewBufferString(`{}`))
-	loginReq.Header.Set("Content-Type", "application/json")
-	loginReq.Header.Set("Origin", "https://sub.example.com")
-	loginReq.Host = "sub.example.com"
-	wLogin := httptest.NewRecorder()
-	r.ServeHTTP(wLogin, loginReq)
-	var loginResp struct {
-		Code int `json:"code"`
-		Data struct {
-			ChallengeID string `json:"challengeId"`
-		} `json:"data"`
-	}
-	if err := json.Unmarshal(wLogin.Body.Bytes(), &loginResp); err != nil {
-		t.Fatalf("unmarshal login begin: %v", err)
-	}
-	if loginResp.Code != 200 || loginResp.Data.ChallengeID == "" {
-		t.Fatalf("unexpected login begin response: %+v raw=%s", loginResp, wLogin.Body.String())
 	}
 }

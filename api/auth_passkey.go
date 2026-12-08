@@ -53,10 +53,6 @@ type deletePasskeyRequest struct {
 	Code     string `json:"code"`
 }
 
-type updatePasskeySettingsRequest struct {
-	SessionTTLDays int `json:"sessionTtlDays"`
-}
-
 type beginPasskeyLoginRequest struct {
 	Username string `json:"username"`
 }
@@ -278,7 +274,7 @@ func BeginPasskeyLogin(c *gin.Context) {
 		if findErr == nil {
 			waUser, _, buildErr := models.BuildPasskeyWebAuthnUser(user)
 			if buildErr == nil && len(waUser.Credentials) > 0 {
-				assertion, session, err = wa.BeginLogin(waUser, webauthn.WithUserVerification(protocol.VerificationPreferred))
+				assertion, session, err = wa.BeginLogin(waUser, webauthn.WithUserVerification(protocol.VerificationRequired))
 				target = user.Username
 			}
 		}
@@ -286,7 +282,7 @@ func BeginPasskeyLogin(c *gin.Context) {
 
 	// 若未提供用户名或目标用户不可用，统一降级为无用户名 discoverable 挑战，防止用户名枚举
 	if assertion == nil && err == nil {
-		assertion, session, err = wa.BeginDiscoverableLogin(webauthn.WithUserVerification(protocol.VerificationPreferred))
+		assertion, session, err = wa.BeginDiscoverableLogin(webauthn.WithUserVerification(protocol.VerificationRequired))
 		target = ""
 	}
 	if err != nil {
@@ -308,7 +304,7 @@ func BeginPasskeyLogin(c *gin.Context) {
 	})
 }
 
-// FinishPasskeyLogin 公开接口：校验通行密钥断言并签发 JWT（遵循自定义有效期，默认永久）
+// FinishPasskeyLogin 公开接口：校验通行密钥断言并签发 JWT（有效期与密码登录共用 SUBLINK_EXPIRE_DAYS）
 func FinishPasskeyLogin(c *gin.Context) {
 	ip := c.ClientIP()
 	limiter := GetLoginLimiter()
@@ -422,6 +418,11 @@ func FinishPasskeyLogin(c *gin.Context) {
 	}
 
 	if updateErr := models.UpdatePasskeyUsage(pkRecord.ID, matchedCred, time.Now()); updateErr != nil {
+		if models.IsRecordNotFound(updateErr) {
+			limiter.RecordFailure(ip)
+			utils.FailWithData(c, "通行密钥记录无效或已被移除", gin.H{"errorType": "passkey"})
+			return
+		}
 		utils.Warn("更新通行密钥使用记录失败: %v", updateErr)
 	}
 
@@ -429,7 +430,7 @@ func FinishPasskeyLogin(c *gin.Context) {
 	respondPasskeyLoginSuccess(c, matchedUser, pkRecord.ID, ip)
 }
 
-// ListUserPasskeys 返回当前用户已绑定的 Passkey 列表与登录有效期配置
+// ListUserPasskeys 返回当前用户已绑定的 Passkey 列表
 func ListUserPasskeys(c *gin.Context) {
 	user, ok := requireCurrentUser(c)
 	if !ok {
@@ -446,9 +447,8 @@ func ListUserPasskeys(c *gin.Context) {
 		items = append(items, toPasskeyItemResponse(pk))
 	}
 	utils.OkDetailed(c, "获取通行密钥列表成功", gin.H{
-		"passkeys":       items,
-		"sessionTtlDays": models.GetPasskeySessionTTLDays(),
-		"maxPerUser":     models.PasskeyMaxPerUser,
+		"passkeys":   items,
+		"maxPerUser": models.PasskeyMaxPerUser,
 	})
 }
 
@@ -492,7 +492,7 @@ func BeginPasskeyRegistration(c *gin.Context) {
 		webauthn.WithAuthenticatorSelection(protocol.AuthenticatorSelection{
 			ResidentKey:        protocol.ResidentKeyRequirementRequired,
 			RequireResidentKey: protocol.ResidentKeyRequired(),
-			UserVerification:   protocol.VerificationPreferred,
+			UserVerification:   protocol.VerificationRequired,
 		}),
 	)
 	if err != nil {
@@ -642,26 +642,5 @@ func DeleteUserPasskey(c *gin.Context) {
 	}
 	utils.OkDetailed(c, "通行密钥已删除", gin.H{
 		"status": buildMFAStatus(user),
-	})
-}
-
-// UpdatePasskeySettings 更新 Passkey 登录有效期（0 表示永久有效，支持自定义天数）
-func UpdatePasskeySettings(c *gin.Context) {
-	user, ok := requireCurrentUser(c)
-	if !ok {
-		return
-	}
-	var req updatePasskeySettingsRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		utils.FailWithMsg(c, "请求参数错误: "+err.Error())
-		return
-	}
-	if err := models.SetPasskeySessionTTLDays(req.SessionTTLDays); err != nil {
-		utils.FailWithMsg(c, err.Error())
-		return
-	}
-	utils.OkDetailed(c, "通行密钥登录有效期已更新", gin.H{
-		"sessionTtlDays": models.GetPasskeySessionTTLDays(),
-		"status":         buildMFAStatus(user),
 	})
 }

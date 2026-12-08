@@ -9,6 +9,7 @@ import (
 	"sublink/cache"
 	"sublink/database"
 	"sublink/utils"
+	"sync"
 	"time"
 
 	"github.com/go-webauthn/webauthn/protocol"
@@ -17,13 +18,10 @@ import (
 )
 
 const (
-	PasskeyChallengeTTL          = 5 * time.Minute
-	PasskeyMaxNameLength         = 128
-	PasskeyMaxPerUser            = 20
-	DefaultPasskeySessionTTLDays = 0 // 0 表示永久有效
-	MaxPasskeySessionTTLDays     = 3650
-	passkeySessionTTLSettingKey  = "passkey_session_ttl_days"
-	passkeyUserHandleByteLength  = 32
+	PasskeyChallengeTTL         = 5 * time.Minute
+	PasskeyMaxNameLength        = 128
+	PasskeyMaxPerUser           = 20
+	passkeyUserHandleByteLength = 32
 )
 
 // UserPasskey 存储用户绑定的 WebAuthn Passkey 凭证
@@ -82,7 +80,11 @@ func (u *PasskeyWebAuthnUser) WebAuthnCredentials() []webauthn.Credential {
 	return u.Credentials
 }
 
-var passkeyCache *cache.MapCache[int, UserPasskey]
+var (
+	passkeyCache    *cache.MapCache[int, UserPasskey]
+	passkeyMu       sync.RWMutex
+	passkeyHandleMu sync.Mutex
+)
 
 func init() {
 	passkeyCache = cache.NewMapCache(func(p UserPasskey) int { return p.ID })
@@ -97,6 +99,9 @@ func InitPasskeyCache() error {
 	if database.DB == nil {
 		return fmt.Errorf("数据库未初始化")
 	}
+	passkeyMu.Lock()
+	defer passkeyMu.Unlock()
+
 	var passkeys []UserPasskey
 	if err := database.DB.Find(&passkeys).Error; err != nil {
 		return err
@@ -107,27 +112,6 @@ func InitPasskeyCache() error {
 	return nil
 }
 
-// GetPasskeySessionTTLDays 获取 Passkey 登录有效期天数（0 表示永久有效）
-func GetPasskeySessionTTLDays() int {
-	raw, err := GetSetting(passkeySessionTTLSettingKey)
-	if err != nil || strings.TrimSpace(raw) == "" {
-		return DefaultPasskeySessionTTLDays
-	}
-	days, err := strconv.Atoi(strings.TrimSpace(raw))
-	if err != nil || days < 0 || days > MaxPasskeySessionTTLDays {
-		return DefaultPasskeySessionTTLDays
-	}
-	return days
-}
-
-// SetPasskeySessionTTLDays 保存 Passkey 登录有效期天数（0 表示永久有效）
-func SetPasskeySessionTTLDays(days int) error {
-	if days < 0 || days > MaxPasskeySessionTTLDays {
-		return fmt.Errorf("通行密钥登录有效期必须在 0 到 %d 天之间（0 表示永久有效）", MaxPasskeySessionTTLDays)
-	}
-	return SetSetting(passkeySessionTTLSettingKey, strconv.Itoa(days))
-}
-
 // EncodeCredentialID 将原始凭证 ID 编码为 base64url 字符串
 func EncodeCredentialID(raw []byte) string {
 	return base64.RawURLEncoding.EncodeToString(raw)
@@ -135,9 +119,12 @@ func EncodeCredentialID(raw []byte) string {
 
 // HasAnyPasskeys 检查系统中是否至少存在一个已注册的 Passkey
 func HasAnyPasskeys() bool {
+	passkeyMu.RLock()
 	if passkeyCache.Count() > 0 {
+		passkeyMu.RUnlock()
 		return true
 	}
+	passkeyMu.RUnlock()
 	if database.DB == nil {
 		return false
 	}
@@ -162,7 +149,9 @@ func ListUserPasskeys(userID int) ([]UserPasskey, error) {
 
 // CountUserPasskeys 统计指定用户的 Passkey 数量
 func CountUserPasskeys(userID int) int {
+	passkeyMu.RLock()
 	cached := passkeyCache.GetByIndex("user_id", strconv.Itoa(userID))
+	passkeyMu.RUnlock()
 	if len(cached) > 0 {
 		return len(cached)
 	}
@@ -181,11 +170,21 @@ func PasskeyExistsForUser(username string, passkeyID int) bool {
 	if passkeyID <= 0 {
 		return false
 	}
+	passkeyMu.RLock()
 	if pk, ok := passkeyCache.Get(passkeyID); ok {
+		passkeyMu.RUnlock()
 		return pk.Username == username
 	}
+	passkeyMu.RUnlock()
+
 	if database.DB == nil {
 		return false
+	}
+
+	passkeyMu.Lock()
+	defer passkeyMu.Unlock()
+	if pk, ok := passkeyCache.Get(passkeyID); ok {
+		return pk.Username == username
 	}
 	var pk UserPasskey
 	if err := database.DB.Where("id = ? AND username = ?", passkeyID, username).First(&pk).Error; err != nil {
@@ -198,12 +197,23 @@ func PasskeyExistsForUser(username string, passkeyID int) bool {
 // FindUserPasskeyByCredentialID 根据原始凭证 ID 查找 Passkey
 func FindUserPasskeyByCredentialID(rawID []byte) (*UserPasskey, error) {
 	encoded := EncodeCredentialID(rawID)
+	passkeyMu.RLock()
+	if items := passkeyCache.GetByIndex("credential_id", encoded); len(items) > 0 {
+		pk := items[0]
+		passkeyMu.RUnlock()
+		return &pk, nil
+	}
+	passkeyMu.RUnlock()
+
+	if database.DB == nil {
+		return nil, fmt.Errorf("数据库未初始化")
+	}
+
+	passkeyMu.Lock()
+	defer passkeyMu.Unlock()
 	if items := passkeyCache.GetByIndex("credential_id", encoded); len(items) > 0 {
 		pk := items[0]
 		return &pk, nil
-	}
-	if database.DB == nil {
-		return nil, fmt.Errorf("数据库未初始化")
 	}
 	var pk UserPasskey
 	if err := database.DB.Where("credential_id = ?", encoded).First(&pk).Error; err != nil {
@@ -229,25 +239,70 @@ func FindUserByID(userID int) (*User, error) {
 	return &u, nil
 }
 
-// ResolveOrCreatePasskeyUserHandle 获取或生成用户稳定的不透明 WebAuthn UserHandle
+// ResolveOrCreatePasskeyUserHandle 获取或持久化用户稳定的不透明 WebAuthn UserHandle
 func ResolveOrCreatePasskeyUserHandle(userID int) (string, []byte, error) {
-	passkeys, err := ListUserPasskeys(userID)
-	if err != nil {
-		return "", nil, err
-	}
-	for _, pk := range passkeys {
-		if strings.TrimSpace(pk.UserHandle) != "" {
-			raw, decodeErr := base64.RawURLEncoding.DecodeString(pk.UserHandle)
-			if decodeErr == nil && len(raw) > 0 {
-				return pk.UserHandle, raw, nil
+	if u, ok := userCache.Get(userID); ok {
+		if handleStr := strings.TrimSpace(u.PasskeyUserHandle); handleStr != "" {
+			if raw, decodeErr := base64.RawURLEncoding.DecodeString(handleStr); decodeErr == nil && len(raw) > 0 {
+				return handleStr, raw, nil
 			}
 		}
 	}
-	raw, err := generateRandomBytes(passkeyUserHandleByteLength)
-	if err != nil {
+	if database.DB == nil {
+		return "", nil, fmt.Errorf("数据库未初始化")
+	}
+
+	passkeyHandleMu.Lock()
+	defer passkeyHandleMu.Unlock()
+
+	var user User
+	if err := database.DB.Where("id = ?", userID).First(&user).Error; err != nil {
 		return "", nil, err
 	}
-	return base64.RawURLEncoding.EncodeToString(raw), raw, nil
+	if handleStr := strings.TrimSpace(user.PasskeyUserHandle); handleStr != "" {
+		if raw, decodeErr := base64.RawURLEncoding.DecodeString(handleStr); decodeErr == nil && len(raw) > 0 {
+			userCache.Set(user.ID, user)
+			return handleStr, raw, nil
+		}
+	}
+
+	// 兼容旧数据：若已有 Passkey 记录携带了 UserHandle，优先回填复用
+	var candidate string
+	if passkeys, err := ListUserPasskeys(userID); err == nil {
+		for _, pk := range passkeys {
+			if existing := strings.TrimSpace(pk.UserHandle); existing != "" {
+				if raw, decodeErr := base64.RawURLEncoding.DecodeString(existing); decodeErr == nil && len(raw) > 0 {
+					candidate = existing
+					break
+				}
+			}
+		}
+	}
+	if candidate == "" {
+		raw, err := generateRandomBytes(passkeyUserHandleByteLength)
+		if err != nil {
+			return "", nil, err
+		}
+		candidate = base64.RawURLEncoding.EncodeToString(raw)
+	}
+
+	if err := database.DB.Model(&User{}).
+		Where("id = ? AND (passkey_user_handle = '' OR passkey_user_handle IS NULL)", userID).
+		Update("passkey_user_handle", candidate).Error; err != nil {
+		return "", nil, err
+	}
+
+	var refreshed User
+	if err := database.DB.Where("id = ?", userID).First(&refreshed).Error; err != nil {
+		return "", nil, err
+	}
+	handleStr := strings.TrimSpace(refreshed.PasskeyUserHandle)
+	raw, err := base64.RawURLEncoding.DecodeString(handleStr)
+	if err != nil || len(raw) == 0 {
+		return "", nil, fmt.Errorf("生成用户 Passkey 标识失败")
+	}
+	userCache.Set(refreshed.ID, refreshed)
+	return handleStr, raw, nil
 }
 
 // BuildPasskeyWebAuthnUser 构造用户的 WebAuthn 适配器对象
@@ -278,18 +333,33 @@ func BuildPasskeyWebAuthnUser(user *User) (*PasskeyWebAuthnUser, string, error) 
 // FindUserByPasskeyHandle 通过 WebAuthn userHandle 反查用户
 func FindUserByPasskeyHandle(rawHandle []byte) (*User, error) {
 	handleStr := base64.RawURLEncoding.EncodeToString(rawHandle)
+	passkeyMu.RLock()
 	if items := passkeyCache.GetByIndex("user_handle", handleStr); len(items) > 0 {
-		return FindUserByID(items[0].UserID)
+		userID := items[0].UserID
+		passkeyMu.RUnlock()
+		return FindUserByID(userID)
 	}
+	passkeyMu.RUnlock()
+
 	if database.DB == nil {
 		return nil, fmt.Errorf("数据库未初始化")
 	}
+
+	passkeyMu.Lock()
+	if items := passkeyCache.GetByIndex("user_handle", handleStr); len(items) > 0 {
+		userID := items[0].UserID
+		passkeyMu.Unlock()
+		return FindUserByID(userID)
+	}
 	var pk UserPasskey
 	if err := database.DB.Where("user_handle = ?", handleStr).First(&pk).Error; err != nil {
+		passkeyMu.Unlock()
 		return nil, err
 	}
 	passkeyCache.Set(pk.ID, pk)
-	return FindUserByID(pk.UserID)
+	userID := pk.UserID
+	passkeyMu.Unlock()
+	return FindUserByID(userID)
 }
 
 // CreateUserPasskey 保存新注册的 Passkey (Write-Through)
@@ -322,6 +392,10 @@ func CreateUserPasskey(user *User, userHandle, name string, cred *webauthn.Crede
 		BackupState:    cred.Flags.BackupState,
 		SignCount:      cred.Authenticator.SignCount,
 	}
+
+	passkeyMu.Lock()
+	defer passkeyMu.Unlock()
+
 	if err := database.DB.Create(pk).Error; err != nil {
 		return nil, err
 	}
@@ -329,7 +403,7 @@ func CreateUserPasskey(user *User, userHandle, name string, cred *webauthn.Crede
 	return pk, nil
 }
 
-// RenameUserPasskey 重命名用户自己的 Passkey (Write-Through)
+// RenameUserPasskey 重命名用户自己的 Passkey (Write-Through，与删除互斥避免并发回写复活)
 func RenameUserPasskey(userID, passkeyID int, name string) (*UserPasskey, error) {
 	if database.DB == nil {
 		return nil, fmt.Errorf("数据库未初始化")
@@ -338,16 +412,25 @@ func RenameUserPasskey(userID, passkeyID int, name string) (*UserPasskey, error)
 	if name == "" || len([]rune(name)) > PasskeyMaxNameLength {
 		return nil, fmt.Errorf("通行密钥名称长度须在 1 到 %d 个字符之间", PasskeyMaxNameLength)
 	}
+
+	passkeyMu.Lock()
+	defer passkeyMu.Unlock()
+
 	var pk UserPasskey
 	if err := database.DB.Where("id = ? AND user_id = ?", passkeyID, userID).First(&pk).Error; err != nil {
+		passkeyCache.Delete(passkeyID)
 		return nil, err
 	}
-	if err := database.DB.Model(&pk).Update("name", name).Error; err != nil {
+	if err := database.DB.Model(&UserPasskey{}).Where("id = ? AND user_id = ?", passkeyID, userID).Update("name", name).Error; err != nil {
 		return nil, err
 	}
-	pk.Name = name
-	passkeyCache.Set(pk.ID, pk)
-	return &pk, nil
+	var refreshed UserPasskey
+	if err := database.DB.Where("id = ? AND user_id = ?", passkeyID, userID).First(&refreshed).Error; err != nil {
+		passkeyCache.Delete(passkeyID)
+		return nil, err
+	}
+	passkeyCache.Set(refreshed.ID, refreshed)
+	return &refreshed, nil
 }
 
 // DeleteUserPasskey 删除用户自己的 Passkey (Write-Through，立即吊销对应 JWT)
@@ -355,6 +438,10 @@ func DeleteUserPasskey(userID, passkeyID int) error {
 	if database.DB == nil {
 		return fmt.Errorf("数据库未初始化")
 	}
+
+	passkeyMu.Lock()
+	defer passkeyMu.Unlock()
+
 	res := database.DB.Where("id = ? AND user_id = ?", passkeyID, userID).Delete(&UserPasskey{})
 	if res.Error != nil {
 		return res.Error
@@ -366,7 +453,7 @@ func DeleteUserPasskey(userID, passkeyID int) error {
 	return nil
 }
 
-// UpdatePasskeyUsage 更新 Passkey 最近使用时间与计数器状态 (Write-Through)
+// UpdatePasskeyUsage 更新 Passkey 最近使用时间与计数器状态 (Write-Through，与删除互斥避免并发回写复活)
 func UpdatePasskeyUsage(passkeyID int, cred *webauthn.Credential, usedAt time.Time) error {
 	if database.DB == nil || cred == nil {
 		return nil
@@ -382,13 +469,24 @@ func UpdatePasskeyUsage(passkeyID int, cred *webauthn.Credential, usedAt time.Ti
 		"backup_state":    cred.Flags.BackupState,
 		"last_used_at":    usedAt,
 	}
+
+	passkeyMu.Lock()
+	defer passkeyMu.Unlock()
+
+	var existing UserPasskey
+	if err := database.DB.Where("id = ?", passkeyID).First(&existing).Error; err != nil {
+		passkeyCache.Delete(passkeyID)
+		return err
+	}
 	if err := database.DB.Model(&UserPasskey{}).Where("id = ?", passkeyID).Updates(updates).Error; err != nil {
 		return err
 	}
 	var updated UserPasskey
-	if err := database.DB.Where("id = ?", passkeyID).First(&updated).Error; err == nil {
-		passkeyCache.Set(updated.ID, updated)
+	if err := database.DB.Where("id = ?", passkeyID).First(&updated).Error; err != nil {
+		passkeyCache.Delete(passkeyID)
+		return err
 	}
+	passkeyCache.Set(updated.ID, updated)
 	return nil
 }
 
@@ -397,11 +495,15 @@ func SyncPasskeyUsername(userID int, newUsername string) error {
 	if database.DB == nil {
 		return nil
 	}
+
+	passkeyMu.Lock()
+	defer passkeyMu.Unlock()
+
 	if err := database.DB.Model(&UserPasskey{}).Where("user_id = ?", userID).Update("username", newUsername).Error; err != nil {
 		return err
 	}
-	passkeys, err := ListUserPasskeys(userID)
-	if err != nil {
+	var passkeys []UserPasskey
+	if err := database.DB.Where("user_id = ?", userID).Order("id ASC").Find(&passkeys).Error; err != nil {
 		return err
 	}
 	for _, pk := range passkeys {

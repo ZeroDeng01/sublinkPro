@@ -1302,20 +1302,11 @@
         "actions": {
           "add": "Add Passkey",
           "continueRegister": "Continue with device",
-          "rename": "Rename",
-          "saveTtl": "Save session lifetime"
+          "rename": "Rename"
         },
         "fields": {
           "name": "Passkey name",
           "namePlaceholder": "e.g., MacBook Touch ID, iPhone, Bitwarden"
-        },
-        "sessionTtl": {
-          "title": "Passkey sign-in session lifetime",
-          "permanent": "Never expires",
-          "daysOption": "{{days}} days",
-          "customDaysLabel": "Custom days",
-          "customDaysHelper": "Enter an integer between 1 and 3650 days",
-          "revocationNote": "Defaults to never expiring. Deleting a passkey or changing your password immediately revokes its sessions."
         },
         "addDialog": {
           "title": "Add Passkey"
@@ -1334,10 +1325,7 @@
           "renameFailed": "Failed to rename passkey: {{message}}",
           "deleted": "Passkey deleted",
           "deleteFailed": "Failed to delete passkey: {{message}}",
-          "nameRequired": "Please enter a passkey name",
-          "invalidTtl": "Session lifetime must be 0 (never expires) or an integer between 1 and 3650 days",
-          "ttlSaved": "Passkey session lifetime saved",
-          "ttlSaveFailed": "Failed to save session lifetime: {{message}}"
+          "nameRequired": "Please enter a passkey name"
         }
       }
     },

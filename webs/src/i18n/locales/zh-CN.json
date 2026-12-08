@@ -1302,20 +1302,11 @@
         "actions": {
           "add": "添加通行密钥",
           "continueRegister": "开始验证设备",
-          "rename": "重命名",
-          "saveTtl": "保存登录有效期"
+          "rename": "重命名"
         },
         "fields": {
           "name": "密钥名称",
           "namePlaceholder": "例如：MacBook Touch ID、iPhone、Bitwarden"
-        },
-        "sessionTtl": {
-          "title": "通行密钥登录有效期",
-          "permanent": "永久有效",
-          "daysOption": "{{days}} 天",
-          "customDaysLabel": "自定义天数",
-          "customDaysHelper": "请输入 1 到 3650 之间的整数天数",
-          "revocationNote": "默认永久有效。删除对应通行密钥或修改密码后，相关登录会话会立即失效。"
         },
         "addDialog": {
           "title": "添加通行密钥"
@@ -1334,10 +1325,7 @@
           "renameFailed": "重命名通行密钥失败: {{message}}",
           "deleted": "通行密钥已删除",
           "deleteFailed": "删除通行密钥失败: {{message}}",
-          "nameRequired": "请输入通行密钥名称",
-          "invalidTtl": "登录有效期需为 0（永久）或 1 到 3650 天的整数",
-          "ttlSaved": "通行密钥登录有效期已更新",
-          "ttlSaveFailed": "保存登录有效期失败: {{message}}"
+          "nameRequired": "请输入通行密钥名称"
         }
       }
     },

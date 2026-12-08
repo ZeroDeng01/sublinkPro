@@ -33,7 +33,6 @@ func User(r *gin.Engine) {
 		userGroup.GET("/mfa/passkeys", api.ListUserPasskeys)
 		userGroup.POST("/mfa/passkeys/register/begin", middlewares.DemoModeRestrict, api.BeginPasskeyRegistration)
 		userGroup.POST("/mfa/passkeys/register/finish", middlewares.DemoModeRestrict, api.FinishPasskeyRegistration)
-		userGroup.PUT("/mfa/passkeys/settings", middlewares.DemoModeRestrict, api.UpdatePasskeySettings)
 		userGroup.PATCH("/mfa/passkeys/:id", middlewares.DemoModeRestrict, api.RenameUserPasskey)
 		userGroup.DELETE("/mfa/passkeys/:id", middlewares.DemoModeRestrict, api.DeleteUserPasskey)
 		userGroup.GET("/page", api.UserPages)

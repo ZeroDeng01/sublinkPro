@@ -69,7 +69,6 @@ func UserMe(c *gin.Context) {
 			"pendingEnrollment":      buildMFAStatus(user).PendingEnrollment,
 			"recoveryCodesRemaining": user.CountRecoveryCodes(),
 			"passkeyCount":           models.CountUserPasskeys(user.ID),
-			"passkeySessionTtlDays":  models.GetPasskeySessionTTLDays(),
 		},
 	})
 }
