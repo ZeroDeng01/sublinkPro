@@ -811,76 +811,7 @@ func decodeClash(proxys []Proxy, yamlfile string, removed map[string]bool, custo
 	if err := enc.Close(); err != nil {
 		return nil, err
 	}
-	return readableClashYAML(buf.Bytes()), nil
-}
-
-// yaml.v3 会把国旗等字符写成 \UXXXXXXXX。只还原双引号标量里的可打印字符，
-// 保留引号和其他转义，避免改写正则、注释或块文本中的字面反斜杠。
-func readableClashYAML(data []byte) []byte {
-	if !bytes.Contains(data, []byte(`\U`)) {
-		return data
-	}
-	var doc yaml.Node
-	if err := yaml.Unmarshal(data, &doc); err != nil {
-		return data
-	}
-
-	// yaml.Node 的列按字符计数。按节点顺序推进游标，直接在编码结果上取字节区间。
-	pos, line, column := 0, 1, 1
-	offset := func(n *yaml.Node) int {
-		for line < n.Line || column < n.Column {
-			r, size := utf8.DecodeRune(data[pos:])
-			pos += size
-			switch r {
-			case '\r':
-				if pos < len(data) && data[pos] == '\n' {
-					pos++
-				}
-				fallthrough
-			case '\n', '\u0085', '\u2028', '\u2029':
-				line, column = line+1, 1
-			default:
-				column++
-			}
-		}
-		return pos
-	}
-	var out bytes.Buffer
-	last := 0
-	var visit func(*yaml.Node)
-	visit = func(n *yaml.Node) {
-		if n.Kind == yaml.ScalarNode && n.Style&yaml.DoubleQuotedStyle != 0 {
-			i := offset(n)
-			for data[i] != '"' { // 锚点或显式标签可能位于引号之前。
-				i++
-			}
-			for i++; data[i] != '"'; i++ {
-				if data[i] != '\\' {
-					continue
-				}
-				i++ // 已转义的反斜杠不会开始新的 Unicode 转义。
-				if data[i] != 'U' {
-					continue
-				}
-				value, err := strconv.ParseUint(string(data[i+1:i+9]), 16, 32)
-				if r := rune(value); err == nil && unicode.IsPrint(r) {
-					out.Write(data[last : i-1])
-					out.WriteRune(r)
-					last = i + 9
-				}
-				i += 8
-			}
-		}
-		for _, child := range n.Content {
-			visit(child)
-		}
-	}
-	visit(&doc)
-	if last == 0 {
-		return data
-	}
-	out.Write(data[last:])
-	return out.Bytes()
+	return buf.Bytes(), nil
 }
 
 func appendClashItem(list *yaml.Node, value any) error {

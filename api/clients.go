@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -18,8 +19,11 @@ import (
 	"sublink/utils"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
+	"gopkg.in/yaml.v3"
 )
 
 const subscriptionNameContextKey = "resolvedSubscriptionName"
@@ -697,7 +701,93 @@ func renderPreparedClash(c *gin.Context, prepared preparedClientResponse) {
 	if !shouldWriteBody {
 		return
 	}
-	writeSubscriptionContent(c, string(bridge.Body))
+	// 脚本和 Sub-Store 共用原始中间 YAML，只在原生订阅写响应时还原国旗。
+	writeSubscriptionContent(c, readableClashYAML(bridge.Body))
+}
+
+// 匹配双引号标量前的 YAML 属性；分隔处可有换行和行注释。
+const yamlBreaks = `\r\n\x{85}\x{2028}\x{2029}`
+
+var clashQuotedProperties = regexp.MustCompile(`^(?:[!&][^ \t` + yamlBreaks + `]*(?:[ \t` + yamlBreaks + `]+|#[^` + yamlBreaks + `]*[` + yamlBreaks + `])+)+"`)
+
+// yaml.v3 会把国旗等字符写成 \UXXXXXXXX。只还原双引号标量里的可打印字符，
+// 保留引号和其他转义，避免改写正则、注释或块文本中的字面反斜杠。
+func readableClashYAML(data []byte) string {
+	if !bytes.Contains(data, []byte(`\U`)) {
+		return string(data)
+	}
+	var doc yaml.Node
+	if err := yaml.Unmarshal(data, &doc); err != nil {
+		return string(data)
+	}
+
+	// yaml.Node 的列按字符计数。按节点顺序推进游标，直接在编码结果上取字节区间。
+	pos, line, column := len(data)-len(bytes.TrimPrefix(data, []byte("\uFEFF"))), 1, 1
+	offset := func(n *yaml.Node) int {
+		for pos < len(data) && (line < n.Line || column < n.Column) {
+			r, size := utf8.DecodeRune(data[pos:])
+			pos += size
+			switch r {
+			case '\r':
+				if pos < len(data) && data[pos] == '\n' {
+					pos++
+				}
+				fallthrough
+			case '\n', '\u0085', '\u2028', '\u2029':
+				line, column = line+1, 1
+			default:
+				column++
+			}
+		}
+		return pos
+	}
+	var out strings.Builder
+	last := 0
+	var visit func(*yaml.Node)
+	visit = func(n *yaml.Node) {
+		if n.Kind == yaml.ScalarNode && n.Style&yaml.DoubleQuotedStyle != 0 {
+			i := offset(n)
+			if i >= len(data) {
+				return
+			}
+			if data[i] != '"' {
+				// 节点可能从锚点或显式标签起始，不要误把脚本注释里的引号当成值。
+				prefix := clashQuotedProperties.Find(data[i:])
+				if prefix == nil {
+					return
+				}
+				i += len(prefix) - 1
+			}
+			for i++; i < len(data) && data[i] != '"'; i++ {
+				if data[i] != '\\' {
+					continue
+				}
+				i++ // 已转义的反斜杠不会开始新的 Unicode 转义。
+				if i+9 > len(data) || data[i] != 'U' {
+					continue
+				}
+				value, err := strconv.ParseUint(string(data[i+1:i+9]), 16, 32)
+				if r := rune(value); err == nil && r > 0xffff && unicode.IsPrint(r) {
+					if last == 0 {
+						out.Grow(len(data))
+					}
+					out.Write(data[last : i-1])
+					out.WriteRune(r)
+					last = i + 9
+				}
+				i += 8
+			}
+		}
+		for _, child := range n.Content {
+			visit(child)
+		}
+	}
+	visit(&doc)
+	if last == 0 {
+		return string(data)
+	}
+	out.Write(data[last:])
+	return out.String()
 }
 
 func buildPreparedMihomoYAML(c *gin.Context, prepared preparedClientResponse) (mihomoBridgeOutput, bool, bool) {
