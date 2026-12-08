@@ -116,10 +116,10 @@ services:
     restart: unless-stopped
 ```
 
-> Multi-instance / migration note: when running more than one instance against
-> the same data (or migrating), `SUBLINK_JWT_SECRET` and
-> `SUBLINK_API_ENCRYPTION_KEY` must be identical across instances, or existing
-> tokens and API keys stop working.
+> Replicas using the same database should use the same JWT signing key and API
+> encryption key. Database migration and WebDAV restore import the backup's API
+> encryption key. If an environment or YAML setting overrides it on restart,
+> use the source value to keep the imported credentials usable.
 
 **Optional Sub-Store sidecar** (from `docs/user/installation.md`) — add as a second
 service; keep it on the internal compose network and do **not** publish its port:
@@ -224,10 +224,10 @@ mysql://user:pass@tcp(mysql:3306)/sublink?charset=utf8mb4&parseTime=True&loc=Loc
 postgres://user:pass@postgres:5432/sublink?sslmode=disable
 ```
 
-> **Sensitive keys** (`SUBLINK_JWT_SECRET`, `SUBLINK_API_ENCRYPTION_KEY`,
-> `SUBLINK_MFA_RESET_SECRET`) auto-generate and persist to the DB if unset — fine
-> for a single instance. For **multi-instance or migration**, set them explicitly
-> and identically everywhere, or tokens/API keys stop working.
+> JWT signing and API encryption keys are generated and persisted to the database
+> when unset. Use matching explicit values for replicas sharing a database.
+> After a migration, check that any explicit API encryption key matches the
+> imported value before restarting.
 
 ### How the agent should handle config
 

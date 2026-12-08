@@ -26,6 +26,7 @@ import (
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
+	"gorm.io/gorm/logger"
 )
 
 const (
@@ -60,22 +61,23 @@ type databaseMigrationSource struct {
 }
 
 type databaseMigrationState struct {
-	tx                 *gorm.DB
-	source             *gorm.DB
-	sourceBundle       *databaseMigrationSource
-	options            DatabaseMigrationOptions
-	result             *DatabaseMigrationResult
-	preservedSettings  map[string]string
-	importedSettings   map[string]string
-	importedSubs       []models.Subcription
-	importedSubIDs     map[int]struct{}
-	importedShareIDs   map[int]struct{}
-	nodeNameToID       map[string]int
-	ambiguousNodeNames map[string]struct{}
-	sourceHasShares    bool
-	sourceHasProfiles  bool
-	sourceHasWebhooks  bool
-	sourceHasTemplates bool
+	tx                     *gorm.DB
+	source                 *gorm.DB
+	sourceBundle           *databaseMigrationSource
+	options                DatabaseMigrationOptions
+	result                 *DatabaseMigrationResult
+	preservedSettings      map[string]string
+	targetAPIEncryptionKey string
+	importedSettings       map[string]string
+	importedSubs           []models.Subcription
+	importedSubIDs         map[int]struct{}
+	importedShareIDs       map[int]struct{}
+	nodeNameToID           map[string]int
+	ambiguousNodeNames     map[string]struct{}
+	sourceHasShares        bool
+	sourceHasProfiles      bool
+	sourceHasWebhooks      bool
+	sourceHasTemplates     bool
 }
 
 // RunDatabaseMigrationTask 执行后台数据库迁移任务。
@@ -185,19 +187,20 @@ func executeDatabaseMigration(ctx context.Context, taskID, uploadPath, originalN
 	}
 
 	state := &databaseMigrationState{
-		source:             sourceDB,
-		sourceBundle:       sourceBundle,
-		options:            options,
-		result:             result,
-		importedSettings:   make(map[string]string),
-		importedSubIDs:     make(map[int]struct{}),
-		importedShareIDs:   make(map[int]struct{}),
-		nodeNameToID:       make(map[string]int),
-		ambiguousNodeNames: make(map[string]struct{}),
-		sourceHasShares:    sourceDB.Migrator().HasTable(&models.SubscriptionShare{}),
-		sourceHasProfiles:  sourceDB.Migrator().HasTable(&models.NodeCheckProfile{}),
-		sourceHasWebhooks:  sourceDB.Migrator().HasTable(&models.Webhook{}),
-		sourceHasTemplates: sourceDB.Migrator().HasTable(&models.Template{}),
+		source:                 sourceDB,
+		sourceBundle:           sourceBundle,
+		options:                options,
+		result:                 result,
+		targetAPIEncryptionKey: config.GetAPIEncryptionKey(),
+		importedSettings:       make(map[string]string),
+		importedSubIDs:         make(map[int]struct{}),
+		importedShareIDs:       make(map[int]struct{}),
+		nodeNameToID:           make(map[string]int),
+		ambiguousNodeNames:     make(map[string]struct{}),
+		sourceHasShares:        sourceDB.Migrator().HasTable(&models.SubscriptionShare{}),
+		sourceHasProfiles:      sourceDB.Migrator().HasTable(&models.NodeCheckProfile{}),
+		sourceHasWebhooks:      sourceDB.Migrator().HasTable(&models.Webhook{}),
+		sourceHasTemplates:     sourceDB.Migrator().HasTable(&models.Template{}),
 	}
 
 	if err := database.WithTransaction(func(tx *gorm.DB) error {
@@ -380,6 +383,11 @@ func executeDatabaseMigration(ctx context.Context, taskID, uploadPath, originalN
 		return nil
 	}); err != nil {
 		return nil, err
+	}
+
+	config.ApplyRestoredEncryptionKeys(state.targetAPIEncryptionKey, state.preservedSettings[config.LocalAPIEncryptionKeySetting])
+	if err := models.InitSettingCache(); err != nil {
+		return nil, fmt.Errorf("数据库数据已导入，但刷新系统设置失败: %w；建议重启服务", err)
 	}
 
 	if err := reseedTargetSequences(database.DB); err != nil {
@@ -669,7 +677,7 @@ func checkDatabaseMigrationContext(ctx context.Context) error {
 
 func loadPreservedTargetSettings(tx *gorm.DB) (map[string]string, error) {
 	result := make(map[string]string)
-	for _, key := range preservedTargetSettingKeys() {
+	for _, key := range append(preservedTargetSettingKeys(), config.APIEncryptionKeySetting) {
 		var setting models.SystemSetting
 		err := tx.Where(map[string]any{"key": key}).Take(&setting).Error
 		if err == nil {
@@ -769,24 +777,54 @@ func importSystemSettings(state *databaseMigrationState) error {
 		}
 	}
 
+	var sourceAPIEncryptionKey string
+	var hasSystemAISettings bool
+	for _, setting := range settings {
+		if setting.Key == config.APIEncryptionKeySetting && strings.TrimSpace(setting.Value) != "" {
+			sourceAPIEncryptionKey = setting.Value
+		}
+		if strings.HasPrefix(setting.Key, "ai_") {
+			hasSystemAISettings = true
+		}
+	}
+	if !hasSystemAISettings {
+		legacySettings, err := models.ReadLegacySystemAISettings(state.source)
+		if err != nil {
+			return fmt.Errorf("读取源用户 AI 设置失败: %w", err)
+		}
+		settings = append(settings, legacySettings...)
+	}
+	if sourceAPIEncryptionKey == "" {
+		state.result.Warnings = append(state.result.Warnings, "源备份没有 API 加密密钥，已继续使用当前密钥；如 AI Key 无法读取，请重新填写并保存")
+	} else {
+		if state.targetAPIEncryptionKey != "" && state.targetAPIEncryptionKey != sourceAPIEncryptionKey &&
+			state.preservedSettings[config.LocalAPIEncryptionKeySetting] == "" {
+			state.preservedSettings[config.LocalAPIEncryptionKeySetting] = state.targetAPIEncryptionKey
+		}
+		delete(state.preservedSettings, config.APIEncryptionKeySetting)
+		state.targetAPIEncryptionKey = sourceAPIEncryptionKey
+	}
+
 	filtered := make([]models.SystemSetting, 0, len(settings))
 	for _, setting := range settings {
-		if shouldPreserveTargetSetting(setting.Key) {
+		if shouldPreserveTargetSetting(setting.Key) || (setting.Key == config.APIEncryptionKeySetting && sourceAPIEncryptionKey == "") {
 			continue
 		}
 		if len(setting.Key) > 191 {
 			return fmt.Errorf("系统设置键 %q 长度超过 191，无法迁移", setting.Key)
 		}
 		filtered = append(filtered, setting)
-		state.importedSettings[setting.Key] = setting.Value
+		if setting.Key != config.APIEncryptionKeySetting {
+			state.importedSettings[setting.Key] = setting.Value
+		}
 	}
 
 	for key, value := range state.preservedSettings {
 		filtered = append(filtered, models.SystemSetting{Key: key, Value: value})
-		state.importedSettings[key] = value
 	}
 
-	if err := insertRecords(state.tx, filtered); err != nil {
+	settingsTx := state.tx.Session(&gorm.Session{Logger: state.tx.Logger.LogMode(logger.Silent)})
+	if err := insertRecords(settingsTx, filtered); err != nil {
 		return fmt.Errorf("导入系统设置失败: %w", err)
 	}
 	state.result.Imported["system_settings"] = len(filtered)
@@ -794,7 +832,7 @@ func importSystemSettings(state *databaseMigrationState) error {
 }
 
 func preservedTargetSettingKeys() []string {
-	keys := []string{"jwt_secret", "api_encryption_key", "cloudflared_enabled", "cloudflared_tunnel_token_encrypted"}
+	keys := []string{"jwt_secret", config.LocalAPIEncryptionKeySetting, "cloudflared_enabled", "cloudflared_tunnel_token_encrypted"}
 	keys = append(keys, backupservice.PreservedSettingKeys()...)
 	return append(keys, socks5service.PreservedSettingKeys()...)
 }
@@ -1565,14 +1603,12 @@ func templateDirPath() string {
 func reloadRuntimeStateAfterMigration() error {
 	// Existing sessions/adapters must not keep routing through pre-restore nodes.
 	socks5service.DefaultManager().Stop()
-	config.Load()
 
 	cache.InvalidateAllTemplateContent()
 
 	initializers := []func() error{
 		models.InitNodeCache,
 		models.InitRuleProviderCache,
-		models.InitSettingCache,
 		models.InitUserCache,
 		models.InitPasskeyCache,
 		models.InitScriptCache,

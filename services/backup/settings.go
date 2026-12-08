@@ -77,7 +77,7 @@ func LoadConfig() (Config, error) {
 	password := ""
 	encrypted := settingValue(settingPasswordEncrypted)
 	if encrypted != "" {
-		decrypted, err := models.DecryptUserAISecret(encrypted)
+		decrypted, err := models.DecryptLocalSecret(encrypted)
 		if err != nil {
 			return Config{}, fmt.Errorf("解密 WebDAV 密码失败: %w", err)
 		}
@@ -134,7 +134,7 @@ func SaveConfig(cfg Config) error {
 	}
 	encrypted := ""
 	if cfg.Password != "" {
-		encrypted, err = models.EncryptUserAISecret(cfg.Password)
+		encrypted, err = models.EncryptLocalSecret(cfg.Password)
 		if err != nil {
 			return fmt.Errorf("加密 WebDAV 密码失败: %w", err)
 		}
@@ -261,7 +261,7 @@ func loadStoredPassword() (string, error) {
 	if encrypted == "" {
 		return "", nil
 	}
-	password, err := models.DecryptUserAISecret(encrypted)
+	password, err := models.DecryptLocalSecret(encrypted)
 	if err != nil {
 		return "", fmt.Errorf("解密 WebDAV 密码失败: %w", err)
 	}

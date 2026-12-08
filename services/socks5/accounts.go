@@ -117,7 +117,7 @@ func loadAccounts(base Config) ([]Account, error) {
 	seenIDs := make(map[string]struct{}, len(stored))
 	seenUsers := make(map[string]struct{}, len(stored))
 	for _, item := range stored {
-		password, decryptErr := models.DecryptUserAISecret(item.EncryptedPassword)
+		password, decryptErr := models.DecryptLocalSecret(item.EncryptedPassword)
 		if decryptErr != nil {
 			return nil, fmt.Errorf("decrypt SOCKS5 account %q password: %w", item.ID, decryptErr)
 		}
@@ -145,7 +145,7 @@ func loadAccounts(base Config) ([]Account, error) {
 func saveAccounts(accounts []Account) error {
 	stored := make([]storedAccount, 0, len(accounts))
 	for _, account := range accounts {
-		encrypted, err := models.EncryptUserAISecret(account.Password)
+		encrypted, err := models.EncryptLocalSecret(account.Password)
 		if err != nil {
 			return fmt.Errorf("encrypt SOCKS5 account %q password: %w", account.ID, err)
 		}

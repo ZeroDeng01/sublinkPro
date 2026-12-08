@@ -15,6 +15,11 @@ import (
 // 环境变量前缀
 const envPrefix = "SUBLINK_"
 
+const (
+	APIEncryptionKeySetting      = "api_encryption_key"
+	LocalAPIEncryptionKeySetting = "local_api_encryption_key"
+)
+
 // 默认配置值
 const (
 	DefaultPort             = 8000
@@ -66,6 +71,8 @@ type AppConfig struct {
 	WebBasePath        string   `yaml:"web_base_path"`        // 前端基础路径（用于隐藏站点入口）
 	TrustedProxies     []string `yaml:"trusted_proxies"`      // 可信反向代理列表（支持 IP/CIDR）
 	MFAResetSecret     string   `yaml:"-"`
+
+	localAPIEncryptionKey string
 }
 
 // CommandLineConfig 命令行配置（仅存储用户指定的值）
@@ -305,7 +312,28 @@ func GetJwtSecret() string {
 func GetAPIEncryptionKey() string {
 	configMutex.RLock()
 	defer configMutex.RUnlock()
+	return getAPIEncryptionKeyInternal()
+}
 
+// GetLocalAPIEncryptionKey is used by credentials that stay at the destination during restore.
+func GetLocalAPIEncryptionKey() string {
+	configMutex.RLock()
+	defer configMutex.RUnlock()
+	if globalConfig != nil && globalConfig.localAPIEncryptionKey != "" {
+		return globalConfig.localAPIEncryptionKey
+	}
+	return getAPIEncryptionKeyInternal()
+}
+
+// ApplyRestoredEncryptionKeys activates committed settings without running startup overrides.
+func ApplyRestoredEncryptionKeys(dataKey, localKey string) {
+	UpdateConfig(func(cfg *AppConfig) {
+		cfg.APIEncryptionKey = dataKey
+		cfg.localAPIEncryptionKey = localKey
+	})
+}
+
+func getAPIEncryptionKeyInternal() string {
 	if globalConfig != nil && globalConfig.APIEncryptionKey != "" {
 		return globalConfig.APIEncryptionKey
 	}
@@ -314,7 +342,7 @@ func GetAPIEncryptionKey() string {
 		return key
 	}
 	if secretGetterFunc != nil {
-		if key := secretGetterFunc("api_encryption_key"); key != "" {
+		if key := secretGetterFunc(APIEncryptionKeySetting); key != "" {
 			return key
 		}
 	}
@@ -650,6 +678,10 @@ func loadFromCmdLineInternal(cfg *AppConfig) {
 // 优先级：环境变量 > 配置文件 > 数据库 > 自动生成
 // 如果用户通过环境变量或配置文件设置了值，也会同步到数据库，方便迁移部署和多机部署
 func handleSecretsInternal(cfg *AppConfig) {
+	if secretGetterFunc != nil {
+		cfg.localAPIEncryptionKey = secretGetterFunc(LocalAPIEncryptionKeySetting)
+	}
+
 	// 检查是否有环境变量设置的 JWT Secret
 	envJwtSecret := os.Getenv(envPrefix + "JWT_SECRET")
 

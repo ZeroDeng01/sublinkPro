@@ -27,7 +27,7 @@ func legacyUserAISettingsShouldMigrate() bool {
 	enabled, _ := GetSetting(systemAIEnabledKey)
 	baseURL, _ := GetSetting(systemAIBaseURLKey)
 	model, _ := GetSetting(systemAIModelKey)
-	apiKey, _ := GetSetting(systemAIAPIKeyKey)
+	apiKey, _ := GetSetting(SystemAIAPIKeySetting)
 
 	return strings.TrimSpace(enabled) == "" &&
 		strings.TrimSpace(baseURL) == "" &&
@@ -88,34 +88,41 @@ func migrateLegacyUserAISettingsToSystemSettings() error {
 		return nil
 	}
 
-	var user User
-	if err := database.DB.Where("ai_enabled = ? OR ai_base_url <> '' OR ai_model <> '' OR ai_api_key_encrypted <> ''", true).
-		Order("ai_enabled DESC, id ASC").
-		First(&user).Error; err != nil {
-		return nil
-	}
-	if err := SetSetting(systemAIEnabledKey, strconv.FormatBool(user.AIEnabled)); err != nil {
+	settings, err := ReadLegacySystemAISettings(database.DB)
+	if err != nil {
 		return err
 	}
-	if err := SetSetting(systemAIBaseURLKey, strings.TrimSpace(user.AIBaseURL)); err != nil {
-		return err
-	}
-	if err := SetSetting(systemAIModelKey, strings.TrimSpace(user.AIModel)); err != nil {
-		return err
-	}
-	if err := SetSetting(systemAIAPIKeyKey, strings.TrimSpace(user.AIAPIKeyEncrypted)); err != nil {
-		return err
-	}
-	if err := SetSetting(systemAITemperatureKey, strconv.FormatFloat(user.AITemperature, 'f', -1, 64)); err != nil {
-		return err
-	}
-	if err := SetSetting(systemAIMaxTokensKey, strconv.Itoa(user.AIMaxTokens)); err != nil {
-		return err
-	}
-	if err := SetSetting(systemAIExtraHeadersKey, strings.TrimSpace(user.AIExtraHeaders)); err != nil {
-		return err
+	for _, setting := range settings {
+		if err := SetSetting(setting.Key, setting.Value); err != nil {
+			return err
+		}
 	}
 	return nil
+}
+
+// ReadLegacySystemAISettings reads settings from backups that stored AI configuration per user.
+func ReadLegacySystemAISettings(db *gorm.DB) ([]SystemSetting, error) {
+	if !db.Migrator().HasColumn(&User{}, "AIAPIKeyEncrypted") {
+		return nil, nil
+	}
+	var user User
+	err := db.Where("ai_enabled = ? OR ai_base_url <> '' OR ai_model <> '' OR ai_api_key_encrypted <> ''", true).
+		Order("ai_enabled DESC, id ASC").First(&user).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return []SystemSetting{
+		{Key: systemAIEnabledKey, Value: strconv.FormatBool(user.AIEnabled)},
+		{Key: systemAIBaseURLKey, Value: strings.TrimSpace(user.AIBaseURL)},
+		{Key: systemAIModelKey, Value: strings.TrimSpace(user.AIModel)},
+		{Key: SystemAIAPIKeySetting, Value: strings.TrimSpace(user.AIAPIKeyEncrypted)},
+		{Key: systemAITemperatureKey, Value: strconv.FormatFloat(user.AITemperature, 'f', -1, 64)},
+		{Key: systemAIMaxTokensKey, Value: strconv.Itoa(user.AIMaxTokens)},
+		{Key: systemAIExtraHeadersKey, Value: strings.TrimSpace(user.AIExtraHeaders)},
+	}, nil
 }
 
 func repairHTTPHTTPSNodeProtocolFromLink(db *gorm.DB) error {

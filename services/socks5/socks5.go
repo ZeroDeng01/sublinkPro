@@ -158,7 +158,7 @@ func LoadConfig() (Config, error) {
 		cfg.Username = value
 	}
 	if value, err := models.GetSetting(settingPassword); err == nil && strings.TrimSpace(value) != "" {
-		password, decryptErr := models.DecryptUserAISecret(value)
+		password, decryptErr := models.DecryptLocalSecret(value)
 		if decryptErr != nil {
 			return cfg, fmt.Errorf("decrypt SOCKS5 password: %w", decryptErr)
 		}
@@ -461,7 +461,7 @@ func SaveConfig(input Config) (Config, error) {
 	if cfg.ClearPassword {
 		values[settingPassword] = ""
 	} else if cfg.Password != "" {
-		encrypted, encryptErr := models.EncryptUserAISecret(cfg.Password)
+		encrypted, encryptErr := models.EncryptLocalSecret(cfg.Password)
 		if encryptErr != nil {
 			return cfg, fmt.Errorf("encrypt SOCKS5 password: %w", encryptErr)
 		}

@@ -77,7 +77,7 @@ SublinkPro 可以使用外部 Sub-Store 后端作为可选 sidecar，为订阅�
 
 ## 代理网关
 
-管理员可在 **系统设置 → 代理网关** 配置网关。网关默认关闭，初始 SOCKS5 入口使用 `127.0.0.1:1080`。配置保存在数据库中，密码使用当前实例的 API 加密密钥加密保存。监听入口、用户名选路、粘性会话及 curl 示例参见[代理网关指南](features/proxy-gateway.zh-CN.md)。
+管理员可在 **系统设置 → 代理网关** 配置网关。网关默认关闭，初始 SOCKS5 入口使用 `127.0.0.1:1080`。配置保存在数据库中，密码使用网关的本地密钥加密，默认使用实例 API 加密密钥。监听入口、用户名选路、粘性会话及 curl 示例参见[代理网关指南](features/proxy-gateway.zh-CN.md)。
 
 ## 规则集 GitHub 抓取代理
 
@@ -225,7 +225,8 @@ dsn: postgres://user:pass@postgres:5432/sublink?sslmode=disable
 - 本次导入会覆盖当前实例的业务数据
 - 推荐只在新部署的 MySQL / PostgreSQL 实例首次迁移时使用
 - 订阅访问日志通常较大，默认不建议迁移
-- 如果旧 `AccessKey` 迁移后无法使用，请检查 `SUBLINK_API_ENCRYPTION_KEY` 是否与旧实例一致
+- 迁移会把源数据库的 API 加密密钥与加密后的凭据一起导入。重启时，显式设置的 `SUBLINK_API_ENCRYPTION_KEY` 或 `config.yaml` 中的 `api_encryption_key` 可以覆盖它。要继续使用导入的凭据和 `AccessKey`，请让显式配置与源密钥一致。
+- 如果备份里没有加密密钥，迁移会保留目标密钥并给出警告。若已保存的 AI API Key 无法解密，可以前往 `设置 -> AI 助手` 填写新 Key、测试连接并保存。
 - 如果迁移完成后登录态异常，重新登录一次即可
 
 ---

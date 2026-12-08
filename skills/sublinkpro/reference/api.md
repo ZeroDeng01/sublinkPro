@@ -902,8 +902,10 @@ HTTP supports absolute `http://` requests and HTTPS CONNECT (not inbound TLS/HTT
 
 **Database migration:** **POST** `/settings/database-migration/import` — **multipart/form-data** (upload a backup.zip / .db)
 
+Database migration and WebDAV restore import the source API encryption key with the original ciphertext. A missing source key adds a task warning and preserves the current data key. An explicit encryption key in the environment or config file still takes precedence on restart.
+
 **AI assistant (login-session only — reject API key with 403 by design):**
-- **GET** `/settings/ai-assistant`
+- **GET** `/settings/ai-assistant` — if the saved AI API Key cannot be decrypted, the response still includes the other settings, with `hasKey: false`, `configured: false`, and an empty `maskedKey`. Supply a new `apiKey` to test or save an enabled configuration.
 - **POST** `/settings/ai-assistant` (`{baseUrl, model, requestType, apiKey, temperature, maxTokens, extraHeaders}`; `requestType` is `responses` or `chat_completions`)
 - **POST** `/settings/ai-assistant/models`
 - **POST** `/settings/ai-assistant/test` (accepts the same provider fields and uses `requestType` to test `/responses` or streamed `/chat/completions`)
@@ -950,7 +952,7 @@ All endpoints below require an administrator account and are disabled in demo mo
 - **GET** `/api/v1/backup/webdav/files` — list up to 200 remote ZIP backups, newest first.
 - **POST** `/api/v1/backup/webdav/restore` — download and restore a remote ZIP. JSON fields: `filename`, `includeAccessKeys` (default `true`), `includeSubLogs` (default `false`). Returns `taskId`; follow the existing task APIs for progress.
 
-WebDAV restore reuses the database migration workflow and overwrites current business data. The current instance's JWT, encryption key, Cloudflare Tunnel, WebDAV settings, and SOCKS5 gateway configuration (accounts, listeners, routing profiles) are preserved. Restoring disconnects active SOCKS5 connections and reloads the gateway against the restored nodes. HTTPS is required unless `allowInsecureHttp` is explicitly enabled. Private, loopback, and reserved targets require `allowPrivateNetwork`. WebDAV backup creation is currently SQLite-only. Uploads and downloads are limited to 1 GiB.
+WebDAV restore reuses the database migration workflow and overwrites current business data. It preserves the current instance's JWT and the local credentials and settings for Cloudflare Tunnel, WebDAV, and the SOCKS5 gateway (accounts, listeners, routing profiles). Restoring disconnects active SOCKS5 connections and reloads the gateway against the restored nodes. HTTPS is required unless `allowInsecureHttp` is explicitly enabled. Private, loopback, and reserved targets require `allowPrivateNetwork`. WebDAV backup creation is currently SQLite-only. Uploads and downloads are limited to 1 GiB.
 
 ### Server-Sent Events
 **GET** `/api/se` (query: `?token=<jwt>`) — SSE stream (auth-protected).

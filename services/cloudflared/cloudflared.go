@@ -77,7 +77,7 @@ func LoadConfig() (Config, error) {
 		return config, nil
 	}
 
-	token, err := models.DecryptUserAISecret(encryptedToken)
+	token, err := models.DecryptLocalSecret(encryptedToken)
 	if err != nil {
 		return Config{}, err
 	}
@@ -97,7 +97,7 @@ func SaveToken(token string) error {
 	if trimmed == "" {
 		return errors.New("cloudflare tunnel token 不能为空")
 	}
-	encrypted, err := models.EncryptUserAISecret(trimmed)
+	encrypted, err := models.EncryptLocalSecret(trimmed)
 	if err != nil {
 		return err
 	}

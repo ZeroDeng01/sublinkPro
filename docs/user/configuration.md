@@ -77,7 +77,7 @@ See the full guide at [Cloudflare Tunnel remote access](features/cloudflare-tunn
 
 ## Proxy gateway
 
-Administrators configure the gateway under **System Settings → Proxy gateway**. The gateway is disabled by default, and its initial SOCKS5 listener uses `127.0.0.1:1080`. Settings are stored in the database, and passwords are encrypted using the instance's API encryption key. See the [Proxy Gateway guide](features/proxy-gateway.md) for listener setup, username routing, sticky sessions, and curl examples.
+Administrators configure the gateway under **System Settings → Proxy gateway**. The gateway is disabled by default, and its initial SOCKS5 listener uses `127.0.0.1:1080`. Settings are stored in the database, and passwords are encrypted using the gateway's local key, which defaults to the instance API encryption key. See the [Proxy Gateway guide](features/proxy-gateway.md) for listener setup, username routing, sticky sessions, and curl examples.
 
 ## Rule-provider GitHub fetch proxy
 
@@ -223,7 +223,8 @@ The migration task runs in the background. You can view progress and results in:
 - This import overwrites business data in the current instance.
 - It is recommended only for first time migration into a newly deployed MySQL / PostgreSQL instance.
 - Subscription access logs are usually large, so migrating them is not recommended by default.
-- If old `AccessKey` values cannot be used after migration, check whether `SUBLINK_API_ENCRYPTION_KEY` matches the old instance.
+- Migration imports the source database's API encryption key together with its encrypted credentials. On restart, an explicit `SUBLINK_API_ENCRYPTION_KEY` or `api_encryption_key` in `config.yaml` can override it. Use the source key for any explicit setting if you want the imported credentials and `AccessKey` values to keep working.
+- If the backup lacks an encryption key, migration keeps the target key and reports a warning. If the saved AI API Key cannot be decrypted, open `Settings -> AI Assistant` to enter a new key, test it, and save.
 - If login state behaves oddly after migration, sign in again.
 
 ---

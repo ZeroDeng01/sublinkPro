@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"sublink/config"
 	"sublink/database"
 	"sublink/internal/testutil"
 	"sublink/models"
@@ -20,13 +21,130 @@ import (
 )
 
 func TestDatabaseMigrationPreservesWebDAVSettings(t *testing.T) {
-	if !shouldPreserveTargetSetting("api_encryption_key") {
-		t.Fatal("API encryption key should be preserved during restore")
-	}
 	for _, key := range backupservice.PreservedSettingKeys() {
 		if !shouldPreserveTargetSetting(key) {
 			t.Fatalf("WebDAV setting %q should be preserved during restore", key)
 		}
+	}
+}
+
+func TestDatabaseMigrationRestoresAISettings(t *testing.T) {
+	const sourceKey = "synthetic-source-encryption-key-123456"
+	const targetKey = "synthetic-target-encryption-key-123456"
+	const localKey = "synthetic-local-encryption-key-123456"
+	const aiKey = "synthetic-restored-ai-key"
+	const localToken = "synthetic-destination-tunnel-token"
+	const baseURL = "https://ai.example.com/v1"
+	const modelName = "restored-model"
+	oldConfig := *config.Get()
+	t.Cleanup(func() { config.UpdateConfig(func(cfg *config.AppConfig) { *cfg = oldConfig }) })
+	t.Setenv("SUBLINK_API_ENCRYPTION_KEY", targetKey)
+
+	for _, tc := range []struct {
+		name          string
+		encryptionKey string
+		sourceKey     string
+		localKey      string
+		legacy        bool
+		wantWarning   bool
+	}{
+		{name: "different instance keys", encryptionKey: sourceKey, sourceKey: sourceKey},
+		{name: "same key on source and target", encryptionKey: targetKey, sourceKey: targetKey},
+		{name: "source encryption key missing", encryptionKey: sourceKey, wantWarning: true},
+		{name: "legacy AI settings and previously restored target", encryptionKey: sourceKey, sourceKey: sourceKey, localKey: localKey, legacy: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			config.ApplyRestoredEncryptionKeys(tc.encryptionKey, "")
+			ciphertext, err := models.EncryptUserAISecret(aiKey)
+			if err != nil {
+				t.Fatal(err)
+			}
+			config.ApplyRestoredEncryptionKeys(targetKey, tc.localKey)
+			tokenCiphertext, err := models.EncryptLocalSecret(localToken)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			source := testutil.OpenMemoryDB(t, "ai_migration_source")
+			target := testutil.OpenMemoryDB(t, "ai_migration_target")
+			t.Cleanup(func() { testutil.CloseDB(t, source); testutil.CloseDB(t, target) })
+			if err := source.AutoMigrate(&models.SystemSetting{}); err != nil {
+				t.Fatal(err)
+			}
+			if err := target.AutoMigrate(&models.SystemSetting{}); err != nil {
+				t.Fatal(err)
+			}
+			settings := []models.SystemSetting{
+				{Key: config.APIEncryptionKeySetting, Value: tc.sourceKey},
+				{Key: config.LocalAPIEncryptionKeySetting, Value: "synthetic-source-local-key-123456"},
+				{Key: "cloudflared_tunnel_token_encrypted", Value: "source-local-token"},
+			}
+			if tc.legacy {
+				if err := source.AutoMigrate(&models.User{}); err != nil {
+					t.Fatal(err)
+				}
+				user := models.User{Username: "legacy", AIEnabled: true, AIBaseURL: baseURL, AIModel: modelName, AIAPIKeyEncrypted: ciphertext}
+				if err := source.Create(&user).Error; err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				settings = append(settings,
+					models.SystemSetting{Key: "ai_enabled", Value: "true"},
+					models.SystemSetting{Key: "ai_base_url", Value: baseURL},
+					models.SystemSetting{Key: "ai_model", Value: modelName},
+					models.SystemSetting{Key: models.SystemAIAPIKeySetting, Value: ciphertext},
+				)
+			}
+			if err := source.Create(&settings).Error; err != nil {
+				t.Fatal(err)
+			}
+			state := &databaseMigrationState{
+				tx: target, source: source, targetAPIEncryptionKey: targetKey,
+				preservedSettings: map[string]string{
+					config.APIEncryptionKeySetting:       targetKey,
+					config.LocalAPIEncryptionKeySetting:  tc.localKey,
+					"cloudflared_tunnel_token_encrypted": tokenCiphertext,
+				},
+				importedSettings: map[string]string{},
+				result:           &DatabaseMigrationResult{Imported: map[string]int{}},
+			}
+			if err := importSystemSettings(state); err != nil {
+				t.Fatal(err)
+			}
+
+			var rows []models.SystemSetting
+			if err := target.Find(&rows).Error; err != nil {
+				t.Fatal(err)
+			}
+			stored := make(map[string]string, len(rows))
+			for _, row := range rows {
+				stored[row.Key] = row.Value
+			}
+			wantDataKey := tc.sourceKey
+			if wantDataKey == "" {
+				wantDataKey = targetKey
+			}
+			if stored[config.APIEncryptionKeySetting] != wantDataKey || state.targetAPIEncryptionKey != wantDataKey ||
+				stored["ai_enabled"] != "true" || stored["ai_base_url"] != baseURL || stored["ai_model"] != modelName {
+				t.Fatal("migration did not import the AI settings with the effective data key")
+			}
+			imported := stored[models.SystemAIAPIKeySetting]
+			if imported != ciphertext || stored["cloudflared_tunnel_token_encrypted"] != tokenCiphertext {
+				t.Fatal("migration changed the stored ciphertext")
+			}
+			config.ApplyRestoredEncryptionKeys(state.targetAPIEncryptionKey, stored[config.LocalAPIEncryptionKeySetting])
+			if token, err := models.DecryptLocalSecret(tokenCiphertext); err != nil || token != localToken {
+				t.Fatal("target-local credentials could not be decrypted after restore")
+			}
+			plaintext, err := models.DecryptUserAISecret(imported)
+			if tc.wantWarning {
+				if err == nil || len(state.result.Warnings) != 1 || !strings.Contains(state.result.Warnings[0], "重新填写") {
+					t.Fatal("migration should report that an unreadable AI key needs to be replaced")
+				}
+			} else if err != nil || plaintext != aiKey || len(state.result.Warnings) != 0 {
+				t.Fatal("migration did not recover the source AI key")
+			}
+		})
 	}
 }
 
@@ -249,7 +367,7 @@ func TestDatabaseMigrationKeepsTargetSocks5Configuration(t *testing.T) {
 			if err := target.AutoMigrate(&models.SystemSetting{}); err != nil {
 				t.Fatal(err)
 			}
-			keys := append(socks5service.PreservedSettingKeys(), "api_encryption_key")
+			keys := socks5service.PreservedSettingKeys()
 			for _, key := range keys {
 				if err := source.Create(&models.SystemSetting{Key: key, Value: "source:" + key}).Error; err != nil {
 					t.Fatal(err)

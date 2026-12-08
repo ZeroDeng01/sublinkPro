@@ -42,7 +42,7 @@ const (
 	systemAIEnabledKey      = "ai_enabled"
 	systemAIBaseURLKey      = "ai_base_url"
 	systemAIModelKey        = "ai_model"
-	systemAIAPIKeyKey       = "ai_api_key_encrypted"
+	SystemAIAPIKeySetting   = "ai_api_key_encrypted"
 	systemAITemperatureKey  = "ai_temperature"
 	systemAIMaxTokensKey    = "ai_max_tokens"
 	systemAIExtraHeadersKey = "ai_extra_headers"
@@ -58,8 +58,8 @@ func NormalizeSystemAIRequestType(value string) string {
 	}
 }
 
-func userAIEncryptionKey() ([]byte, error) {
-	keyMaterial := strings.TrimSpace(config.GetAPIEncryptionKey())
+func userAIEncryptionKey(keyMaterial string) ([]byte, error) {
+	keyMaterial = strings.TrimSpace(keyMaterial)
 	if len(keyMaterial) < 32 {
 		return nil, fmt.Errorf("API_ENCRYPTION_KEY 未设置或长度不足，无法安全存储 AI 密钥")
 	}
@@ -71,7 +71,11 @@ func EncryptUserAISecret(secret string) (string, error) {
 	if strings.TrimSpace(secret) == "" {
 		return "", nil
 	}
-	key, err := userAIEncryptionKey()
+	return encryptUserAISecret(secret, config.GetAPIEncryptionKey())
+}
+
+func encryptUserAISecret(secret, keyMaterial string) (string, error) {
+	key, err := userAIEncryptionKey(keyMaterial)
 	if err != nil {
 		return "", err
 	}
@@ -96,11 +100,15 @@ func DecryptUserAISecret(secret string) (string, error) {
 	if strings.TrimSpace(secret) == "" {
 		return "", nil
 	}
+	return decryptUserAISecret(secret, config.GetAPIEncryptionKey())
+}
+
+func decryptUserAISecret(secret, keyMaterial string) (string, error) {
 	parts := strings.SplitN(strings.TrimSpace(secret), ":", 2)
 	if len(parts) != 2 || parts[0] != userAISecretVersion {
 		return "", fmt.Errorf("不支持的 AI 密钥格式")
 	}
-	key, err := userAIEncryptionKey()
+	key, err := userAIEncryptionKey(keyMaterial)
 	if err != nil {
 		return "", err
 	}
@@ -126,6 +134,21 @@ func DecryptUserAISecret(secret string) (string, error) {
 		return "", err
 	}
 	return string(plain), nil
+}
+
+// EncryptLocalSecret protects credentials that remain with the destination during restore.
+func EncryptLocalSecret(secret string) (string, error) {
+	if strings.TrimSpace(secret) == "" {
+		return "", nil
+	}
+	return encryptUserAISecret(secret, config.GetLocalAPIEncryptionKey())
+}
+
+func DecryptLocalSecret(secret string) (string, error) {
+	if strings.TrimSpace(secret) == "" {
+		return "", nil
+	}
+	return decryptUserAISecret(secret, config.GetLocalAPIEncryptionKey())
 }
 
 func MaskSecret(secret string) string {
@@ -169,12 +192,11 @@ func parseSystemAIInt(key string, fallback int) int {
 }
 
 func GetSystemAISettings() (UserAISettings, error) {
-	encryptedKey := getSystemSettingValue(systemAIAPIKeyKey)
+	encryptedKey := getSystemSettingValue(SystemAIAPIKeySetting)
 	settings := UserAISettings{
 		Enabled:      getSystemSettingValue(systemAIEnabledKey) == "true",
 		BaseURL:      getSystemSettingValue(systemAIBaseURLKey),
 		Model:        getSystemSettingValue(systemAIModelKey),
-		HasKey:       encryptedKey != "",
 		Temperature:  parseSystemAIFloat(systemAITemperatureKey, 0.2),
 		MaxTokens:    parseSystemAIInt(systemAIMaxTokensKey, defaultSystemAIMaxTokens),
 		ProviderType: "openai_compatible",
@@ -183,14 +205,10 @@ func GetSystemAISettings() (UserAISettings, error) {
 	if settings.MaxTokens <= 0 {
 		settings.MaxTokens = defaultSystemAIMaxTokens
 	}
-	if settings.HasKey {
-		key, err := DecryptUserAISecret(encryptedKey)
-		if err != nil {
-			return UserAISettings{}, err
-		}
-		settings.RawAPIKey = key
-		settings.MaskedKey = MaskSecret(key)
-	}
+	// Other AI settings remain editable when a saved credential cannot be decrypted.
+	settings.RawAPIKey, _ = DecryptUserAISecret(encryptedKey)
+	settings.MaskedKey = MaskSecret(settings.RawAPIKey)
+	settings.HasKey = settings.MaskedKey != ""
 	settings.ExtraHeadersRaw = getSystemSettingValue(systemAIExtraHeadersKey)
 	if settings.ExtraHeadersRaw != "" {
 		var headers map[string]string
@@ -204,6 +222,10 @@ func GetSystemAISettings() (UserAISettings, error) {
 }
 
 func UpdateSystemAISettings(input UserAISettings) error {
+	encrypted, err := EncryptUserAISecret(strings.TrimSpace(input.RawAPIKey))
+	if err != nil {
+		return err
+	}
 	if err := SetSetting(systemAIEnabledKey, strconv.FormatBool(input.Enabled)); err != nil {
 		return err
 	}
@@ -225,14 +247,10 @@ func UpdateSystemAISettings(input UserAISettings) error {
 	if err := SetSetting(systemAIRequestTypeKey, NormalizeSystemAIRequestType(input.RequestType)); err != nil {
 		return err
 	}
-	if strings.TrimSpace(input.RawAPIKey) == "" {
+	if encrypted == "" {
 		return nil
 	}
-	encrypted, err := EncryptUserAISecret(strings.TrimSpace(input.RawAPIKey))
-	if err != nil {
-		return err
-	}
-	return SetSetting(systemAIAPIKeyKey, encrypted)
+	return SetSetting(SystemAIAPIKeySetting, encrypted)
 }
 
 func (user *User) GetAISettings() (UserAISettings, error) {

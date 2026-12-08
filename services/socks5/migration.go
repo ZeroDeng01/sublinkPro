@@ -1,8 +1,8 @@
 package socks5
 
 // PreservedSettingKeys identifies instance-local gateway configuration that must
-// not be replaced by a backup from another instance. Credentials use the target
-// instance encryption key, and imported listeners must not change its exposure.
+// not be replaced by a backup from another instance. Credentials follow the
+// destination's local encryption key.
 func PreservedSettingKeys() []string {
 	return []string{
 		settingEnabled,

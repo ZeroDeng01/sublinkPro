@@ -57,17 +57,20 @@ A remote restore first downloads the selected ZIP to the server's temporary migr
 - current business data is overwritten;
 - the template directory in the ZIP is restored;
 - restoring access keys and subscription access logs is optional;
-- the current instance's JWT, encryption key, Cloudflare Tunnel, WebDAV settings, and proxy gateway configuration (including accounts, listeners, and routing policies) are preserved;
+- the current instance's JWT, Cloudflare Tunnel, WebDAV settings, and proxy gateway configuration (including accounts, listeners, and routing policies) are preserved. The preserved credentials keep their local encryption key;
+- the backup's API encryption key is imported alongside encrypted business data. If it is missing, the task keeps the current data key and reports a warning;
 - an instance restart may be required afterward.
 
 Back up the current instance before restoring. Progress and results are available in the task center.
+
+If an imported AI API Key cannot be decrypted, open `Settings -> AI Assistant` to enter a new key, test it, and save. An explicit instance API encryption key in the environment or configuration file still takes precedence on restart.
 
 When the migration reloads runtime settings, the proxy gateway closes existing connections and starts from the current instance's saved configuration if enabled. After restoring, check that specific-node selections and candidate pools still match the restored nodes.
 
 ## Security
 
 - WebDAV settings and all backup endpoints are administrator-only and disabled in demo mode.
-- The WebDAV password is encrypted with the instance `SUBLINK_API_ENCRYPTION_KEY`; API responses never return it in plaintext.
+- The WebDAV password is encrypted with the destination's local key, which defaults to the instance API encryption key. API responses omit the plaintext password.
 - Backups may contain account data, access keys, node credentials, private keys, and other sensitive information.
 - HTTPS is required by default. HTTP is accepted only after an explicit opt-in and should be used only on a trusted isolated network.
 - Loopback, private, and reserved addresses are rejected by default. Explicitly enable private-network access only for a trusted private NAS.
