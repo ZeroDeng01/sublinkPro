@@ -342,11 +342,13 @@ Demo mode restricts reading template contents, creating, updating, and deleting 
 ### Get Templates
 **GET** `/template/get` (query: `?page=1&pageSize=20`) — returns each template's `file`, `text`, `category` (clash|surge), `ruleSource`, etc. The `file` value is what a subscription's `config` field references.
 
+For add and update, send JSON to preserve the line endings in `text`. In JSON, `useProxy` and `enableIncludeAll` are booleans, not strings. Existing form requests are also accepted.
+
 ### Add Template
-**POST** `/template/add` — **form**: `filename`, `text`, `category`, `ruleSource`, `useProxy` (`true`/`false`), `proxyLink`, `enableIncludeAll` (`true`/`false`)
+**POST** `/template/add` — **JSON**: `filename`, `text`, `category`, `ruleSource`, `useProxy` (`true`/`false`), `proxyLink`, `enableIncludeAll` (`true`/`false`)
 
 ### Update Template
-**POST** `/template/update` — **form**: `filename`, `oldname`, `text`, `category`, `ruleSource`, `useProxy`, `proxyLink`, `enableIncludeAll`
+**POST** `/template/update` — **JSON**: `filename`, `oldname`, `text`, `category`, `ruleSource`, `useProxy`, `proxyLink`, `enableIncludeAll`
 
 ### Delete Template
 **POST** `/template/delete` — **form**: `filename`

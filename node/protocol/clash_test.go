@@ -1177,6 +1177,46 @@ rules:
 	}
 }
 
+func TestDecodeClashPreservesCRLFComments(t *testing.T) {
+	template := "# template\n# second line\nmode: rule\ndns:\n  # optional DNS\n  # fallback:\n  #   - 223.5.5.5\n  enable: false # disabled\nproxies: []\nproxy-groups: []\nrules: [MATCH,DIRECT]\n"
+	var outputs []string
+	for _, ending := range []struct {
+		name string
+		text string
+	}{
+		{name: "lf", text: template},
+		{name: "crlf", text: strings.ReplaceAll(template, "\n", "\r\n")},
+	} {
+		templatePath := filepath.Join(t.TempDir(), "clash-comments-"+ending.name+".yaml")
+		if err := os.WriteFile(templatePath, []byte(ending.text), 0o600); err != nil {
+			t.Fatalf("写入模板失败: %v", err)
+		}
+		data, err := DecodeClash(nil, templatePath)
+		if err != nil {
+			t.Fatalf("DecodeClash 失败: %v", err)
+		}
+		output := string(data)
+		assertContains(t, "连续模板注释", output, "# template\n# second line\nmode: rule")
+		assertContains(t, "注释中的备用 DNS 配置", output, "  # optional DNS\n  # fallback:\n  #   - 223.5.5.5\n  enable: false # disabled")
+		outputs = append(outputs, output)
+	}
+	assertEqualString(t, "LF 与 CRLF 转换结果", outputs[0], outputs[1])
+}
+
+func TestDecodeClashPreservesUTF16Scalar(t *testing.T) {
+	// UTF-16BE 的 "x: ഊ" 中，字符 ഊ (U+0D0A) 的两个字节看起来像 CRLF。
+	data := []byte("\xfe\xff\x00x\x00:\x00 \x0d\x0a\x00\n")
+	path := filepath.Join(t.TempDir(), "clash-utf16.yaml")
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out, err := DecodeClash(nil, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertContains(t, "UTF-16 字段值", string(out), "x: ഊ")
+}
+
 func TestEncodeClashPreservesFlowStyle(t *testing.T) {
 	tempDir := t.TempDir()
 	templatePath := filepath.Join(tempDir, "clash-flow-template.yaml")
