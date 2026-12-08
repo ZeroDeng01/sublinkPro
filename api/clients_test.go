@@ -3,6 +3,8 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -1207,6 +1209,121 @@ func TestGetClientExpandedTargetUsesDatabaseSubStoreSettings(t *testing.T) {
 	}
 	if recorder.Body.String() != "database settings converted output" {
 		t.Fatalf("unexpected converted body: %q", recorder.Body.String())
+	}
+}
+
+func TestReadableClashYAMLPreservesScriptText(t *testing.T) {
+	// 脚本可返回编码器不会生成的转义、锚点及注释；只替换真正的非 BMP 可打印字符。
+	const raw = `# "\U0001F1EF"
+name: &jp # "\U0001F1EF"
+  "[demo]\U0001F1EF\U0001F1F5"
+labels: ["東京", *jp, "\U0001F680"]
+pattern: "\\bJP\\b\\U0001F1EF"
+quotes: "\U00000022\U0000005C\U000E0061"
+port-as-text: "443"
+note: |
+  "\U0001F1EF"
+`
+	want := strings.NewReplacer(`[demo]\U0001F1EF\U0001F1F5`, "[demo]🇯🇵", `\U0001F680`, "🚀").Replace(raw)
+	if got := readableClashYAML([]byte(raw)); got != want {
+		t.Fatalf("unexpected formatted YAML:\n%s", got)
+	}
+	for _, sep := range []string{"\r", "\r\n", "\n", "\u0085", "\u2028", "\u2029"} {
+		comment := "\ufeff# 示例" + sep + "# note\n"
+		in := comment + `name: "\U0001F1EF\U0001F1F5"` + "\n"
+		if got := readableClashYAML([]byte(in)); got != comment+"name: \"🇯🇵\"\n" {
+			t.Errorf("line break %q: got %q", sep, got)
+		}
+	}
+}
+
+// 旧脚本按编码后的原文匹配；只有原生订阅响应应当显示国旗。
+func TestGetClientFormatsFlagsAfterScriptsOnlyForNativeClash(t *testing.T) {
+	setupClientsAPITestDB(t)
+	path := writeTestClashTemplate(t)
+	if err := os.WriteFile(path, []byte("mode: rule\n"+testClashTemplate), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	createClientSubscriptionFixture(t, path, "", "flag-sub", "flag-token", "🇯🇵 Tokyo")
+	sub := models.Subcription{Name: "flag-sub"}
+	if err := sub.Find(); err != nil {
+		t.Fatal(err)
+	}
+	script := models.Script{Name: "match-escaped-flag", Content: `function subMod(text) {
+		return text.includes("\\U0001F1EF\\U0001F1F5") ? text.replace("mode: rule", "mode: global") : text;
+	}`}
+	if err := script.Add(); err != nil {
+		t.Fatal(err)
+	}
+	if err := sub.AddScripts([]int{script.ID}); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, client := range []string{"clash", "mihomo"} {
+		rec := performClientRequest(t, http.MethodGet, "/c/?token=flag-token&client="+client)
+		body := rec.Body.String()
+		if rec.Code != http.StatusOK || !strings.Contains(body, "mode: global") || !strings.Contains(body, "🇯🇵 Tokyo") {
+			t.Errorf("%s: expected script change and readable flag, got %s", client, body)
+		}
+	}
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct{ Data string }
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			t.Error(err)
+		}
+		if !strings.Contains(req.Data, "mode: global") || !strings.Contains(req.Data, `\U0001F1EF\U0001F1F5 Tokyo`) || strings.Contains(req.Data, "🇯🇵") {
+			t.Errorf("Sub-Store received modified bridge YAML: %s", req.Data)
+		}
+		_, _ = io.WriteString(w, `{"status":"success","data":{"par_res":"converted"}}`)
+	}))
+	defer server.Close()
+	saveSubStoreSettings(t, server.URL, []string{"loon"})
+	if rec := performClientRequest(t, http.MethodGet, "/c/?token=flag-token&client=loon"); rec.Code != http.StatusOK || rec.Body.String() != "converted" {
+		t.Fatalf("unexpected converted response: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+// Compare the original encoder with the full native output path on the same nodes.
+func BenchmarkClashYAML1000(b *testing.B) {
+	path := filepath.Join(b.TempDir(), "benchmark-clash.yaml")
+	if err := os.WriteFile(path, []byte(testClashTemplate), 0o600); err != nil {
+		b.Fatal(err)
+	}
+	cfg := protocol.OutputConfig{Clash: path}
+	for _, tc := range []struct{ label, prefix string }{{"ASCII", "Tokyo"}, {"Flags", "🇯🇵 Tokyo"}} {
+		urls := make([]protocol.Urls, 1000)
+		for i := range urls {
+			ss := protocol.Ss{Name: fmt.Sprintf("%s-%d", tc.prefix, i), Server: "example.org", Port: 8388,
+				Param: protocol.Param{Cipher: "aes-128-gcm", Password: "example"}}
+			urls[i].Url = protocol.EncodeSSURL(ss)
+		}
+		encode := func(b *testing.B) []byte {
+			body, err := protocol.EncodeClash(urls, cfg)
+			if err != nil {
+				b.Fatal(err)
+			}
+			return body
+		}
+		body := encode(b)
+		b.Run(tc.label+"/Encode", func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				encode(b)
+			}
+		})
+		b.Run(tc.label+"/EncodeAndFormat", func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				readableClashYAML(encode(b))
+			}
+		})
+		b.Run(tc.label+"/FormatOnly", func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				readableClashYAML(body)
+			}
+		})
 	}
 }
 
