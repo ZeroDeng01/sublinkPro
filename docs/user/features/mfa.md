@@ -140,7 +140,7 @@ Passkey sign-ins share `SUBLINK_EXPIRE_DAYS` (default `14` days) with password s
 
 - **Unified lifetime**: configure `SUBLINK_EXPIRE_DAYS` on the server to adjust JWT expiration for both password and passkey logins.
 - **Required user verification (UV)**: passwordless sign-in requires the authenticator to verify the holder (biometrics or PIN).
-- **Immediate revocation**: deleting a passkey, changing your password, or changing your username immediately invalidates all sessions issued by that passkey.
+- **Immediate revocation**: deleting a passkey, changing your password, or changing your username immediately invalidates all sessions issued by that passkey. After changing your username, you can sign in again with the same passkey without re-registering it.
 
 ### 4. Reverse Proxy & Multi-Domain Deployments (Optional)
 
