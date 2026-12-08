@@ -45,6 +45,15 @@
       "noToken": "验证成功，但未收到访问令牌",
       "defaultMessage": "需要进行二次验证"
     },
+    "passkey": {
+      "loginBtn": "使用通行密钥登录",
+      "verifying": "正在验证通行密钥...",
+      "orDivider": "或",
+      "unsupported": "当前浏览器或访问地址不支持通行密钥（需要 HTTPS 或 localhost）",
+      "beginFailed": "无法发起通行密钥登录，请稍后重试",
+      "cancelled": "已取消通行密钥验证",
+      "loginFailed": "通行密钥登录失败，请重试"
+    },
     "fallback": {
       "noPermission": "没有权限访问该资源",
       "unauthorized": "未授权访问",
@@ -1144,7 +1153,9 @@
       },
       "status": {
         "totpEnabled": "双重验证已启用",
-        "totpDisabled": "双重验证未启用"
+        "totpDisabled": "双重验证未启用",
+        "passkeyCount": "通行密钥：{{count}} 个",
+        "passkeyDisabled": "未绑定通行密钥"
       },
       "actions": {
         "changePassword": "修改密码",
@@ -1280,6 +1291,54 @@
         "passwordChanged": "密码修改成功，即将重新登录...",
         "oldPasswordIncorrect": "旧密码不正确",
         "changeFailed": "修改失败: {{message}}"
+      },
+      "passkey": {
+        "title": "通行密钥（Passkey）",
+        "empty": "暂未绑定通行密钥。添加后可使用设备指纹、面容、安全密钥或密码管理器一键无密码登录。",
+        "syncedBadge": "已同步",
+        "createdAt": "创建于 {{time}}",
+        "lastUsedAt": "最近使用 {{time}}",
+        "neverUsed": "尚未使用",
+        "actions": {
+          "add": "添加通行密钥",
+          "continueRegister": "开始验证设备",
+          "rename": "重命名",
+          "saveTtl": "保存登录有效期"
+        },
+        "fields": {
+          "name": "密钥名称",
+          "namePlaceholder": "例如：MacBook Touch ID、iPhone、Bitwarden"
+        },
+        "sessionTtl": {
+          "title": "通行密钥登录有效期",
+          "permanent": "永久有效",
+          "daysOption": "{{days}} 天",
+          "customDaysLabel": "自定义天数",
+          "customDaysHelper": "请输入 1 到 3650 之间的整数天数",
+          "revocationNote": "默认永久有效。删除对应通行密钥或修改密码后，相关登录会话会立即失效。"
+        },
+        "addDialog": {
+          "title": "添加通行密钥"
+        },
+        "renameDialog": {
+          "title": "重命名通行密钥"
+        },
+        "deleteDialog": {
+          "title": "删除通行密钥",
+          "warning": "确定要删除通行密钥“{{name}}”吗？删除后，使用该密钥建立的所有登录会话将立即失效。"
+        },
+        "messages": {
+          "added": "通行密钥添加成功",
+          "addFailed": "添加通行密钥失败: {{message}}",
+          "renamed": "通行密钥名称已更新",
+          "renameFailed": "重命名通行密钥失败: {{message}}",
+          "deleted": "通行密钥已删除",
+          "deleteFailed": "删除通行密钥失败: {{message}}",
+          "nameRequired": "请输入通行密钥名称",
+          "invalidTtl": "登录有效期需为 0（永久）或 1 到 3650 天的整数",
+          "ttlSaved": "通行密钥登录有效期已更新",
+          "ttlSaveFailed": "保存登录有效期失败: {{message}}"
+        }
       }
     },
     "databaseMigration": {

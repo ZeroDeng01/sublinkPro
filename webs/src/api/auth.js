@@ -125,3 +125,73 @@ export function regenerateRecoveryCodes(data = {}) {
     data
   });
 }
+
+export function getPasskeyAuthStatus() {
+  return request({
+    url: '/v1/auth/passkey/status',
+    method: 'get'
+  });
+}
+
+export function beginPasskeyLogin(data = {}) {
+  return request({
+    url: '/v1/auth/passkey/login/begin',
+    method: 'post',
+    data
+  });
+}
+
+export function finishPasskeyLogin(data) {
+  return request({
+    url: '/v1/auth/passkey/login/finish',
+    method: 'post',
+    data
+  });
+}
+
+export function listPasskeys() {
+  return request({
+    url: '/v1/users/mfa/passkeys',
+    method: 'get'
+  });
+}
+
+export function beginPasskeyRegistration(data) {
+  return request({
+    url: '/v1/users/mfa/passkeys/register/begin',
+    method: 'post',
+    data
+  });
+}
+
+export function finishPasskeyRegistration(data) {
+  return request({
+    url: '/v1/users/mfa/passkeys/register/finish',
+    method: 'post',
+    data
+  });
+}
+
+export function renamePasskey(id, data) {
+  return request({
+    url: `/v1/users/mfa/passkeys/${id}`,
+    method: 'patch',
+    data
+  });
+}
+
+export function deletePasskey(id, data) {
+  return request({
+    url: `/v1/users/mfa/passkeys/${id}`,
+    method: 'delete',
+    data
+  });
+}
+
+export function updatePasskeySettings(data) {
+  return request({
+    url: '/v1/users/mfa/passkeys/settings',
+    method: 'put',
+    data
+  });
+}

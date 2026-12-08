@@ -2,9 +2,9 @@ English | [简体中文](mfa.zh-CN.md)
 
 [Guide index](../README.md)
 
-# TOTP Multi Factor Authentication, MFA
+# Multi-Factor Authentication (TOTP MFA) & Passkeys
 
-SublinkPro supports TOTP based multi factor authentication to improve admin account security.
+SublinkPro supports TOTP-based multi-factor authentication and WebAuthn Passkeys for passwordless sign-in, strengthening admin account security while streamlining everyday logins.
 
 ## Usage Flow
 
@@ -66,6 +66,7 @@ When TOTP is enabled on an account, these operations require the current dynamic
 - Disable TOTP
 - Regenerate recovery codes
 - Rebind TOTP
+- Add or delete Passkeys
 
 Where:
 
@@ -108,9 +109,53 @@ SUBLINK_MFA_RESET_SECRET=your-break-glass-secret
 - User has no usable recovery code
 - Operations staff need to help restore access
 
+## Passkeys (WebAuthn)
+
+SublinkPro supports standard WebAuthn Passkeys so you can sign in without a password using device biometrics (Touch ID, Face ID, Windows Hello), hardware security keys (such as YubiKey), or password managers (such as Bitwarden, 1Password, or iCloud Keychain).
+
+### 1. Add a Passkey
+
+Open:
+
+`Settings -> Personal Settings -> Security Settings -> Passkeys`
+
+Then follow these steps:
+
+1. Click **Add Passkey**.
+2. Enter an optional label for the device and verify your current password (and TOTP code if enabled).
+3. Click **Continue with device** and follow the browser prompt to register your biometric or security key.
+
+Each account can register up to 20 passkeys, and passkeys can be renamed or deleted at any time.
+
+### 2. Passwordless Sign-in
+
+Once at least one passkey is registered, the login page shows a **Sign in with Passkey** button (requires HTTPS or `localhost`):
+
+- Click the button directly for one-tap discoverable sign-in without entering a username, password, or CAPTCHA.
+- Or enter a username first to scope the challenge to that account's passkeys.
+
+### 3. Session Lifetime & Immediate Revocation
+
+Under `Settings -> Personal Settings -> Security Settings -> Passkeys`, you can configure the **Passkey sign-in session lifetime**:
+
+- **Never expires by default (`0` days)**: convenient for self-hosted admin panels on trusted personal devices.
+- **Customizable lifetime**: pick a preset (`7 / 30 / 90 / 365` days) or enter any custom duration from `1` to `3650` days.
+- **Immediate revocation**: even when set to never expire, deleting a passkey, changing your password, or changing your username immediately invalidates sessions issued by that passkey.
+
+### 4. Reverse Proxy & Multi-Domain Deployments (Optional)
+
+By default, SublinkPro derives the WebAuthn RP ID and origin automatically from the incoming HTTPS `Origin` / `Host` headers.
+
+If you run behind a complex reverse proxy or share credentials across subdomains, you can explicitly set:
+
+```bash
+SUBLINK_WEBAUTHN_RP_ID=example.com
+SUBLINK_WEBAUTHN_RP_ORIGINS=https://sub.example.com,https://admin.example.com
+```
+
 ## Security Advice
 
-- Enable TOTP for every admin account.
+- Enable TOTP for every admin account, and add Passkeys for phishing-resistant passwordless sign-in.
 - Use Cloudflare Turnstile as the preferred login CAPTCHA mode.
 - Protect `SUBLINK_JWT_SECRET`, `SUBLINK_API_ENCRYPTION_KEY`, and `SUBLINK_MFA_RESET_SECRET`.
 - Don't store recovery codes in plaintext browser notes, chats, or the same place as the account password.

@@ -31,6 +31,36 @@ func GetToken(user *models.User) (string, error) {
 	return token.SignedString([]byte(config.GetJwtSecret()))
 }
 
+// GetPasskeyToken 为 Passkey 登录签发 JWT；有效期遵循系统设置（默认 0 表示永久有效）
+func GetPasskeyToken(user *models.User, passkeyID int) (string, *time.Time, int, error) {
+	credentialSign := models.GenerateCredentialSign(user.Username, user.Password)
+	ttlDays := models.GetPasskeySessionTTLDays()
+	now := time.Now()
+	registered := jwt.RegisteredClaims{
+		IssuedAt: jwt.NewNumericDate(now),
+		Subject:  user.Username,
+	}
+	var expiresAt *time.Time
+	if ttlDays > 0 {
+		exp := now.Add(time.Duration(ttlDays) * 24 * time.Hour)
+		expiresAt = &exp
+		registered.ExpiresAt = jwt.NewNumericDate(exp)
+	}
+	claims := &middlewares.JwtClaims{
+		Username:         user.Username,
+		CredentialSign:   credentialSign,
+		AuthMethod:       "passkey",
+		PasskeyID:        passkeyID,
+		RegisteredClaims: registered,
+	}
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
+	signed, err := token.SignedString([]byte(config.GetJwtSecret()))
+	if err != nil {
+		return "", nil, ttlDays, err
+	}
+	return signed, expiresAt, ttlDays, nil
+}
+
 // GetCaptcha 获取验证码配置和图形验证码
 func GetCaptcha(c *gin.Context) {
 	captchaCfg := config.GetCaptchaConfig()

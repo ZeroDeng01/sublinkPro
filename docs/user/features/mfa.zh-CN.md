@@ -2,9 +2,9 @@
 
 [返回指南目录](../README.zh-CN.md)
 
-# TOTP 双重验证（MFA）
+# 双重验证（TOTP MFA）与通行密钥（Passkey）
 
-SublinkPro 支持基于 TOTP 的双重验证，用于提升后台账户安全性。
+SublinkPro 支持基于 TOTP 的双重验证和基于 WebAuthn 的通行密钥（Passkey）无密码登录，用于提升后台账户安全性并改善日常登录体验。
 
 ## 使用流程
 
@@ -66,6 +66,7 @@ SublinkPro 支持基于 TOTP 的双重验证，用于提升后台账户安全性
 - 关闭 TOTP
 - 重新生成恢复码
 - 重新绑定 TOTP
+- 添加或删除通行密钥（Passkey）
 
 其中：
 
@@ -108,9 +109,53 @@ SUBLINK_MFA_RESET_SECRET=your-break-glass-secret
 - 用户没有可用恢复码
 - 运维需要协助恢复访问
 
+## 通行密钥（Passkey / WebAuthn）
+
+SublinkPro 支持基于标准 WebAuthn 的通行密钥（Passkey），支持使用设备生物识别（Touch ID / Face ID / Windows Hello）、硬件安全密钥（如 YubiKey）或密码管理器（如 Bitwarden / 1Password / iCloud 钥匙串）一键无密码登录。
+
+### 1. 添加通行密钥
+
+进入：
+
+`设置 -> 个人设置 -> 安全设置 -> 通行密钥（Passkey）`
+
+按以下步骤添加：
+
+1. 点击 **添加通行密钥**
+2. 填写密钥名称（可选，便于区分不同设备），并输入当前密码（若已启用 TOTP 需同时输入动态验证码）
+3. 点击 **开始验证设备**，按浏览器提示完成指纹、面容或安全密钥确认
+
+每个账户最多可绑定 20 个通行密钥，支持随时重命名或删除。
+
+### 2. 无密码登录
+
+绑定至少一个通行密钥后，登录页会自动显示 **使用通行密钥登录** 按钮（需在 HTTPS 或 `localhost` 环境下访问）：
+
+- 可直接点击按钮，使用系统弹出的已保存通行密钥完成一键登录（支持 Discoverable Credential，无需先输入用户名或验证码）
+- 也可先填写用户名再点击按钮，仅验证该账户下的通行密钥
+
+### 3. 登录有效期与即时吊销
+
+在 `设置 -> 个人设置 -> 安全设置 -> 通行密钥（Passkey）` 中可自定义 **通行密钥登录有效期**：
+
+- **默认永久有效（`0` 天）**：适合个人自托管环境在常用设备上免重复登录
+- **支持自定义天数**：可选择 `7 / 30 / 90 / 365` 天预设，或自定义 `1` 到 `3650` 天
+- **即时吊销**：即使设置为永久有效，只要在后台删除对应的通行密钥、修改账户密码或修改用户名，通过该通行密钥签发的所有登录会话都会立即失效
+
+### 4. 反向代理与多域名部署（可选）
+
+默认情况下，SublinkPro 会根据当前 HTTPS 请求的 `Origin` / `Host` 自动推导 WebAuthn RP ID 与合法来源，开箱即用。
+
+如果部署在复杂反向代理或多子域名架构下需要固定 RP ID 或放行多个来源，可在环境变量中配置：
+
+```bash
+SUBLINK_WEBAUTHN_RP_ID=example.com
+SUBLINK_WEBAUTHN_RP_ORIGINS=https://sub.example.com,https://admin.example.com
+```
+
 ## 安全建议
 
-- 为所有管理员账户启用 TOTP
+- 为所有管理员账户启用 TOTP，并按需绑定通行密钥（Passkey）
 - 使用 Cloudflare Turnstile 作为首选登录验证码模式
 - 妥善保管 `SUBLINK_JWT_SECRET`、`SUBLINK_API_ENCRYPTION_KEY` 和 `SUBLINK_MFA_RESET_SECRET`
 - 不要把恢复码保存在浏览器明文笔记、聊天记录或和账号密码同一处

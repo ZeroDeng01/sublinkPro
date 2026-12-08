@@ -26,9 +26,11 @@ type pendingMFAClaims struct {
 }
 
 type MFAStatusResponse struct {
-	Enabled             bool `json:"enabled"`
-	PendingEnrollment   bool `json:"pendingEnrollment"`
-	RecoveryCodesRemain int  `json:"recoveryCodesRemaining"`
+	Enabled               bool `json:"enabled"`
+	PendingEnrollment     bool `json:"pendingEnrollment"`
+	RecoveryCodesRemain   int  `json:"recoveryCodesRemaining"`
+	PasskeyCount          int  `json:"passkeyCount"`
+	PasskeySessionTTLDays int  `json:"passkeySessionTtlDays"`
 }
 
 type verifyMFARequest struct {
@@ -202,11 +204,31 @@ func respondLoginSuccess(c *gin.Context, user *models.User, ip string) {
 	utils.OkDetailedI18n(c, "登录成功", buildLoginSuccessData(token), "backend.auth.login.success", nil)
 }
 
+func respondPasskeyLoginSuccess(c *gin.Context, user *models.User, passkeyID int, ip string) {
+	token, expiresAt, ttlDays, err := GetPasskeyToken(user, passkeyID)
+	if err != nil {
+		utils.Error("获取通行密钥token失败: %v", err)
+		utils.FailWithI18n(c, "获取token失败", "backend.auth.login.tokenFailed", nil)
+		return
+	}
+	data := buildLoginSuccessData(token)
+	data["authMethod"] = "passkey"
+	data["permanent"] = expiresAt == nil
+	data["sessionTtlDays"] = ttlDays
+	if expiresAt != nil {
+		data["expires"] = expiresAt.Format(time.RFC3339)
+	}
+	go notifyUserLogin(user.Username, ip)
+	utils.OkDetailedI18n(c, "登录成功", data, "backend.auth.login.success", nil)
+}
+
 func buildMFAStatus(user *models.User) MFAStatusResponse {
 	return MFAStatusResponse{
-		Enabled:             user.TOTPEnabled,
-		PendingEnrollment:   strings.TrimSpace(user.TOTPPendingSecret) != "",
-		RecoveryCodesRemain: user.CountRecoveryCodes(),
+		Enabled:               user.TOTPEnabled,
+		PendingEnrollment:     strings.TrimSpace(user.TOTPPendingSecret) != "",
+		RecoveryCodesRemain:   user.CountRecoveryCodes(),
+		PasskeyCount:          models.CountUserPasskeys(user.ID),
+		PasskeySessionTTLDays: models.GetPasskeySessionTTLDays(),
 	}
 }
 

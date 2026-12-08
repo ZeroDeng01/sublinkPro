@@ -68,6 +68,8 @@ func UserMe(c *gin.Context) {
 			"enabled":                user.TOTPEnabled,
 			"pendingEnrollment":      buildMFAStatus(user).PendingEnrollment,
 			"recoveryCodesRemaining": user.CountRecoveryCodes(),
+			"passkeyCount":           models.CountUserPasskeys(user.ID),
+			"passkeySessionTtlDays":  models.GetPasskeySessionTTLDays(),
 		},
 	})
 }
@@ -128,6 +130,11 @@ func UserSet(c *gin.Context) {
 		utils.Error("修改密码失败: %v", err)
 		utils.FailWithMsg(c, err.Error())
 		return
+	}
+	if NewUsername != user.Username {
+		if syncErr := models.SyncPasskeyUsername(user.ID, NewUsername); syncErr != nil {
+			utils.Warn("同步通行密钥用户名失败: %v", syncErr)
+		}
 	}
 
 	// 修改成功
@@ -236,6 +243,11 @@ func UserUpdateProfile(c *gin.Context) {
 		utils.Error("个人资料更新失败: %v", err)
 		utils.FailWithMsg(c, "个人资料更新失败: "+err.Error())
 		return
+	}
+	if req.Username != user.Username {
+		if syncErr := models.SyncPasskeyUsername(user.ID, req.Username); syncErr != nil {
+			utils.Warn("同步通行密钥用户名失败: %v", syncErr)
+		}
 	}
 
 	utils.OkWithMsg(c, "个人资料更新成功")
