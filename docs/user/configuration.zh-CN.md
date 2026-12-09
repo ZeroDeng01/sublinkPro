@@ -421,6 +421,7 @@ services:
       - "./db:/app/db"
       - "./template:/app/template"
       - "./logs:/app/logs"
+      - "./backups:/app/backups"
     environment:
       - SUBLINK_PORT=8000
       # 数据库 DSN（可选，未设置时默认使用 SQLite）

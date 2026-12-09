@@ -71,7 +71,7 @@
 | 📋 **订阅分享** | 多链接管理、过期策略、访问统计、分享链接设备限额 | [📖](docs/user/features/subscription-share.zh-CN.md) |
 | 🌐 **Host 管理** | 域名映射、DNS 配置、CDN 优选 | [📖](docs/user/features/host.zh-CN.md) |
 | ☁️ **Cloudflare Tunnel** | 无公网 IP 暴露管理界面、页面托管 cloudflared | [📖](docs/user/features/cloudflare-tunnel.zh-CN.md) |
-| 💾 **WebDAV 备份** | 加密保存 WebDAV 凭据，支持手动或定时上传系统备份、查看远程 ZIP 并从页面恢复 | [📖](docs/user/features/backup.zh-CN.md) |
+| 💾 **系统备份** | 即时下载、本地定时保留、WebDAV / S3 定时备份与恢复、S3 文件下载 | [📖](docs/user/features/backup.zh-CN.md) |
 | 🔌 **代理网关** | 支持 SOCKS5/HTTP/Mixed 监听入口、独立账号、按用户名选策略、粘性会话、健康感知选路和实时统计 | [📖](docs/user/features/proxy-gateway.zh-CN.md) |
 | 🤖 **Telegram Bot** | 远程测速、订阅管理、系统监控 | [📖](docs/user/features/telegram-bot.zh-CN.md) |
 | 📜 **脚本系统** | 节点过滤、内容后处理、多脚本链式执行 | [📖](docs/user/features/script-support.zh-CN.md) |
@@ -91,6 +91,7 @@
 > - `./db`：数据库、配置文件、GeoIP 等本地数据
 > - `./template`：模板文件
 > - `./logs`：运行日志
+> - `./backups`：服务器本地系统备份 ZIP
 
 创建 `docker-compose.yml`：
 
@@ -105,6 +106,7 @@ services:
       - "./db:/app/db"
       - "./template:/app/template"
       - "./logs:/app/logs"
+      - "./backups:/app/backups"
     restart: unless-stopped
 ```
 

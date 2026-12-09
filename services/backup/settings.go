@@ -12,6 +12,7 @@ import (
 	"sublink/models"
 
 	"github.com/robfig/cron/v3"
+	"gorm.io/gorm"
 )
 
 const (
@@ -24,9 +25,11 @@ const (
 	settingAllowPrivate      = "backup_webdav_allow_private_network"
 	settingScheduleEnabled   = "backup_webdav_schedule_enabled"
 	settingCronExpr          = "backup_webdav_cron_expr"
+	settingRetentionCount    = "backup_webdav_retention_count"
 	defaultRemotePath        = "SublinkPro"
 	defaultTimeoutSeconds    = 60
 	maxTimeoutSeconds        = 600
+	maxRetentionCount        = 1000
 )
 
 var cronSpacePattern = regexp.MustCompile(`\s+`)
@@ -42,6 +45,7 @@ type Config struct {
 	AllowPrivateNetwork bool   `json:"allowPrivateNetwork"`
 	ScheduleEnabled     bool   `json:"scheduleEnabled"`
 	CronExpr            string `json:"cronExpr"`
+	RetentionCount      int    `json:"retentionCount"`
 }
 
 // PublicConfig is safe to return to clients.
@@ -57,6 +61,7 @@ type PublicConfig struct {
 	AllowPrivateNetwork bool   `json:"allowPrivateNetwork"`
 	ScheduleEnabled     bool   `json:"scheduleEnabled"`
 	CronExpr            string `json:"cronExpr"`
+	RetentionCount      int    `json:"retentionCount"`
 }
 
 // ConfigUpdate is accepted from the settings API. An empty Password preserves the saved password.
@@ -71,9 +76,14 @@ type ConfigUpdate struct {
 	AllowPrivateNetwork bool   `json:"allowPrivateNetwork"`
 	ScheduleEnabled     bool   `json:"scheduleEnabled"`
 	CronExpr            string `json:"cronExpr"`
+	RetentionCount      *int   `json:"retentionCount"`
 }
 
 func LoadConfig() (Config, error) {
+	retentionCount, err := loadRetentionCount(settingRetentionCount, 0)
+	if err != nil {
+		return Config{}, err
+	}
 	password := ""
 	encrypted := settingValue(settingPasswordEncrypted)
 	if encrypted != "" {
@@ -93,6 +103,7 @@ func LoadConfig() (Config, error) {
 		AllowPrivateNetwork: settingBool(settingAllowPrivate, false),
 		ScheduleEnabled:     settingBool(settingScheduleEnabled, false),
 		CronExpr:            settingValue(settingCronExpr),
+		RetentionCount:      retentionCount,
 	}
 	if cfg.RemotePath == "" {
 		cfg.RemotePath = defaultRemotePath
@@ -101,6 +112,10 @@ func LoadConfig() (Config, error) {
 }
 
 func ResolveConfig(update ConfigUpdate) (Config, error) {
+	retentionCount, err := resolveRetentionCount(settingRetentionCount, update.RetentionCount, 0)
+	if err != nil {
+		return Config{}, err
+	}
 	password := ""
 	if !update.ClearPassword {
 		if update.Password != "" {
@@ -123,6 +138,7 @@ func ResolveConfig(update ConfigUpdate) (Config, error) {
 		AllowPrivateNetwork: update.AllowPrivateNetwork,
 		ScheduleEnabled:     update.ScheduleEnabled,
 		CronExpr:            update.CronExpr,
+		RetentionCount:      retentionCount,
 	}
 	return normalizeAndValidateConfig(cfg, true)
 }
@@ -149,6 +165,7 @@ func SaveConfig(cfg Config) error {
 		{settingAllowPrivate, strconv.FormatBool(cfg.AllowPrivateNetwork)},
 		{settingScheduleEnabled, strconv.FormatBool(cfg.ScheduleEnabled)},
 		{settingCronExpr, cfg.CronExpr},
+		{settingRetentionCount, strconv.Itoa(cfg.RetentionCount)},
 	}
 	for _, item := range values {
 		if err := models.SetSetting(item.key, item.value); err != nil {
@@ -171,10 +188,14 @@ func ToPublicConfig(cfg Config) PublicConfig {
 		AllowPrivateNetwork: cfg.AllowPrivateNetwork,
 		ScheduleEnabled:     cfg.ScheduleEnabled,
 		CronExpr:            cfg.CronExpr,
+		RetentionCount:      cfg.RetentionCount,
 	}
 }
 
 func normalizeAndValidateConfig(cfg Config, requireURL bool) (Config, error) {
+	if err := validateRetentionCount(cfg.RetentionCount); err != nil {
+		return Config{}, err
+	}
 	cfg.BaseURL = strings.TrimRight(strings.TrimSpace(cfg.BaseURL), "/")
 	cfg.Username = strings.TrimSpace(cfg.Username)
 	cfg.RemotePath = strings.Trim(strings.TrimSpace(cfg.RemotePath), "/")
@@ -273,6 +294,36 @@ func settingValue(key string) string {
 	return strings.TrimSpace(value)
 }
 
+func resolveRetentionCount(key string, count *int, defaultCount int) (int, error) {
+	if count == nil {
+		return loadRetentionCount(key, defaultCount)
+	}
+	return *count, nil
+}
+
+// Explicit zero is unlimited. Use the default only when no setting has been saved.
+func loadRetentionCount(key string, defaultCount int) (int, error) {
+	value, err := models.GetSetting(key)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return defaultCount, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	count, err := strconv.Atoi(strings.TrimSpace(value))
+	if err != nil {
+		return 0, errors.New("备份保留份数无效")
+	}
+	return count, validateRetentionCount(count)
+}
+
+func validateRetentionCount(count int) error {
+	if count < 0 || count > maxRetentionCount {
+		return fmt.Errorf("备份保留份数必须为 0 到 %d", maxRetentionCount)
+	}
+	return nil
+}
+
 func settingInt(key string, fallback int) int {
 	value, err := strconv.Atoi(settingValue(key))
 	if err != nil || value <= 0 {
@@ -308,5 +359,6 @@ func PreservedSettingKeys() []string {
 		settingAllowPrivate,
 		settingScheduleEnabled,
 		settingCronExpr,
+		settingRetentionCount,
 	}
 }

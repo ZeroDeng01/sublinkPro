@@ -9,7 +9,7 @@
 - [安装、更新和卸载](installation.zh-CN.md)
 - [实例配置](configuration.zh-CN.md)
 - [实例安全与应急恢复](security-guidelines.zh-CN.md)
-- [备份、恢复与 WebDAV](features/backup.zh-CN.md)
+- [系统备份与恢复](features/backup.zh-CN.md)
 - [配置 Cloudflare Tunnel](features/cloudflare-tunnel.zh-CN.md)
 - [启用双重验证和恢复码](features/mfa.zh-CN.md)
 

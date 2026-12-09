@@ -24,7 +24,7 @@
 > **推荐使用 Docker Compose 部署**，便于管理配置、升级和维护。
 
 > [!IMPORTANT]
-> `db/`、`template/`、`logs/` 属于运行时持久化目录，请在升级和迁移时保留。
+> `db/`、`template/`、`logs/`、`backups/` 属于运行时持久化目录，请在升级和迁移时保留。
 
 创建 `docker-compose.yml` 文件：
 
@@ -42,6 +42,7 @@ services:
       - "./db:/app/db"
       - "./template:/app/template"
       - "./logs:/app/logs"
+      - "./backups:/app/backups"
     restart: unless-stopped
 ```
 
@@ -58,6 +59,7 @@ services:
       - "./db:/app/db"
       - "./template:/app/template"
       - "./logs:/app/logs"
+      - "./backups:/app/backups"
     restart: unless-stopped
 
   substore:
@@ -93,6 +95,7 @@ docker run --name sublinkpro -p 8000:8000 \
   -v $PWD/db:/app/db \
   -v $PWD/template:/app/template \
   -v $PWD/logs:/app/logs \
+  -v $PWD/backups:/app/backups \
   -d zerodeng/sublink-pro
 ```
 
@@ -106,6 +109,7 @@ docker run --name sublinkpro -p 8000:8000 \
   -v $PWD/db:/app/db \
   -v $PWD/template:/app/template \
   -v $PWD/logs:/app/logs \
+  -v $PWD/backups:/app/backups \
   -d zerodeng/sublink-pro:preview
 ```
 
@@ -119,6 +123,7 @@ docker run --name sublinkpro -p 8000:8000 \
   -v $PWD/db:/app/db \
   -v $PWD/template:/app/template \
   -v $PWD/logs:/app/logs \
+  -v $PWD/backups:/app/backups \
   -d zerodeng/sublink-pro:dev
 ```
 
@@ -157,7 +162,7 @@ sh -c "$(wget -qO- https://raw.githubusercontent.com/ZeroDeng01/sublinkPro/refs/
 ```
 
 > [!NOTE]
-> 卸载脚本会询问是否保留数据目录（db、logs、template），选择保留可用于后续重新安装时恢复数据。
+> 卸载脚本会询问是否保留数据目录（db、logs、template），选择保留可用于后续重新安装时恢复数据。如需保留历史备份，也请保留独立的 `backups/` 目录。
 
 ---
 
@@ -206,6 +211,7 @@ docker run --name sublinkpro -p 8000:8000 \
   -v $PWD/db:/app/db \
   -v $PWD/template:/app/template \
   -v $PWD/logs:/app/logs \
+  -v $PWD/backups:/app/backups \
   -d zerodeng/sublink-pro
 
 # （可选）清理旧镜像

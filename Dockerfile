@@ -77,7 +77,7 @@ RUN apk add --no-cache tzdata ca-certificates curl && \
     curl -fsSL "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-${cloudflared_arch}" -o /usr/local/bin/cloudflared && \
     chmod +x /usr/local/bin/cloudflared && \
     cloudflared version
-RUN mkdir -p /app/db /app/logs /app/template && chmod 777 /app/db /app/logs /app/template
+RUN mkdir -p /app/db /app/logs /app/template /app/backups && chmod 777 /app/db /app/logs /app/template && chmod 1777 /app/backups
 
 COPY --from=backend-builder /app/sublinkPro /app/sublinkPro
 

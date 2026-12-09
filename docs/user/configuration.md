@@ -420,6 +420,7 @@ services:
       - "./db:/app/db"
       - "./template:/app/template"
       - "./logs:/app/logs"
+      - "./backups:/app/backups"
     environment:
       - SUBLINK_PORT=8000
       # Database DSN, optional. SQLite is used by default when unset.

@@ -54,6 +54,7 @@ docker run --name sublinkpro -p 8000:8000 \
   -v $PWD/db:/app/db \
   -v $PWD/template:/app/template \
   -v $PWD/logs:/app/logs \
+  -v $PWD/backups:/app/backups \
   -d zerodeng/sublink-pro
 ```
 
@@ -76,6 +77,7 @@ services:
       - "./db:/app/db"
       - "./template:/app/template"
       - "./logs:/app/logs"
+      - "./backups:/app/backups"
     restart: unless-stopped
 ```
 
@@ -102,6 +104,7 @@ services:
       - "./db:/app/db"
       - "./template:/app/template"
       - "./logs:/app/logs"
+      - "./backups:/app/backups"
     environment:
       - SUBLINK_PORT=8000            # in-container port
       # - SUBLINK_DSN=mysql://user:pass@tcp(mysql:3306)/sublink?charset=utf8mb4&parseTime=True&loc=Local
@@ -253,7 +256,7 @@ commands. Prefix docker/compose commands with their existing SSH access:
 
 ```bash
 ssh user@host 'docker run --name sublinkpro -p 8000:8000 \
-  -v $PWD/db:/app/db -v $PWD/template:/app/template -v $PWD/logs:/app/logs \
+  -v $PWD/db:/app/db -v $PWD/template:/app/template -v $PWD/logs:/app/logs -v $PWD/backups:/app/backups \
   -d zerodeng/sublink-pro'
 ```
 
@@ -317,7 +320,7 @@ docker stop sublinkpro && docker rm sublinkpro
 docker pull zerodeng/sublink-pro
 # re-run the SAME docker run command used at install (same -v mounts!)
 docker run --name sublinkpro -p 8000:8000 \
-  -v $PWD/db:/app/db -v $PWD/template:/app/template -v $PWD/logs:/app/logs \
+  -v $PWD/db:/app/db -v $PWD/template:/app/template -v $PWD/logs:/app/logs -v $PWD/backups:/app/backups \
   -d zerodeng/sublink-pro
 docker image prune -f        # optional
 ```
@@ -328,7 +331,7 @@ install and offers Update (keeps data).
 ### Uninstall
 
 Confirm with the user first, and **always warn that deleting the data
-directories (`./db ./template ./logs`) is irreversible.** Removing the container
+directories (`./db ./template ./logs ./backups`) is irreversible.** Removing the container
 alone keeps the data.
 
 ```bash

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -27,12 +28,6 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 	"gorm.io/gorm/logger"
-)
-
-const (
-	maxMigrationZipEntries     = 10000
-	maxMigrationFileBytes      = int64(2 << 30)
-	maxMigrationExtractedBytes = int64(4 << 30)
 )
 
 var databaseMigrationRunning atomic.Bool
@@ -120,7 +115,8 @@ func RunDatabaseMigrationTask(ctx context.Context, taskID, uploadPath, originalN
 
 func ensureDatabaseMigrationCanRun(currentTaskID string) error {
 	for _, task := range GetTaskManager().GetRunningTasksInfo() {
-		if task.ID != currentTaskID {
+		// 已结束的任务仍会在内存中短暂保留，用于 SSE 通知。
+		if task.ID != currentTaskID && (task.Status == models.TaskStatusRunning || task.Status == models.TaskStatusPending) {
 			return fmt.Errorf("存在进行中的任务 %s，请等待其完成后再迁移", task.Name)
 		}
 	}
@@ -544,6 +540,10 @@ func extractMigrationZipTo(zipPath, tempRoot string) (string, error) {
 	}
 	defer func() { _ = reader.Close() }()
 
+	if err := backupservice.ValidateRestoreEntries(reader.File); err != nil {
+		return "", err
+	}
+
 	tempDir, err := os.MkdirTemp(tempRoot, "bundle-*")
 	if err != nil {
 		return "", fmt.Errorf("创建迁移临时目录失败: %w", err)
@@ -554,23 +554,6 @@ func extractMigrationZipTo(zipPath, tempRoot string) (string, error) {
 			_ = os.RemoveAll(tempDir)
 		}
 	}()
-	if len(reader.File) > maxMigrationZipEntries {
-		return "", fmt.Errorf("迁移压缩包文件数量超过 %d 个限制", maxMigrationZipEntries)
-	}
-	var declaredSize int64
-	for _, file := range reader.File {
-		if file.FileInfo().Mode()&os.ModeSymlink != 0 {
-			return "", fmt.Errorf("迁移压缩包包含不允许的符号链接: %s", file.Name)
-		}
-		if file.UncompressedSize64 > uint64(maxMigrationFileBytes) {
-			return "", fmt.Errorf("迁移压缩包文件超过 %d 字节限制: %s", maxMigrationFileBytes, file.Name)
-		}
-		if file.UncompressedSize64 > uint64(maxMigrationExtractedBytes-declaredSize) {
-			return "", fmt.Errorf("迁移压缩包解压后超过 %d 字节限制", maxMigrationExtractedBytes)
-		}
-		declaredSize += int64(file.UncompressedSize64)
-	}
-
 	var extractedSize int64
 	for _, file := range reader.File {
 		cleanName := filepath.Clean(filepath.FromSlash(file.Name))
@@ -604,14 +587,14 @@ func extractMigrationZipTo(zipPath, tempRoot string) (string, error) {
 			return "", fmt.Errorf("创建迁移临时文件失败: %w", err)
 		}
 
-		written, copyErr := io.Copy(dst, io.LimitReader(src, maxMigrationFileBytes+1))
+		written, copyErr := io.Copy(dst, io.LimitReader(src, backupservice.MaxRestoreFileBytes+1))
 		extractedSize += written
 		if copyErr != nil {
 			_ = dst.Close()
 			_ = src.Close()
 			return "", fmt.Errorf("解压迁移文件失败: %w", copyErr)
 		}
-		if written > maxMigrationFileBytes || extractedSize > maxMigrationExtractedBytes {
+		if written > backupservice.MaxRestoreFileBytes || extractedSize > backupservice.MaxRestoreExtractedBytes {
 			_ = dst.Close()
 			_ = src.Close()
 			return "", fmt.Errorf("迁移压缩包解压内容超过安全限制")
@@ -643,8 +626,38 @@ func findSQLiteDatabaseFile(root string) (string, error) {
 		return "", fmt.Errorf("压缩包中未找到 db 目录")
 	}
 
+	// 新备份明确记录实际 SQLite 快照位置；旧 ZIP 仍按原有规则查找。
+	markerPath := filepath.Join(root, backupservice.SQLiteBackupMarker)
+	info, err := os.Lstat(markerPath)
+	if err == nil {
+		if !info.Mode().IsRegular() || info.Size() > 4096 {
+			return "", fmt.Errorf("备份数据库标记无效")
+		}
+		data, err := os.ReadFile(markerPath)
+		if err != nil {
+			return "", err
+		}
+		name := string(data)
+		if name == "." || path.Clean(name) != name || strings.Contains(name, "\\") || !filepath.IsLocal(filepath.FromSlash(name)) {
+			return "", fmt.Errorf("备份数据库标记路径无效")
+		}
+		dbDir, err := os.OpenRoot(root)
+		if err != nil {
+			return "", err
+		}
+		defer func() { _ = dbDir.Close() }()
+		fileInfo, err := dbDir.Lstat(filepath.FromSlash(name))
+		if err != nil || !fileInfo.Mode().IsRegular() {
+			return "", fmt.Errorf("备份数据库标记指定的文件不存在或无效")
+		}
+		return filepath.Join(root, filepath.FromSlash(name)), nil
+	}
+	if !os.IsNotExist(err) {
+		return "", err
+	}
+
 	candidates := make([]string, 0)
-	err := filepath.Walk(root, func(path string, info os.FileInfo, walkErr error) error {
+	err = filepath.Walk(root, func(path string, info os.FileInfo, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
 		}
@@ -834,6 +847,8 @@ func importSystemSettings(state *databaseMigrationState) error {
 func preservedTargetSettingKeys() []string {
 	keys := []string{"jwt_secret", config.LocalAPIEncryptionKeySetting, "cloudflared_enabled", "cloudflared_tunnel_token_encrypted"}
 	keys = append(keys, backupservice.PreservedSettingKeys()...)
+	keys = append(keys, backupservice.LocalPreservedSettingKeys()...)
+	keys = append(keys, backupservice.S3PreservedSettingKeys()...)
 	return append(keys, socks5service.PreservedSettingKeys()...)
 }
 

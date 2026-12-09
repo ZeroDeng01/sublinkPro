@@ -41,7 +41,8 @@ import Snackbar from '@mui/material/Snackbar';
 import Alert from '@mui/material/Alert';
 import Backdrop from '@mui/material/Backdrop';
 import CircularProgress from '@mui/material/CircularProgress';
-import request from 'api/request';
+import { downloadSystemBackup } from 'api/settings';
+import { downloadBackup } from 'utils/downloadBackup';
 import GeoIPSettingsDialog from 'views/settings/components/GeoIPSettingsDialog';
 
 // ==============================|| 问候语计算 ||============================== //
@@ -209,39 +210,7 @@ export default function ProfileSection() {
     openConfirm('profile.backup.title', 'profile.backup.confirm', async () => {
       setBackupLoading(true);
       try {
-        const response = await request({
-          url: '/v1/backup/download',
-          method: 'get',
-          responseType: 'blob'
-        });
-
-        const data = response.data || response;
-
-        if (!(data instanceof Blob) || data.size === 0) {
-          setSnackbar({ open: true, message: t('profile.backup.invalidFile'), severity: 'error' });
-          return;
-        }
-
-        // 提取文件名
-        let filename = 'sublink-pro-backup.zip';
-        const contentDisposition = response.headers?.['content-disposition'];
-        if (contentDisposition) {
-          const match = contentDisposition.match(/filename="?([^"]+)"?|filename\*=UTF-8''([^"]+)/);
-          if (match && (match[1] || match[2])) {
-            filename = decodeURIComponent(match[2] || match[1]);
-          }
-        }
-
-        // 创建下载链接
-        const url = window.URL.createObjectURL(data);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = filename;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        window.URL.revokeObjectURL(url);
-
+        await downloadBackup(downloadSystemBackup(), 'sublink-pro-backup.zip');
         setSnackbar({ open: true, message: t('profile.backup.downloadStarted'), severity: 'success' });
       } catch (error) {
         console.error('Backup failed:', error);

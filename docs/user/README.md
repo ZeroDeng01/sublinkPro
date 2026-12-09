@@ -9,7 +9,7 @@ English | [简体中文](README.zh-CN.md)
 - [Install, update, or uninstall](installation.md)
 - [Configure the instance](configuration.md)
 - [Secure and recover an instance](security-guidelines.md)
-- [Back up and restore with WebDAV](features/backup.md)
+- [System backup and restore](features/backup.md)
 - [Set up Cloudflare Tunnel](features/cloudflare-tunnel.md)
 - [Set up MFA and recovery codes](features/mfa.md)
 

@@ -22,7 +22,7 @@ func setupBackupAPITestDB(t *testing.T) {
 	oldDialect := database.Dialect
 	oldInitialized := database.IsInitialized
 	db := testutil.OpenMemoryDB(t, "backup_api_test")
-	if err := db.AutoMigrate(&models.User{}, &models.SystemSetting{}); err != nil {
+	if err := db.AutoMigrate(&models.User{}, &models.SystemSetting{}, &models.Task{}); err != nil {
 		t.Fatalf("auto migrate backup tables: %v", err)
 	}
 	if err := db.Create(&models.User{Username: "admin", Role: "admin"}).Error; err != nil {
@@ -40,6 +40,9 @@ func setupBackupAPITestDB(t *testing.T) {
 	if err := models.InitSettingCache(); err != nil {
 		t.Fatal(err)
 	}
+	if err := models.InitTaskCache(); err != nil {
+		t.Fatal(err)
+	}
 	t.Cleanup(func() {
 		database.DB = oldDB
 		database.Dialect = oldDialect
@@ -47,6 +50,7 @@ func setupBackupAPITestDB(t *testing.T) {
 		if oldDB != nil {
 			_ = models.InitUserCache()
 			_ = models.InitSettingCache()
+			_ = models.InitTaskCache()
 		}
 		testutil.CloseDB(t, db)
 	})
