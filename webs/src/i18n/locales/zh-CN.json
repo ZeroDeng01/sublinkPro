@@ -1544,7 +1544,7 @@
       },
       "local": {
         "title": "系统备份 · 本地",
-        "subheader": "即时下载系统备份，或在服务器 backups/ 目录保留历史备份（与 db 同级）。",
+        "subheader": "即时下载系统备份，或在服务器备份目录保留历史备份（默认与 db 同级的 backups/）。",
         "sensitive": "备份包含敏感数据，请妥善保管下载的文件。",
         "scheduleHelper": "按 Cron 表达式自动生成系统备份并保存在服务器本地，仅支持 SQLite。",
         "taskHistory": "新建备份（含即时下载）与定时备份的执行记录可在任务管理查看。",

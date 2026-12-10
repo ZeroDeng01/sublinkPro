@@ -94,7 +94,19 @@ func (c *MapCache[K, V]) GetAllSorted(less func(a, b V) bool) []V {
 func (c *MapCache[K, V]) Set(key K, value V) {
 	c.lock.Lock()
 	defer c.lock.Unlock()
+	c.setLocked(key, value)
+}
 
+// SetMany 在同一把锁内更新一组实体，读者不会看到部分更新。
+func (c *MapCache[K, V]) SetMany(items []V) {
+	c.lock.Lock()
+	defer c.lock.Unlock()
+	for _, item := range items {
+		c.setLocked(c.getKey(item), item)
+	}
+}
+
+func (c *MapCache[K, V]) setLocked(key K, value V) {
 	// 如果已存在，先从索引中移除旧值
 	if oldValue, exists := c.data[key]; exists {
 		c.removeFromIndexes(key, oldValue)

@@ -82,44 +82,76 @@ type S3ConfigUpdate struct {
 }
 
 func LoadS3Config() (S3Config, error) {
-	retentionCount, err := loadRetentionCount(settingS3RetentionCount, 0)
+	values, err := models.GetSettings(S3PreservedSettingKeys())
 	if err != nil {
 		return S3Config{}, err
 	}
-	secret, err := loadStoredS3Secret()
+	retentionCount, err := s3RetentionCount(values)
 	if err != nil {
 		return S3Config{}, err
 	}
+	secret, err := decryptS3Secret(values[settingS3SecretEncrypted])
+	if err != nil {
+		return S3Config{}, err
+	}
+	value := func(key string) string { return strings.TrimSpace(values[key]) }
+	boolValue := func(key string) bool {
+		parsed, _ := strconv.ParseBool(value(key))
+		return parsed
+	}
+	timeout, _ := strconv.Atoi(value(settingS3TimeoutSeconds))
 	return normalizeS3Config(S3Config{
-		Provider:            settingValue(settingS3Provider),
-		Endpoint:            settingValue(settingS3Endpoint),
-		Region:              settingValue(settingS3Region),
-		Bucket:              settingValue(settingS3Bucket),
-		AccessKeyID:         settingValue(settingS3AccessKeyID),
+		Provider:            value(settingS3Provider),
+		Endpoint:            value(settingS3Endpoint),
+		Region:              value(settingS3Region),
+		Bucket:              value(settingS3Bucket),
+		AccessKeyID:         value(settingS3AccessKeyID),
 		SecretAccessKey:     secret,
-		Prefix:              settingValue(settingS3Prefix),
-		PublicBaseURL:       settingValue(settingS3PublicBaseURL),
-		PathStyle:           settingBool(settingS3PathStyle, false),
-		TimeoutSeconds:      settingInt(settingS3TimeoutSeconds, defaultTimeoutSeconds),
-		AllowInsecureHTTP:   settingBool(settingS3AllowHTTP, false),
-		AllowPrivateNetwork: settingBool(settingS3AllowPrivate, false),
-		ScheduleEnabled:     settingBool(settingS3ScheduleEnabled, false),
-		CronExpr:            settingValue(settingS3CronExpr),
+		Prefix:              value(settingS3Prefix),
+		PublicBaseURL:       value(settingS3PublicBaseURL),
+		PathStyle:           boolValue(settingS3PathStyle),
+		TimeoutSeconds:      timeout,
+		AllowInsecureHTTP:   boolValue(settingS3AllowHTTP),
+		AllowPrivateNetwork: boolValue(settingS3AllowPrivate),
+		ScheduleEnabled:     boolValue(settingS3ScheduleEnabled),
+		CronExpr:            value(settingS3CronExpr),
 		RetentionCount:      retentionCount,
 	}, false)
 }
 
+func s3RetentionCount(values map[string]string) (int, error) {
+	if value, ok := values[settingS3RetentionCount]; ok {
+		return parseRetentionCount(value)
+	}
+	return 0, nil
+}
+
 func ResolveS3Config(update S3ConfigUpdate) (S3Config, error) {
-	retentionCount, err := resolveRetentionCount(settingS3RetentionCount, update.RetentionCount, 0)
+	var keys []string
+	if update.RetentionCount == nil {
+		keys = append(keys, settingS3RetentionCount)
+	}
+	if !update.ClearSecretAccessKey && update.SecretAccessKey == "" {
+		keys = append(keys, settingS3SecretEncrypted)
+	}
+	values, err := models.GetSettings(keys)
 	if err != nil {
 		return S3Config{}, err
+	}
+	var retentionCount int
+	if update.RetentionCount != nil {
+		retentionCount = *update.RetentionCount
+	} else {
+		retentionCount, err = s3RetentionCount(values)
+		if err != nil {
+			return S3Config{}, err
+		}
 	}
 	secret := ""
 	if !update.ClearSecretAccessKey {
 		secret = update.SecretAccessKey
 		if secret == "" {
-			var err error
-			secret, err = loadStoredS3Secret()
+			secret, err = decryptS3Secret(values[settingS3SecretEncrypted])
 			if err != nil {
 				return S3Config{}, err
 			}
@@ -143,29 +175,24 @@ func SaveS3Config(cfg S3Config) error {
 	if err != nil {
 		return fmt.Errorf("加密 S3 Secret Access Key 失败: %w", err)
 	}
-	values := []struct{ key, value string }{
-		{settingS3Provider, cfg.Provider},
-		{settingS3Endpoint, cfg.Endpoint},
-		{settingS3Region, cfg.Region},
-		{settingS3Bucket, cfg.Bucket},
-		{settingS3AccessKeyID, cfg.AccessKeyID},
-		{settingS3SecretEncrypted, encrypted},
-		{settingS3Prefix, cfg.Prefix},
-		{settingS3PublicBaseURL, cfg.PublicBaseURL},
-		{settingS3PathStyle, strconv.FormatBool(cfg.PathStyle)},
-		{settingS3TimeoutSeconds, strconv.Itoa(cfg.TimeoutSeconds)},
-		{settingS3AllowHTTP, strconv.FormatBool(cfg.AllowInsecureHTTP)},
-		{settingS3AllowPrivate, strconv.FormatBool(cfg.AllowPrivateNetwork)},
-		{settingS3ScheduleEnabled, strconv.FormatBool(cfg.ScheduleEnabled)},
-		{settingS3CronExpr, cfg.CronExpr},
-		{settingS3RetentionCount, strconv.Itoa(cfg.RetentionCount)},
+	values := []models.SystemSetting{
+		{Key: settingS3Provider, Value: cfg.Provider},
+		{Key: settingS3Endpoint, Value: cfg.Endpoint},
+		{Key: settingS3Region, Value: cfg.Region},
+		{Key: settingS3Bucket, Value: cfg.Bucket},
+		{Key: settingS3AccessKeyID, Value: cfg.AccessKeyID},
+		{Key: settingS3SecretEncrypted, Value: encrypted},
+		{Key: settingS3Prefix, Value: cfg.Prefix},
+		{Key: settingS3PublicBaseURL, Value: cfg.PublicBaseURL},
+		{Key: settingS3PathStyle, Value: strconv.FormatBool(cfg.PathStyle)},
+		{Key: settingS3TimeoutSeconds, Value: strconv.Itoa(cfg.TimeoutSeconds)},
+		{Key: settingS3AllowHTTP, Value: strconv.FormatBool(cfg.AllowInsecureHTTP)},
+		{Key: settingS3AllowPrivate, Value: strconv.FormatBool(cfg.AllowPrivateNetwork)},
+		{Key: settingS3ScheduleEnabled, Value: strconv.FormatBool(cfg.ScheduleEnabled)},
+		{Key: settingS3CronExpr, Value: cfg.CronExpr},
+		{Key: settingS3RetentionCount, Value: strconv.Itoa(cfg.RetentionCount)},
 	}
-	for _, item := range values {
-		if err := models.SetSetting(item.key, item.value); err != nil {
-			return err
-		}
-	}
-	return nil
+	return models.SetSettings(values)
 }
 
 func ToPublicS3Config(cfg S3Config) S3PublicConfig {
@@ -279,8 +306,8 @@ func normalizeS3Config(cfg S3Config, requireConfigured bool) (S3Config, error) {
 	return cfg, nil
 }
 
-func loadStoredS3Secret() (string, error) {
-	secret, err := models.DecryptLocalSecret(settingValue(settingS3SecretEncrypted))
+func decryptS3Secret(encrypted string) (string, error) {
+	secret, err := models.DecryptLocalSecret(strings.TrimSpace(encrypted))
 	if err != nil {
 		return "", fmt.Errorf("解密 S3 Secret Access Key 失败: %w", err)
 	}

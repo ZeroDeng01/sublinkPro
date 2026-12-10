@@ -27,6 +27,7 @@ SublinkPro supports several configuration methods. Priority from highest to lowe
 | `SUBLINK_PORT` | Service port | 8000 |
 | `SUBLINK_DSN` | Database DSN, supports sqlite/mysql/postgres | SQLite by default: `sqlite://./db/sublink.db` |
 | `SUBLINK_DB_PATH` | Local data directory and default SQLite database directory | ./db |
+| `SUBLINK_BACKUP_PATH` | Local system backup directory | `backups/` alongside the effective data directory |
 | `SUBLINK_LOG_PATH` | Log directory | ./logs |
 | `SUBLINK_JWT_SECRET` | JWT signing secret | Generated automatically |
 | `SUBLINK_API_ENCRYPTION_KEY` | API encryption key | Generated automatically |
@@ -103,6 +104,9 @@ Choose **GitHub fetch proxy** on the **Rule providers** page. Direct fetching is
 
 # Set the local data directory, used for config file, GeoIP, and default SQLite
 ./sublinkpro run --db /data
+
+# Store local backups on a separate disk
+./sublinkpro run --backup /mnt/backup/sublinkpro
 
 # Reset admin password
 ./sublinkpro setting -username admin -password newpass

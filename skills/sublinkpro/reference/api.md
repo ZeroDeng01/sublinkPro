@@ -954,7 +954,7 @@ All endpoints below require an administrator account and are disabled in demo mo
 
 Local storage endpoints (same admin and demo-mode restrictions):
 - **GET/POST** `/api/v1/backup/local` — load/save `scheduleEnabled`, `cronExpr`, optional `retentionCount` (default 10, 0 unlimited).
-- **POST** `/api/v1/backup/local/create` — create a persistent ZIP under `backups/`, alongside the data directory, and apply retention.
+- **POST** `/api/v1/backup/local/create` — create a persistent ZIP under the configured local backup directory (by default `backups/` alongside the data directory) and apply retention.
 - **GET** `/api/v1/backup/local/files` — list local ZIP files, newest first.
 - **GET** `/api/v1/backup/local/download?filename=<name>` — authenticated ZIP download.
 - **POST** `/api/v1/backup/local/restore` — restore a saved local ZIP using the same JSON body and task lifecycle as WebDAV. The saved ZIP is retained.

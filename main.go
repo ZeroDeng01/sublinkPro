@@ -174,6 +174,7 @@ func main() {
 		port        int
 		dsn         string
 		dbPath      string
+		backupPath  string
 		logPath     string
 		logLevel    string
 		configFile  string
@@ -186,6 +187,7 @@ func main() {
 	flag.IntVar(&port, "p", 0, "服务端口 (简写)")
 	flag.StringVar(&dsn, "dsn", "", "数据库 DSN (支持 sqlite/mysql/postgres)")
 	flag.StringVar(&dbPath, "db", "", "本地数据目录 / SQLite 默认数据库目录")
+	flag.StringVar(&backupPath, "backup", "", "本地备份目录")
 	flag.StringVar(&logPath, "log", "", "日志目录路径")
 	flag.StringVar(&logLevel, "log-level", "", "日志等级 (debug/info/warn/error/fatal)")
 	flag.StringVar(&configFile, "config", "", "配置文件名 (相对于本地数据目录)")
@@ -209,6 +211,7 @@ func main() {
 			settingCmd.StringVar(&password, "password", "", "设置密码")
 			settingCmd.StringVar(&dsn, "dsn", "", "数据库 DSN (支持 sqlite/mysql/postgres)")
 			settingCmd.StringVar(&dbPath, "db", "", "本地数据目录 / SQLite 默认数据库目录")
+			settingCmd.StringVar(&backupPath, "backup", "", "本地备份目录")
 			settingCmd.StringVar(&logPath, "log", "", "日志目录路径")
 			settingCmd.StringVar(&logLevel, "log-level", "", "日志等级 (debug/info/warn/error/fatal)")
 			settingCmd.StringVar(&configFile, "config", "", "配置文件名")
@@ -219,7 +222,7 @@ func main() {
 			}
 
 			// 初始化数据库目录和数据库
-			if err := initDatabase(dsn, dbPath, logPath, logLevel, configFile, port); err != nil {
+			if err := initDatabase(dsn, dbPath, backupPath, logPath, logLevel, configFile, port); err != nil {
 				fmt.Fprintln(os.Stderr, err)
 				os.Exit(1)
 			}
@@ -235,6 +238,7 @@ func main() {
 			runCmd.IntVar(&port, "p", 0, "服务端口 (简写)")
 			runCmd.StringVar(&dsn, "dsn", "", "数据库 DSN (支持 sqlite/mysql/postgres)")
 			runCmd.StringVar(&dbPath, "db", "", "本地数据目录 / SQLite 默认数据库目录")
+			runCmd.StringVar(&backupPath, "backup", "", "本地备份目录")
 			runCmd.StringVar(&logPath, "log", "", "日志目录路径")
 			runCmd.StringVar(&logLevel, "log-level", "", "日志等级 (debug/info/warn/error/fatal)")
 			runCmd.StringVar(&configFile, "config", "", "配置文件名")
@@ -244,7 +248,7 @@ func main() {
 				os.Exit(1)
 			}
 
-			if err := initDatabase(dsn, dbPath, logPath, logLevel, configFile, port); err != nil {
+			if err := initDatabase(dsn, dbPath, backupPath, logPath, logLevel, configFile, port); err != nil {
 				fmt.Fprintln(os.Stderr, err)
 				os.Exit(1)
 			}
@@ -270,7 +274,7 @@ func main() {
 	}
 
 	// 默认运行模式
-	if err := initDatabase(dsn, dbPath, logPath, logLevel, configFile, port); err != nil {
+	if err := initDatabase(dsn, dbPath, backupPath, logPath, logLevel, configFile, port); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
@@ -278,12 +282,13 @@ func main() {
 }
 
 // initDatabase 初始化数据库和配置
-func initDatabase(dsn, dbPath, logPath, logLevel, configFile string, port int) error {
+func initDatabase(dsn, dbPath, backupPath, logPath, logLevel, configFile string, port int) error {
 	// 设置命令行配置
 	cmdCfg := &config.CommandLineConfig{
 		Port:       port,
 		DSN:        dsn,
 		DBPath:     dbPath,
+		BackupPath: backupPath,
 		LogPath:    logPath,
 		LogLevel:   logLevel,
 		ConfigFile: configFile,
@@ -353,6 +358,7 @@ func printHelp() {
   -p, --port      服务端口 (默认: 8000)
   --dsn           数据库 DSN (支持 sqlite/mysql/postgres)
   -db             本地数据目录 / SQLite 默认数据库目录 (默认: ./db)
+  --backup        本地备份目录 (默认: 本地数据目录同级 backups/)
   -log            日志目录路径 (默认: ./logs)
   --log-level     日志等级 (debug/info/warn/error/fatal, 默认: info)
   -c, --config    配置文件名 (默认: config.yaml)
@@ -362,6 +368,7 @@ func printHelp() {
   SUBLINK_PORT               服务端口
   SUBLINK_DSN                数据库 DSN (优先于 db_path，支持 sqlite/mysql/postgres)
   SUBLINK_DB_PATH            本地数据目录 / SQLite 默认数据库目录
+  SUBLINK_BACKUP_PATH        本地备份目录
   SUBLINK_LOG_PATH           日志目录路径
   SUBLINK_LOG_LEVEL          日志等级 (debug/info/warn/error/fatal)
   SUBLINK_JWT_SECRET         JWT签名密钥 (可选，自动生成)

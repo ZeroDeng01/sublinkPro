@@ -8,11 +8,11 @@ SublinkPro supports downloading a current system backup, retaining backups on th
 
 ## Download and local backup
 
-Sign in as an administrator and open **User Center → System Backup**. Download the current backup to your computer, or create a persistent backup in the server backup directory `backups/` alongside `db/` and download it from the local backup list.
+Sign in as an administrator and open **User Center → System Backup**. Download the current backup to your computer, or create a persistent backup in the server backup directory (by default `backups/` alongside `db/`) and download it from the local backup list.
 
 - Enable a separate local schedule if desired (default 03:00 daily).
 - The local retention count defaults to 10 and can be set to 0–1000; 0 means unlimited retention.
-- Historical backups are excluded from new ZIPs. Mount `./backups:/app/backups` separately in Docker. If `SUBLINK_DB_PATH` is customized, backups are stored alongside that directory.
+- Historical backups are excluded from new ZIPs. The local backup directory defaults to `backups/` alongside the effective data directory. Set `--backup /mnt/backup/sublinkpro`, `SUBLINK_BACKUP_PATH`, or `backup_path` in `db/config.yaml` to override it (in that order of precedence). All local backup operations use this directory. In Docker, mount `./backups:/app/backups` or mount your custom directory at the configured container path. Do not set the backup directory to the data directory itself or inside the template directory, which is replaced during restore.
 - Select **Restore** next to a saved local ZIP to restore directly, or use the existing database migration workflow with a downloaded ZIP. The original saved backup is retained.
 
 ## WebDAV

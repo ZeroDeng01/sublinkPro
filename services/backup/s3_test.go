@@ -254,6 +254,46 @@ func TestS3ConfigStoresEncryptedSecretAndSupportsClear(t *testing.T) {
 	if err != nil || loaded.SecretAccessKey != update.SecretAccessKey || loaded.Provider != update.Provider || loaded.Endpoint != "https://s3.oss-cn-shanghai.aliyuncs.com" || loaded.PublicBaseURL != "https://mybucket.oss-cn-shanghai.aliyuncs.com" {
 		t.Fatalf("load config failed: %v", err)
 	}
+	t.Run("failed batch save preserves database and cache", func(t *testing.T) {
+		readSettings := func() []models.SystemSetting {
+			t.Helper()
+			var settings []models.SystemSetting
+			if err := db.Where("key IN ?", S3PreservedSettingKeys()).Order("key").Find(&settings).Error; err != nil {
+				t.Fatal(err)
+			}
+			return settings
+		}
+		beforeDB := readSettings()
+		beforeCache := models.GetAllSettings()
+		// Simulate a storage failure at the Bucket field after earlier fields have been submitted.
+		if err := db.Exec(`CREATE TRIGGER fail_s3_bucket BEFORE INSERT ON system_settings
+			WHEN NEW.key = 'backup_s3_bucket' AND NEW.value = 'new-bucket'
+			BEGIN SELECT RAISE(ABORT, 'fixture bucket write failed'); END`).Error; err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			if err := db.Exec("DROP TRIGGER fail_s3_bucket").Error; err != nil {
+				t.Error(err)
+			}
+		})
+		next := loaded
+		next.Endpoint = "https://s3.example.com"
+		next.Bucket = "new-bucket"
+		next.SecretAccessKey = "dummy-new-secret"
+		next.RetentionCount = 5
+		if err := SaveS3Config(next); err == nil {
+			t.Fatal("expected simulated write failure")
+		}
+		if !reflect.DeepEqual(readSettings(), beforeDB) {
+			t.Fatal("failed save changed persisted S3 settings")
+		}
+		if !reflect.DeepEqual(models.GetAllSettings(), beforeCache) {
+			t.Fatal("failed save changed cached S3 settings")
+		}
+		if got, err := LoadS3Config(); err != nil || got != loaded {
+			t.Fatal("failed save did not retain the last complete S3 configuration")
+		}
+	})
 	public := ToPublicS3Config(loaded)
 	serialized, err := json.Marshal(public)
 	if err != nil || !public.Configured || !public.HasSecretAccessKey || strings.Contains(string(serialized), update.SecretAccessKey) {

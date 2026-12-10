@@ -195,6 +195,20 @@ func writeArchive(ctx context.Context, dst io.Writer, folders []archiveFolder, s
 }
 
 func addFolder(ctx context.Context, zipWriter *zip.Writer, folder archiveFolder, snapshot *sqliteArchiveSnapshot) error {
+	var backupRelative string
+	if folder.zipName == "db" {
+		dbDir, err := filepath.Abs(folder.sourcePath)
+		if err != nil {
+			return err
+		}
+		backupDir, err := filepath.Abs(config.GetBackupPath())
+		if err != nil {
+			return err
+		}
+		if relative, err := filepath.Rel(dbDir, backupDir); err == nil && relative != "." && filepath.IsLocal(relative) {
+			backupRelative = relative
+		}
+	}
 	return filepath.Walk(folder.sourcePath, func(filePath string, info os.FileInfo, walkErr error) error {
 		if walkErr != nil {
 			return fmt.Errorf("读取备份目录 %s 失败: %w", folder.zipName, walkErr)
@@ -209,8 +223,8 @@ func addFolder(ctx context.Context, zipWriter *zip.Writer, folder archiveFolder,
 		if err != nil {
 			return err
 		}
-		// Exclude the legacy db/backups location without migrating or deleting its files.
-		if folder.zipName == "db" && relPath == localBackupDir && info.IsDir() {
+		// Exclude the configured backup directory and legacy db/backups from new archives.
+		if folder.zipName == "db" && (relPath == localBackupDir || relPath == backupRelative) && info.IsDir() {
 			return filepath.SkipDir
 		}
 		if folder.zipName == "db" && snapshot != nil && snapshot.replaces(relPath) {

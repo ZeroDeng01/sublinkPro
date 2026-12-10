@@ -267,3 +267,66 @@ func TestLocalBackupOverRestoreLimitKeepsPreviousBackup(t *testing.T) {
 	}
 	_ = os.Remove(archive.Path)
 }
+
+func TestLocalBackupUsesConfiguredDirectory(t *testing.T) {
+	setupLocalBackupSettings(t)
+	t.Chdir(t.TempDir())
+	t.Setenv("SUBLINK_DB_PATH", "db")
+	dir := filepath.Join("db", "custom", "history")
+	t.Setenv("SUBLINK_BACKUP_PATH", dir)
+	for _, folder := range []string{"db", "template"} {
+		if err := os.Mkdir(folder, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := SaveLocalConfig(LocalConfig{RetentionCount: 1}); err != nil {
+		t.Fatal(err)
+	}
+	first, err := CreateLocalBackup(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, first.Name)); err != nil {
+		t.Fatal(err)
+	}
+	second, err := CreateLocalBackup(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := ListLocalBackups()
+	if err != nil || len(files) != 1 || files[0].Name != second.Name {
+		t.Fatalf("unexpected backup list: %v, %v", files, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, first.Name)); !os.IsNotExist(err) {
+		t.Fatalf("old archive not cleaned up: %v", err)
+	}
+	file, _, err := OpenLocalBackup(second.Name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = file.Close() }()
+	info, err := file.Stat()
+	if err != nil {
+		t.Fatal(err)
+	}
+	archive, err := zip.NewReader(file, info.Size())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range archive.File {
+		if strings.HasPrefix(entry.Name, "db/custom/history/") {
+			t.Fatalf("archive contains its own backup directory: %s", entry.Name)
+		}
+	}
+}
+
+func TestLocalBackupDirectoryRejectsRestoreSources(t *testing.T) {
+	t.Chdir(t.TempDir())
+	t.Setenv("SUBLINK_DB_PATH", "db")
+	for _, dir := range []string{"db", "template", "template/custom/history"} {
+		t.Setenv("SUBLINK_BACKUP_PATH", dir)
+		if _, err := ListLocalBackups(); err == nil {
+			t.Fatalf("expected invalid backup directory %q to fail", dir)
+		}
+	}
+}

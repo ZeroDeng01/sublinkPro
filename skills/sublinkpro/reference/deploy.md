@@ -201,6 +201,7 @@ file: `config.example.yaml` in the repo root — point power users there.
 | `SUBLINK_PORT` | `8000` | Web UI + API port (in-container). |
 | `SUBLINK_DSN` | _(SQLite)_ | DB connection. Empty = SQLite at `db/sublink.db`. MySQL/Postgres examples below. |
 | `SUBLINK_DB_PATH` | `./db` | Local data dir (config, SQLite, GeoIP). |
+| `SUBLINK_BACKUP_PATH` | Sibling `backups/` of the effective data dir | Local backup directory; also settable with `--backup` or YAML `backup_path`. Mount the configured container path in Docker. Do not place backups in the data directory root or under the template directory. |
 | `SUBLINK_LOG_PATH` | `./logs` | Log directory. |
 | `SUBLINK_LOG_LEVEL` | `info` | `debug` / `info` / `warn` / `error` / `fatal`. |
 | `SUBLINK_EXPIRE_DAYS` | `14` | Login token validity (days). |

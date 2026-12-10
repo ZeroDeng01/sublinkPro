@@ -1544,7 +1544,7 @@
       },
       "local": {
         "title": "System backup · Local",
-        "subheader": "Download a fresh system backup or keep backup history in the server backups/ directory (alongside db).",
+        "subheader": "Download a fresh system backup or keep backup history on the server (backups/ alongside db by default).",
         "sensitive": "Backups contain sensitive data. Keep downloaded files secure.",
         "scheduleHelper": "Create backups on the server on a cron schedule (SQLite only).",
         "taskHistory": "View records of newly created backups (including immediate downloads) and scheduled backups in Tasks.",

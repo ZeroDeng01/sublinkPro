@@ -88,10 +88,36 @@ func LocalPreservedSettingKeys() []string {
 var localBackupMu sync.Mutex
 
 func localBackupDirectory() string {
-	return filepath.Join(config.GetDBPath(), "..", localBackupDir)
+	return config.GetBackupPath()
+}
+
+// Local backups must survive template restores and must not replace the whole data directory.
+func validateLocalBackupDirectory(dir string) error {
+	absolute, err := filepath.Abs(dir)
+	if err != nil {
+		return err
+	}
+	dbDir, err := filepath.Abs(config.GetDBPath())
+	if err != nil {
+		return err
+	}
+	if absolute == dbDir {
+		return errors.New("本地备份目录不能与数据目录相同")
+	}
+	templateDir, err := filepath.Abs("template")
+	if err != nil {
+		return err
+	}
+	if relative, err := filepath.Rel(templateDir, absolute); err == nil && filepath.IsLocal(relative) {
+		return errors.New("本地备份目录不能位于模板目录内，恢复时会替换模板目录")
+	}
+	return nil
 }
 
 func checkLocalBackupDirectory(dir string) error {
+	if err := validateLocalBackupDirectory(dir); err != nil {
+		return err
+	}
 	info, err := os.Lstat(dir)
 	if err != nil {
 		return err
@@ -111,6 +137,10 @@ func CreateLocalBackup(ctx context.Context) (RemoteFile, error) {
 	}
 	defer localBackupMu.Unlock()
 
+	dir := localBackupDirectory()
+	if err := validateLocalBackupDirectory(dir); err != nil {
+		return RemoteFile{}, err
+	}
 	cfg, err := LoadLocalConfig()
 	if err != nil {
 		return RemoteFile{}, err
@@ -121,7 +151,6 @@ func CreateLocalBackup(ctx context.Context) (RemoteFile, error) {
 	}
 	defer func() { _ = os.Remove(archive.Path) }()
 
-	dir := localBackupDirectory()
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return RemoteFile{}, err
 	}

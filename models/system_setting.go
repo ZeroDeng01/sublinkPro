@@ -1,11 +1,14 @@
 package models
 
 import (
+	"errors"
 	"fmt"
 	"sublink/cache"
 	"sublink/database"
 	"sublink/utils"
+	"sync"
 
+	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
 
@@ -17,12 +20,17 @@ type SystemSetting struct {
 // settingCache 使用新的泛型缓存，主键为 Key
 var settingCache *cache.MapCache[string, SystemSetting]
 
+// 串行化写入、缓存回填和整组读取，保证数据库提交与缓存发布顺序一致。
+var settingMu sync.Mutex
+
 func init() {
 	settingCache = cache.NewMapCache(func(s SystemSetting) string { return s.Key })
 }
 
 // InitSettingCache 初始化设置缓存
 func InitSettingCache() error {
+	settingMu.Lock()
+	defer settingMu.Unlock()
 	if database.DB == nil {
 		return fmt.Errorf("数据库未初始化")
 	}
@@ -49,6 +57,15 @@ func GetSetting(key string) (string, error) {
 		return setting.Value, nil
 	}
 
+	settingMu.Lock()
+	defer settingMu.Unlock()
+	return getSettingLocked(key)
+}
+
+func getSettingLocked(key string) (string, error) {
+	if setting, ok := settingCache.Get(key); ok {
+		return setting.Value, nil
+	}
 	if database.DB == nil {
 		return "", fmt.Errorf("数据库未初始化")
 	}
@@ -65,28 +82,51 @@ func GetSetting(key string) (string, error) {
 	return setting.Value, nil
 }
 
-// SetSetting 保存设置 (Write-Through)
+// GetSettings 读取同一版本的配置；不存在的键由调用方使用默认值。
+func GetSettings(keys []string) (map[string]string, error) {
+	settingMu.Lock()
+	defer settingMu.Unlock()
+
+	values := make(map[string]string, len(keys))
+	for _, key := range keys {
+		value, err := getSettingLocked(key)
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		values[key] = value
+	}
+	return values, nil
+}
+
+// SetSetting 保存单项设置 (Write-Through)。
 func SetSetting(key string, value string) error {
+	return SetSettings([]SystemSetting{{Key: key, Value: value}})
+}
+
+// SetSettings 原子保存整组设置，事务提交成功后一次性发布到缓存。
+func SetSettings(settings []SystemSetting) error {
+	if len(settings) == 0 {
+		return nil
+	}
+	settingMu.Lock()
+	defer settingMu.Unlock()
 	if database.DB == nil {
 		return fmt.Errorf("数据库未初始化")
 	}
 
-	setting := SystemSetting{
-		Key:   key,
-		Value: value,
-	}
-	// Write-Through: 先写数据库
-	err := database.DB.Clauses(clause.OnConflict{
-		Columns:   []clause.Column{{Name: "key"}},
-		DoUpdates: clause.AssignmentColumns([]string{"value"}),
-	}).Create(&setting).Error
-
+	err := database.WithTransaction(func(tx *gorm.DB) error {
+		return tx.Clauses(clause.OnConflict{
+			Columns:   []clause.Column{{Name: "key"}},
+			DoUpdates: clause.AssignmentColumns([]string{"value"}),
+		}).Create(&settings).Error
+	})
 	if err != nil {
 		return err
 	}
-
-	// 再更新缓存
-	settingCache.Set(key, setting)
+	settingCache.SetMany(settings)
 	return nil
 }
 

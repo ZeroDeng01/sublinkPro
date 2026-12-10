@@ -310,6 +310,10 @@ func loadRetentionCount(key string, defaultCount int) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	return parseRetentionCount(value)
+}
+
+func parseRetentionCount(value string) (int, error) {
 	count, err := strconv.Atoi(strings.TrimSpace(value))
 	if err != nil {
 		return 0, errors.New("备份保留份数无效")
