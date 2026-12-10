@@ -71,7 +71,7 @@ English | [简体中文](README.zh-CN.md)
 | 📋 **Subscription sharing** | Multiple links, expiration policies, access statistics, share link device limits | [📖](docs/user/features/subscription-share.md) |
 | 🌐 **Host management** | Domain mappings, DNS configuration, CDN preferred IPs | [📖](docs/user/features/host.md) |
 | ☁️ **Cloudflare Tunnel** | Expose the admin UI without a public IP, with cloudflared managed from the page | [📖](docs/user/features/cloudflare-tunnel.md) |
-| 💾 **WebDAV backup** | Encrypt WebDAV credentials, upload system backups on demand or by cron, list remote ZIP files, and restore from the page | [📖](docs/user/features/backup.md) |
+| 💾 **System backup** | Download current backups, retain local ZIPs, and schedule WebDAV or S3-compatible storage backups | [📖](docs/user/features/backup.md) |
 | 🔌 **Proxy gateway** | SOCKS5/HTTP/Mixed listeners with independent accounts, username-selected routing policies, sticky sessions, health-aware node selection, and live statistics | [📖](docs/user/features/proxy-gateway.md) |
 | 🤖 **Telegram Bot** | Remote speed tests, subscription management, system monitoring | [📖](docs/user/features/telegram-bot.md) |
 | 📜 **Script system** | Node filtering, content post processing, chained scripts | [📖](docs/user/features/script-support.md) |
@@ -91,6 +91,7 @@ English | [简体中文](README.zh-CN.md)
 > - `./db`: database, configuration files, GeoIP, and other local data
 > - `./template`: template files
 > - `./logs`: runtime logs
+> - `./backups`: server-local system backup ZIPs
 
 Create `docker-compose.yml`:
 
@@ -105,6 +106,7 @@ services:
       - "./db:/app/db"
       - "./template:/app/template"
       - "./logs:/app/logs"
+      - "./backups:/app/backups"
     restart: unless-stopped
 ```
 

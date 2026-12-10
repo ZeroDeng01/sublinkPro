@@ -32,6 +32,10 @@ port: 8000
 # 环境变量: SUBLINK_DB_PATH
 # db_path: ./db
 
+# 本地备份目录，未指定时为实际数据目录同级的 backups/
+# 环境变量: SUBLINK_BACKUP_PATH
+# backup_path: /mnt/backup/sublinkpro
+
 # 日志等级 (debug/info/warn/error/fatal)
 # debug: 调试信息，开发时使用
 # info: 一般信息，正常运行状态（默认）

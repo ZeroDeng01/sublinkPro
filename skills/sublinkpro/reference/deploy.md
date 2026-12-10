@@ -54,6 +54,7 @@ docker run --name sublinkpro -p 8000:8000 \
   -v $PWD/db:/app/db \
   -v $PWD/template:/app/template \
   -v $PWD/logs:/app/logs \
+  -v $PWD/backups:/app/backups \
   -d zerodeng/sublink-pro
 ```
 
@@ -76,6 +77,7 @@ services:
       - "./db:/app/db"
       - "./template:/app/template"
       - "./logs:/app/logs"
+      - "./backups:/app/backups"
     restart: unless-stopped
 ```
 
@@ -102,6 +104,7 @@ services:
       - "./db:/app/db"
       - "./template:/app/template"
       - "./logs:/app/logs"
+      - "./backups:/app/backups"
     environment:
       - SUBLINK_PORT=8000            # in-container port
       # - SUBLINK_DSN=mysql://user:pass@tcp(mysql:3306)/sublink?charset=utf8mb4&parseTime=True&loc=Local
@@ -198,6 +201,7 @@ file: `config.example.yaml` in the repo root — point power users there.
 | `SUBLINK_PORT` | `8000` | Web UI + API port (in-container). |
 | `SUBLINK_DSN` | _(SQLite)_ | DB connection. Empty = SQLite at `db/sublink.db`. MySQL/Postgres examples below. |
 | `SUBLINK_DB_PATH` | `./db` | Local data dir (config, SQLite, GeoIP). |
+| `SUBLINK_BACKUP_PATH` | Sibling `backups/` of the effective data dir | Local backup directory; also settable with `--backup` or YAML `backup_path`. Mount the configured container path in Docker. Do not place backups in the data directory root or under the template directory. |
 | `SUBLINK_LOG_PATH` | `./logs` | Log directory. |
 | `SUBLINK_LOG_LEVEL` | `info` | `debug` / `info` / `warn` / `error` / `fatal`. |
 | `SUBLINK_EXPIRE_DAYS` | `14` | Login token validity (days). |
@@ -253,7 +257,7 @@ commands. Prefix docker/compose commands with their existing SSH access:
 
 ```bash
 ssh user@host 'docker run --name sublinkpro -p 8000:8000 \
-  -v $PWD/db:/app/db -v $PWD/template:/app/template -v $PWD/logs:/app/logs \
+  -v $PWD/db:/app/db -v $PWD/template:/app/template -v $PWD/logs:/app/logs -v $PWD/backups:/app/backups \
   -d zerodeng/sublink-pro'
 ```
 
@@ -317,7 +321,7 @@ docker stop sublinkpro && docker rm sublinkpro
 docker pull zerodeng/sublink-pro
 # re-run the SAME docker run command used at install (same -v mounts!)
 docker run --name sublinkpro -p 8000:8000 \
-  -v $PWD/db:/app/db -v $PWD/template:/app/template -v $PWD/logs:/app/logs \
+  -v $PWD/db:/app/db -v $PWD/template:/app/template -v $PWD/logs:/app/logs -v $PWD/backups:/app/backups \
   -d zerodeng/sublink-pro
 docker image prune -f        # optional
 ```
@@ -328,7 +332,7 @@ install and offers Update (keeps data).
 ### Uninstall
 
 Confirm with the user first, and **always warn that deleting the data
-directories (`./db ./template ./logs`) is irreversible.** Removing the container
+directories (`./db ./template ./logs ./backups`) is irreversible.** Removing the container
 alone keeps the data.
 
 ```bash

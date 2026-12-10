@@ -256,3 +256,120 @@ export function restoreWebDAVBackup(data) {
     timeout: 0
   });
 }
+
+export function getLocalBackupSettings() {
+  return request({
+    url: '/v1/backup/local',
+    method: 'get'
+  });
+}
+
+export function updateLocalBackupSettings(data) {
+  return request({
+    url: '/v1/backup/local',
+    method: 'post',
+    data
+  });
+}
+
+export function createLocalBackup() {
+  return request({
+    url: '/v1/backup/local/create',
+    method: 'post',
+    timeout: 0
+  });
+}
+
+export function listLocalBackups() {
+  return request({
+    url: '/v1/backup/local/files',
+    method: 'get'
+  });
+}
+
+export function downloadSystemBackup() {
+  return request({
+    url: '/v1/backup/download',
+    method: 'get',
+    responseType: 'blob',
+    timeout: 0
+  });
+}
+
+export function downloadLocalBackup(filename) {
+  return request({
+    url: '/v1/backup/local/download',
+    method: 'get',
+    params: { filename },
+    responseType: 'blob',
+    timeout: 0
+  });
+}
+
+export function restoreLocalBackup(data) {
+  return request({
+    url: '/v1/backup/local/restore',
+    method: 'post',
+    data,
+    timeout: 0
+  });
+}
+
+export function getS3BackupSettings() {
+  return request({
+    url: '/v1/backup/s3',
+    method: 'get'
+  });
+}
+
+export function updateS3BackupSettings(data) {
+  return request({
+    url: '/v1/backup/s3',
+    method: 'post',
+    data
+  });
+}
+
+export function testS3Backup(data) {
+  return request({
+    url: '/v1/backup/s3/test',
+    method: 'post',
+    data,
+    timeout: 0
+  });
+}
+
+export function uploadS3Backup() {
+  return request({
+    url: '/v1/backup/s3/upload',
+    method: 'post',
+    timeout: 0
+  });
+}
+
+export function listS3Backups() {
+  return request({
+    url: '/v1/backup/s3/files',
+    method: 'get',
+    timeout: 0
+  });
+}
+
+export function downloadS3Backup(filename) {
+  return request({
+    url: '/v1/backup/s3/download',
+    method: 'get',
+    params: { filename },
+    responseType: 'blob',
+    timeout: 0
+  });
+}
+
+export function restoreS3Backup(data) {
+  return request({
+    url: '/v1/backup/s3/restore',
+    method: 'post',
+    data,
+    timeout: 0
+  });
+}

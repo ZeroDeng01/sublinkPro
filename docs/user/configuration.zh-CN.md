@@ -27,6 +27,7 @@ SublinkPro 支持多种配置方式，优先级从高到低为：
 | `SUBLINK_PORT` | 服务端口                            | 8000                                |
 | `SUBLINK_DSN` | 数据库 DSN（支持 sqlite/mysql/postgres） | 默认使用 SQLite：`sqlite://./db/sublink.db` |
 | `SUBLINK_DB_PATH` | 本地数据目录 / SQLite 默认数据库目录        | ./db                                |
+| `SUBLINK_BACKUP_PATH` | 本地系统备份目录 | 实际数据目录同级的 `backups/` |
 | `SUBLINK_LOG_PATH` | 日志目录                            | ./logs                              |
 | `SUBLINK_JWT_SECRET` | JWT签名密钥                         | (自动生成)                              |
 | `SUBLINK_API_ENCRYPTION_KEY` | API加密密钥                         | (自动生成)                              |
@@ -103,6 +104,9 @@ SublinkPro 可以使用外部 Sub-Store 后端作为可选 sidecar，为订阅�
 
 # 指定本地数据目录（配置文件 / GeoIP / 默认 SQLite）
 ./sublinkpro run --db /data
+
+# 将本地备份保存到独立磁盘
+./sublinkpro run --backup /mnt/backup/sublinkpro
 
 # 重置管理员密码
 ./sublinkpro setting -username admin -password newpass
@@ -421,6 +425,7 @@ services:
       - "./db:/app/db"
       - "./template:/app/template"
       - "./logs:/app/logs"
+      - "./backups:/app/backups"
     environment:
       - SUBLINK_PORT=8000
       # 数据库 DSN（可选，未设置时默认使用 SQLite）

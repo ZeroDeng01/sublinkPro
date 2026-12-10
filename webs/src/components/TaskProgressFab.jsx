@@ -140,7 +140,9 @@ const FabTaskItem = ({ task, currentTime, theme, tokens }) => {
       sub_update: CloudSyncIcon,
       tag_rule: LocalOfferIcon,
       db_migration: StorageIcon,
-      webdav_backup: BackupIcon
+      webdav_backup: BackupIcon,
+      local_backup: BackupIcon,
+      s3_backup: BackupIcon
     };
 
     return {

@@ -90,7 +90,9 @@ const TASK_TYPE_ICONS = {
   sub_update: CloudSyncIcon,
   tag_rule: LocalOfferIcon,
   db_migration: StorageIcon,
-  webdav_backup: BackupIcon
+  webdav_backup: BackupIcon,
+  local_backup: BackupIcon,
+  s3_backup: BackupIcon
 };
 
 const TASK_TRIGGER_ICONS = {
@@ -1032,6 +1034,14 @@ export default function TaskList() {
             <MenuItem value="webdav_backup">
               <BackupIcon sx={{ fontSize: 16, mr: 1, color: getTaskTypeMeta('webdav_backup').color }} />
               {t('tasks.type.webdavBackup')}
+            </MenuItem>
+            <MenuItem value="local_backup">
+              <BackupIcon sx={{ fontSize: 16, mr: 1, color: getTaskTypeMeta('local_backup').color }} />
+              {t('tasks.type.localBackup')}
+            </MenuItem>
+            <MenuItem value="s3_backup">
+              <BackupIcon sx={{ fontSize: 16, mr: 1, color: getTaskTypeMeta('s3_backup').color }} />
+              {t('tasks.type.s3Backup')}
             </MenuItem>
           </Select>
         </FormControl>

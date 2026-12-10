@@ -12,6 +12,9 @@ const (
 	// JobIDRuleProviderRefresh 规则集定时刷新任务ID
 	JobIDRuleProviderRefresh = -103
 
+	JobIDLocalBackup = -104
+	JobIDS3Backup    = -105
+
 	// 预留区间 -100 ~ -199 用于未来系统任务
 	// 新增系统任务时按顺序递减分配ID
 )

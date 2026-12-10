@@ -6,9 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
-	"net/netip"
 	"net/url"
 	"os"
 	"path"
@@ -17,46 +15,7 @@ import (
 	"time"
 )
 
-const (
-	maxWebDAVResponseBytes = int64(2 << 20)
-	MaxBackupArchiveBytes  = int64(1 << 30)
-)
-
-var blockedWebDAVPrefixes = []netip.Prefix{
-	netip.MustParsePrefix("0.0.0.0/8"),
-	netip.MustParsePrefix("10.0.0.0/8"),
-	netip.MustParsePrefix("100.64.0.0/10"),
-	netip.MustParsePrefix("127.0.0.0/8"),
-	netip.MustParsePrefix("169.254.0.0/16"),
-	netip.MustParsePrefix("172.16.0.0/12"),
-	netip.MustParsePrefix("192.0.0.0/24"),
-	netip.MustParsePrefix("192.0.2.0/24"),
-	netip.MustParsePrefix("192.88.99.0/24"),
-	netip.MustParsePrefix("192.168.0.0/16"),
-	netip.MustParsePrefix("198.18.0.0/15"),
-	netip.MustParsePrefix("198.51.100.0/24"),
-	netip.MustParsePrefix("203.0.113.0/24"),
-	netip.MustParsePrefix("224.0.0.0/4"),
-	netip.MustParsePrefix("240.0.0.0/4"),
-	netip.MustParsePrefix("::/128"),
-	netip.MustParsePrefix("::1/128"),
-	netip.MustParsePrefix("64:ff9b:1::/48"),
-	netip.MustParsePrefix("100::/64"),
-	netip.MustParsePrefix("2001::/23"),
-	netip.MustParsePrefix("2001:db8::/32"),
-	netip.MustParsePrefix("2002::/16"),
-	netip.MustParsePrefix("3fff::/20"),
-	netip.MustParsePrefix("fc00::/7"),
-	netip.MustParsePrefix("fe80::/10"),
-	netip.MustParsePrefix("ff00::/8"),
-}
-
-// RemoteFile describes one backup ZIP stored in WebDAV.
-type RemoteFile struct {
-	Name       string    `json:"name"`
-	Size       int64     `json:"size"`
-	ModifiedAt time.Time `json:"modifiedAt"`
-}
+const maxWebDAVResponseBytes = int64(2 << 20)
 
 // Client is a minimal WebDAV client for SublinkPro backup operations.
 type Client struct {
@@ -99,57 +58,6 @@ func NewClient(cfg Config) (*Client, error) {
 			},
 		},
 	}, nil
-}
-
-func safeDialContext(allowPrivate bool) func(context.Context, string, string) (net.Conn, error) {
-	dialer := &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}
-	return func(ctx context.Context, network, address string) (net.Conn, error) {
-		if allowPrivate {
-			return dialer.DialContext(ctx, network, address)
-		}
-		host, port, err := net.SplitHostPort(address)
-		if err != nil {
-			return nil, fmt.Errorf("解析 WebDAV 目标地址失败: %w", err)
-		}
-		addresses, err := net.DefaultResolver.LookupIPAddr(ctx, host)
-		if err != nil {
-			return nil, fmt.Errorf("解析 WebDAV 主机失败: %w", err)
-		}
-		if len(addresses) == 0 {
-			return nil, errors.New("WebDAV 主机没有可用地址")
-		}
-		for _, resolved := range addresses {
-			if !isPublicWebDAVIP(resolved.IP) {
-				return nil, fmt.Errorf("WebDAV 主机解析到私有或保留地址 %s；如需连接内网 NAS，请显式允许私有网络", resolved.IP)
-			}
-		}
-		var lastErr error
-		for _, resolved := range addresses {
-			conn, dialErr := dialer.DialContext(ctx, network, net.JoinHostPort(resolved.IP.String(), port))
-			if dialErr == nil {
-				return conn, nil
-			}
-			lastErr = dialErr
-		}
-		return nil, lastErr
-	}
-}
-
-func isPublicWebDAVIP(ip net.IP) bool {
-	address, ok := netip.AddrFromSlice(ip)
-	if !ok {
-		return false
-	}
-	address = address.Unmap()
-	if !address.IsGlobalUnicast() {
-		return false
-	}
-	for _, prefix := range blockedWebDAVPrefixes {
-		if prefix.Contains(address) {
-			return false
-		}
-	}
-	return true
 }
 
 func (c *Client) Test(ctx context.Context) error {
@@ -222,14 +130,44 @@ func (c *Client) Upload(ctx context.Context, archive Archive) (RemoteFile, error
 	if err != nil {
 		return RemoteFile{}, err
 	}
-	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		defer func() { _ = resp.Body.Close() }()
 		return RemoteFile{}, c.statusError(resp, "上传 WebDAV 备份")
 	}
-	return RemoteFile{Name: archive.Name, Size: archive.Size, ModifiedAt: archive.Modified}, nil
+	_ = resp.Body.Close()
+	result := RemoteFile{Name: archive.Name, Size: archive.Size, ModifiedAt: archive.Modified}
+	if c.config.RetentionCount > 0 {
+		files, err := c.list(ctx, true)
+		if err == nil {
+			err = rotateRemoteBackups(ctx, files, c.config.RetentionCount, result.Name, c.deleteBackup)
+		}
+		if err != nil {
+			return result, fmt.Errorf("备份已上传，但清理旧备份失败: %w", err)
+		}
+	}
+	return result, nil
+}
+
+func (c *Client) deleteBackup(ctx context.Context, name string) error {
+	if !isGeneratedBackupName(name) {
+		return errors.New("仅允许清理系统生成的备份文件")
+	}
+	resp, err := c.request(ctx, http.MethodDelete, c.fileURL(name), nil, nil, 0)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return c.statusError(resp, "清理 WebDAV 备份")
+	}
+	return nil
 }
 
 func (c *Client) List(ctx context.Context) ([]RemoteFile, error) {
+	return c.list(ctx, false)
+}
+
+func (c *Client) list(ctx context.Context, retention bool) ([]RemoteFile, error) {
 	resp, err := c.request(ctx, "PROPFIND", c.directoryURL(), strings.NewReader(propfindBody), map[string]string{"Depth": "1", "Content-Type": "application/xml"}, -1)
 	if err != nil {
 		return nil, err
@@ -249,11 +187,23 @@ func (c *Client) List(ctx context.Context) ([]RemoteFile, error) {
 	files := make([]RemoteFile, 0, len(result.Responses))
 	for _, response := range result.Responses {
 		item, ok := response.remoteFile()
-		if ok {
+		if ok && (!retention || (isGeneratedBackupName(item.Name) && c.isDirectChild(response.Href, item.Name))) {
 			files = append(files, item)
 		}
 	}
 	return files, nil
+}
+
+// Cleanup must never derive a deletion target from a different directory or origin.
+func (c *Client) isDirectChild(href, name string) bool {
+	directory, _ := url.Parse(c.directoryURL())
+	target, err := directory.Parse(strings.TrimSpace(href))
+	if err != nil {
+		return false
+	}
+	return strings.EqualFold(target.Scheme, directory.Scheme) && strings.EqualFold(target.Host, directory.Host) &&
+		target.User == nil && target.RawQuery == "" && target.Fragment == "" &&
+		target.Path == directory.Path+name
 }
 
 func (c *Client) Download(ctx context.Context, filename string, dst io.Writer) (int64, error) {

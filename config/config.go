@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"log"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -61,6 +62,7 @@ type AppConfig struct {
 	LoginBanDuration   int      `yaml:"login_ban_duration"`   // 登录失败封禁时间(分钟)
 	DSN                string   `yaml:"dsn"`                  // 数据库 DSN（支持 sqlite/mysql/postgres）
 	DBPath             string   `yaml:"db_path"`              // 本地数据目录 / SQLite 默认数据库目录
+	BackupPath         string   `yaml:"backup_path"`          // 本地备份目录（为空时与数据目录同级）
 	LogPath            string   `yaml:"log_path"`             // 日志目录
 	LogLevel           string   `yaml:"log_level"`            // 日志等级 (debug/info/warn/error/fatal)
 	GeoIPPath          string   `yaml:"geoip_path"`           // GeoIP数据库路径
@@ -80,6 +82,7 @@ type CommandLineConfig struct {
 	Port       int
 	DSN        string
 	DBPath     string
+	BackupPath string
 	LogPath    string
 	LogLevel   string
 	ConfigFile string
@@ -128,6 +131,24 @@ func GetDBPath() string {
 	}
 	// 默认值
 	return DefaultDBPath
+}
+
+// GetBackupPath 获取本地备份目录，未指定时使用实际数据目录同级的 backups/。
+func GetBackupPath() string {
+	dbPath := GetDBPath()
+	configMutex.RLock()
+	defer configMutex.RUnlock()
+
+	if globalConfig != nil && globalConfig.BackupPath != "" {
+		return globalConfig.BackupPath
+	}
+	if cmdConfig != nil && cmdConfig.BackupPath != "" {
+		return cmdConfig.BackupPath
+	}
+	if envPath := os.Getenv(envPrefix + "BACKUP_PATH"); envPath != "" {
+		return envPath
+	}
+	return filepath.Join(dbPath, "..", "backups")
 }
 
 // GetLogPath 获取日志路径（在初始化前可用）
@@ -538,6 +559,9 @@ func loadFromFileInternal(cfg *AppConfig, configPath string) {
 	if fileCfg.DBPath != "" {
 		cfg.DBPath = fileCfg.DBPath
 	}
+	if fileCfg.BackupPath != "" {
+		cfg.BackupPath = fileCfg.BackupPath
+	}
 	if fileCfg.LogPath != "" {
 		cfg.LogPath = fileCfg.LogPath
 	}
@@ -609,6 +633,9 @@ func loadFromEnvInternal(cfg *AppConfig) {
 	if dbPath := os.Getenv(envPrefix + "DB_PATH"); dbPath != "" {
 		cfg.DBPath = dbPath
 	}
+	if backupPath := os.Getenv(envPrefix + "BACKUP_PATH"); backupPath != "" {
+		cfg.BackupPath = backupPath
+	}
 	if logPath := os.Getenv(envPrefix + "LOG_PATH"); logPath != "" {
 		cfg.LogPath = logPath
 	}
@@ -665,6 +692,9 @@ func loadFromCmdLineInternal(cfg *AppConfig) {
 	}
 	if cmdConfig.DBPath != "" {
 		cfg.DBPath = cmdConfig.DBPath
+	}
+	if cmdConfig.BackupPath != "" {
+		cfg.BackupPath = cmdConfig.BackupPath
 	}
 	if cmdConfig.LogPath != "" {
 		cfg.LogPath = cmdConfig.LogPath
@@ -815,6 +845,7 @@ func SaveToFile() error {
 		LoginBanDuration:   cfg.LoginBanDuration,
 		DSN:                cfg.DSN,
 		DBPath:             cfg.DBPath,
+		BackupPath:         cfg.BackupPath,
 		LogPath:            cfg.LogPath,
 		LogLevel:           cfg.LogLevel,
 		GeoIPPath:          cfg.GeoIPPath,

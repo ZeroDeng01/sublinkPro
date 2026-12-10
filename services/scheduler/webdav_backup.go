@@ -1,6 +1,8 @@
 package scheduler
 
 import (
+	"context"
+	"errors"
 	"sync"
 
 	"sublink/database"
@@ -84,6 +86,9 @@ func ExecuteWebDAVBackupTask(trigger models.TaskTrigger) {
 
 	_ = tm.UpdateProgress(task.ID, 1, "正在创建并上传备份", nil)
 	remote, err := backupservice.CreateAndUpload(ctx, cfg)
+	if errors.Is(ctx.Err(), context.Canceled) {
+		return
+	}
 	if err != nil {
 		utils.Error("WebDAV 定时备份失败: %v", err)
 		_ = tm.FailTask(task.ID, err.Error())

@@ -21,6 +21,7 @@ services:
       - "./db:/app/db"             # 本地数据目录（配置文件 / GeoIP / 默认 SQLite）
       - "./template:/app/template" # 模板目录
       - "./logs:/app/logs"         # 日志目录
+      - "./backups:/app/backups"   # 本地系统备份目录
     
     # ============================================
     # 环境变量配置

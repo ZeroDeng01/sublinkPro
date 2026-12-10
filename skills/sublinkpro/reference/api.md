@@ -941,18 +941,35 @@ Base: `/api/v1/total`
 
 The response includes `data.version` and `data.features`. Official builds identify their channel in `version` with a stable number such as `v1.3.0`, a prerelease tag such as `pre-261125093045`, or a development build such as `dev-30c5f25`. Local builds can report an empty value, `dev`, or a plain commit hash.
 
-### Backup and WebDAV
+### System backup
 All endpoints below require an administrator account and are disabled in demo mode.
 
-- **GET** `/api/v1/backup/download` — download the current system backup ZIP.
+- **GET** `/api/v1/backup/download` — generate a fresh system backup ZIP and download it immediately, without reading or retaining a historical backup.
 - **GET** `/api/v1/backup/webdav` — get WebDAV settings. The password is never returned; use `hasPassword` and `maskedPassword`.
-- **POST** `/api/v1/backup/webdav` — save JSON settings: `baseUrl`, `username`, optional `password` (empty preserves the saved password), `clearPassword` (explicitly removes it), `remotePath`, `timeoutSeconds`, `allowInsecureHttp`, `allowPrivateNetwork`, `scheduleEnabled`, and `cronExpr` (standard 5-field cron expression, required when scheduling is enabled). Saving reloads the schedule without a restart.
+- **POST** `/api/v1/backup/webdav` — save JSON settings: `baseUrl`, `username`, optional `password` (empty preserves the saved password), `clearPassword` (explicitly removes it), `remotePath`, `timeoutSeconds`, `allowInsecureHttp`, `allowPrivateNetwork`, `scheduleEnabled`, optional `retentionCount` (0 unlimited, default 0), and `cronExpr` (standard 5-field cron expression, required when scheduling is enabled). Saving reloads the schedule without a restart.
 - **POST** `/api/v1/backup/webdav/test` — test the submitted JSON settings without saving them.
 - **POST** `/api/v1/backup/webdav/upload` — generate the current backup ZIP and upload it using the saved settings.
 - **GET** `/api/v1/backup/webdav/files` — list up to 200 remote ZIP backups, newest first.
 - **POST** `/api/v1/backup/webdav/restore` — download and restore a remote ZIP. JSON fields: `filename`, `includeAccessKeys` (default `true`), `includeSubLogs` (default `false`). Returns `taskId`; follow the existing task APIs for progress.
 
-WebDAV restore reuses the database migration workflow and overwrites current business data. It preserves the current instance's JWT and the local credentials and settings for Cloudflare Tunnel, WebDAV, and the SOCKS5 gateway (accounts, listeners, routing profiles). Restoring disconnects active SOCKS5 connections and reloads the gateway against the restored nodes. HTTPS is required unless `allowInsecureHttp` is explicitly enabled. Private, loopback, and reserved targets require `allowPrivateNetwork`. WebDAV backup creation is currently SQLite-only. Uploads and downloads are limited to 1 GiB.
+Local storage endpoints (same admin and demo-mode restrictions):
+- **GET/POST** `/api/v1/backup/local` — load/save `scheduleEnabled`, `cronExpr`, optional `retentionCount` (default 10, 0 unlimited).
+- **POST** `/api/v1/backup/local/create` — create a persistent ZIP under the configured local backup directory (by default `backups/` alongside the data directory) and apply retention.
+- **GET** `/api/v1/backup/local/files` — list local ZIP files, newest first.
+- **GET** `/api/v1/backup/local/download?filename=<name>` — authenticated ZIP download.
+- **POST** `/api/v1/backup/local/restore` — restore a saved local ZIP using the same JSON body and task lifecycle as WebDAV. The saved ZIP is retained.
+
+S3-compatible storage endpoints:
+- **GET/POST** `/api/v1/backup/s3` — load/save `provider` (`s3` default or `aliyun`), `endpoint`, `region`, `bucket`, `accessKeyId`, optional `secretAccessKey` (empty preserves the saved secret), `clearSecretAccessKey`, `prefix`, optional `publicBaseUrl`, `pathStyle`, `allowInsecureHttp`, `allowPrivateNetwork`, `timeoutSeconds`, `scheduleEnabled`, `cronExpr`, optional `retentionCount` (default 0, unlimited). Public settings return secret metadata only.
+- **POST** `/api/v1/backup/s3/test` — test submitted settings without saving by performing PutObject on the fixed `connection-test.txt` under the configured object prefix. Alibaba Cloud OSS uses `https://s3.oss-<region>.aliyuncs.com` when the endpoint is blank.
+- **POST** `/api/v1/backup/s3/upload` — create a ZIP and upload it.
+- **GET** `/api/v1/backup/s3/files` — list up to 200 ZIPs from the configured prefix. When publicBaseUrl is supplied, responses include an optional `publicUrl` for each file.
+- **GET** `/api/v1/backup/s3/download?filename=<name>` — download privately via SublinkPro.
+- **POST** `/api/v1/backup/s3/restore` — restore with the same JSON body and task lifecycle as WebDAV.
+
+Creating persistent local, WebDAV and S3 backups requires SQLite. Before storage or rotation, generated ZIPs must fit the restore limits: 10,000 entries, 2 GiB per file and 4 GiB total uncompressed. A private S3 bucket/prefix is recommended. Public links reflect existing permissions; SublinkPro does not modify ACLs. Retention (0–1000) runs only after a successful new backup and removes only generated ZIPs; remote deletion requires permission. Manual backup generation and uploads create task records.
+
+Local, WebDAV and S3 restore reuse the database migration workflow and overwrite current business data. It preserves the current instance's JWT and the local credentials and settings for Cloudflare Tunnel, local/remote backup, and the SOCKS5 gateway (accounts, listeners, routing profiles). Restoring disconnects active SOCKS5 connections and reloads the gateway against the restored nodes. HTTPS is required unless `allowInsecureHttp` is explicitly enabled. Private, loopback, and reserved targets require `allowPrivateNetwork`. Uploads and downloads are limited to 1 GiB.
 
 ### Server-Sent Events
 **GET** `/api/se` (query: `?token=<jwt>`) — SSE stream (auth-protected).

@@ -121,6 +121,9 @@ func (sm *SchedulerManager) LoadFromDatabase() error {
 	if err := sm.StartWebDAVBackupTask(); err != nil {
 		utils.Error("创建 WebDAV 定时备份任务失败: %v", err)
 	}
+	if err := sm.StartStorageBackupTasks(); err != nil {
+		utils.Error("创建存储定时备份任务失败: %v", err)
+	}
 
 	return nil
 }

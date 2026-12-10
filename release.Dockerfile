@@ -33,8 +33,8 @@ RUN apk add --no-cache tzdata ca-certificates curl && \
     cloudflared version
 
 # Create directories
-RUN mkdir -p /app/db /app/logs /app/template && \
-    chmod 777 /app/db /app/logs /app/template
+RUN mkdir -p /app/db /app/logs /app/template /app/backups && \
+    chmod 777 /app/db /app/logs /app/template && chmod 1777 /app/backups
 
 # Mount the artifacts for this step so only the selected binary enters the image layers.
 RUN --mount=type=bind,source=build,target=/tmp/build \

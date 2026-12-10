@@ -32,7 +32,9 @@ const (
 	TaskTypeSubUpdate         TaskType = "sub_update"    // 订阅更新
 	TaskTypeTagRule           TaskType = "tag_rule"      // 标签规则
 	TaskTypeDatabaseMigration TaskType = "db_migration"  // 数据库迁移
-	TaskTypeWebDAVBackup      TaskType = "webdav_backup" // WebDAV 定时备份
+	TaskTypeWebDAVBackup      TaskType = "webdav_backup" // WebDAV 备份
+	TaskTypeLocalBackup       TaskType = "local_backup"  // 本地备份
+	TaskTypeS3Backup          TaskType = "s3_backup"     // S3 备份
 )
 
 // TaskTrigger 任务触发方式

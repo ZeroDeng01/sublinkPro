@@ -24,7 +24,7 @@ The version card checks stable and Preview builds for updates in their own chann
 > **Docker Compose is recommended** because it makes configuration, upgrades, and maintenance easier.
 
 > [!IMPORTANT]
-> `db/`, `template/`, and `logs/` are runtime persistence directories. Keep them during upgrades and migrations.
+> `db/`, `template/`, `logs/`, and `backups/` are runtime persistence directories. Keep them during upgrades and migrations.
 
 Create `docker-compose.yml`:
 
@@ -42,6 +42,7 @@ services:
       - "./db:/app/db"
       - "./template:/app/template"
       - "./logs:/app/logs"
+      - "./backups:/app/backups"
     restart: unless-stopped
 ```
 
@@ -58,6 +59,7 @@ services:
       - "./db:/app/db"
       - "./template:/app/template"
       - "./logs:/app/logs"
+      - "./backups:/app/backups"
     restart: unless-stopped
 
   substore:
@@ -93,6 +95,7 @@ docker run --name sublinkpro -p 8000:8000 \
   -v $PWD/db:/app/db \
   -v $PWD/template:/app/template \
   -v $PWD/logs:/app/logs \
+  -v $PWD/backups:/app/backups \
   -d zerodeng/sublink-pro
 ```
 
@@ -106,6 +109,7 @@ docker run --name sublinkpro -p 8000:8000 \
   -v $PWD/db:/app/db \
   -v $PWD/template:/app/template \
   -v $PWD/logs:/app/logs \
+  -v $PWD/backups:/app/backups \
   -d zerodeng/sublink-pro:preview
 ```
 
@@ -119,6 +123,7 @@ docker run --name sublinkpro -p 8000:8000 \
   -v $PWD/db:/app/db \
   -v $PWD/template:/app/template \
   -v $PWD/logs:/app/logs \
+  -v $PWD/backups:/app/backups \
   -d zerodeng/sublink-pro:dev
 ```
 
@@ -157,7 +162,7 @@ sh -c "$(wget -qO- https://raw.githubusercontent.com/ZeroDeng01/sublinkPro/refs/
 ```
 
 > [!NOTE]
-> The uninstall script asks whether to keep the data directories, including db, logs, and template. Keeping them allows later reinstalls to restore data.
+> The uninstall script asks whether to keep the data directories, including db, logs, and template. Keeping them allows later reinstalls to restore data. Preserve the separate `backups/` directory as well if you want to retain historical backups.
 
 ---
 
@@ -207,6 +212,7 @@ docker run --name sublinkpro -p 8000:8000 \
   -v $PWD/db:/app/db \
   -v $PWD/template:/app/template \
   -v $PWD/logs:/app/logs \
+  -v $PWD/backups:/app/backups \
   -d zerodeng/sublink-pro
 
 # Optional: clean old images

@@ -20,10 +20,152 @@ import (
 	"gorm.io/gorm"
 )
 
+func TestMigrationChecksOnlyActiveBackupTasks(t *testing.T) {
+	oldDB, oldInitialized := database.DB, database.IsInitialized
+	db := testutil.OpenMemoryDB(t, "migration_backup_task")
+	if err := db.AutoMigrate(&models.Task{}); err != nil {
+		t.Fatal(err)
+	}
+	database.DB, database.IsInitialized = db, false
+	if err := models.InitTaskCache(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		database.DB, database.IsInitialized = oldDB, oldInitialized
+		if oldDB != nil {
+			_ = models.InitTaskCache()
+		}
+		testutil.CloseDB(t, db)
+	})
+	tm := GetTaskManager()
+	task, _, err := tm.CreateTask(models.TaskTypeLocalBackup, "备份", models.TaskTriggerManual, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { tm.CleanupTask(task.ID) })
+	if err := ensureDatabaseMigrationCanRun("migration"); err == nil {
+		t.Fatal("active backup should block migration")
+	}
+	if err := tm.CompleteTask(task.ID, "备份完成", nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := ensureDatabaseMigrationCanRun("migration"); err != nil {
+		t.Fatalf("finished backup should not block migration: %v", err)
+	}
+}
+
 func TestDatabaseMigrationPreservesWebDAVSettings(t *testing.T) {
 	for _, key := range backupservice.PreservedSettingKeys() {
 		if !shouldPreserveTargetSetting(key) {
 			t.Fatalf("WebDAV setting %q should be preserved during restore", key)
+		}
+	}
+}
+
+func TestDatabaseMigrationPreservesStorageBackupSettings(t *testing.T) {
+	keys := append(backupservice.LocalPreservedSettingKeys(), backupservice.S3PreservedSettingKeys()...)
+	for _, key := range keys {
+		if !shouldPreserveTargetSetting(key) {
+			t.Fatalf("backup setting %q should be preserved during restore", key)
+		}
+	}
+}
+
+func TestDatabaseMigrationRestoresBusinessSettingsAndKeepsDestinationBackups(t *testing.T) {
+	const sourceKey = "synthetic-source-encryption-key-123456"
+	const targetKey = "synthetic-target-encryption-key-123456"
+	oldConfig := *config.Get()
+	t.Cleanup(func() { config.UpdateConfig(func(cfg *config.AppConfig) { *cfg = oldConfig }) })
+	config.ApplyRestoredEncryptionKeys(targetKey, "")
+	source := testutil.OpenMemoryDB(t, "backup_migration_source")
+	target := testutil.OpenMemoryDB(t, "backup_migration_target")
+	t.Cleanup(func() { testutil.CloseDB(t, source); testutil.CloseDB(t, target) })
+	for _, db := range []*gorm.DB{source, target} {
+		if err := db.AutoMigrate(&models.SystemSetting{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// The source business data replaces the target; storage destinations belong to the running instance.
+	targetSettings := map[string]string{
+		"backup_local_retention_count":  "4",
+		"backup_webdav_retention_count": "8",
+		"backup_s3_retention_count":     "7",
+		"backup_s3_bucket":              "target-backups",
+	}
+	for key, secret := range map[string]string{
+		"backup_webdav_password_encrypted":      "fixture-webdav-password",
+		"backup_s3_secret_access_key_encrypted": "fixture-s3-secret",
+	} {
+		encrypted, err := models.EncryptLocalSecret(secret)
+		if err != nil {
+			t.Fatal(err)
+		}
+		targetSettings[key] = encrypted
+	}
+	for key, value := range targetSettings {
+		if err := target.Create(&models.SystemSetting{Key: key, Value: value}).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := target.Create(&models.SystemSetting{Key: config.APIEncryptionKeySetting, Value: targetKey}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := source.Create(&[]models.SystemSetting{
+		{Key: config.APIEncryptionKeySetting, Value: sourceKey},
+		{Key: "ai_model", Value: "source-model"},
+		{Key: "backup_local_retention_count", Value: "1"},
+		{Key: "backup_webdav_retention_count", Value: "2"},
+		{Key: "backup_s3_retention_count", Value: "3"},
+		{Key: "backup_s3_bucket", Value: "source-backups"},
+		{Key: "backup_webdav_password_encrypted", Value: "source-webdav-password"},
+		{Key: "backup_s3_secret_access_key_encrypted", Value: "source-s3-secret"},
+	}).Error; err != nil {
+		t.Fatal(err)
+	}
+	state := &databaseMigrationState{
+		source: source, targetAPIEncryptionKey: targetKey,
+		importedSettings: map[string]string{},
+		result:           &DatabaseMigrationResult{Imported: map[string]int{}},
+	}
+	if err := target.Transaction(func(tx *gorm.DB) error {
+		state.tx = tx
+		var err error
+		state.preservedSettings, err = loadPreservedTargetSettings(tx)
+		if err != nil {
+			return err
+		}
+		if err := clearTargetBusinessData(tx); err != nil {
+			return err
+		}
+		return importSystemSettings(state)
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	var rows []models.SystemSetting
+	if err := target.Find(&rows).Error; err != nil {
+		t.Fatal(err)
+	}
+	stored := make(map[string]string, len(rows))
+	for _, row := range rows {
+		stored[row.Key] = row.Value
+	}
+	if stored["ai_model"] != "source-model" || stored[config.APIEncryptionKeySetting] != sourceKey {
+		t.Fatal("source business settings were not restored")
+	}
+	for key, value := range targetSettings {
+		if stored[key] != value {
+			t.Fatalf("destination backup setting %q was changed", key)
+		}
+	}
+	config.ApplyRestoredEncryptionKeys(state.targetAPIEncryptionKey, stored[config.LocalAPIEncryptionKeySetting])
+	for key, want := range map[string]string{
+		"backup_webdav_password_encrypted":      "fixture-webdav-password",
+		"backup_s3_secret_access_key_encrypted": "fixture-s3-secret",
+	} {
+		if got, err := models.DecryptLocalSecret(stored[key]); err != nil || got != want {
+			t.Fatalf("destination backup credential %q cannot be decrypted after restore: %v", key, err)
 		}
 	}
 }
@@ -413,5 +555,32 @@ func TestDatabaseMigrationKeepsTargetSocks5Configuration(t *testing.T) {
 				t.Fatal("ordinary business settings should still be imported")
 			}
 		})
+	}
+}
+
+func TestFindSQLiteDatabaseFilePrefersSnapshotMarker(t *testing.T) {
+	dir := t.TempDir()
+	old := filepath.Join(dir, "a-legacy.db")
+	active := filepath.Join(dir, "active-data")
+	for _, name := range []string{old, active} {
+		if err := os.WriteFile(name, []byte("fixture"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, err := findSQLiteDatabaseFile(dir); err != nil || got != old {
+		t.Fatalf("legacy archive: %q, %v", got, err)
+	}
+	marker := filepath.Join(dir, backupservice.SQLiteBackupMarker)
+	if err := os.WriteFile(marker, []byte("active-data"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := findSQLiteDatabaseFile(dir); err != nil || got != active {
+		t.Fatalf("marked archive: %q, %v", got, err)
+	}
+	if err := os.WriteFile(marker, []byte("missing.db"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := findSQLiteDatabaseFile(dir); err == nil {
+		t.Fatal("invalid marker must not silently select an unrelated database")
 	}
 }
