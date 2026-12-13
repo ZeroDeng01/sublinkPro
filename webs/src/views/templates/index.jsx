@@ -71,7 +71,7 @@ import { withAlpha } from 'utils/colorUtils';
 import useResolvedColorScheme from 'hooks/useResolvedColorScheme';
 
 // Monaco Editor
-import Editor from 'components/CodeEditor';
+import Editor, { setupYamlDiagnostics } from 'components/CodeEditor';
 
 const createEmptyTemplateAIAssistant = () => ({
   sessionId: '',
@@ -1414,6 +1414,7 @@ export default function TemplateList() {
           height={fullscreen ? '100%' : '350px'}
           language={formData.category === 'surge' ? 'ini' : 'yaml'}
           value={formData.text}
+          onMount={setupYamlDiagnostics}
           onChange={(value) => {
             setFormData({ ...formData, text: value || '' });
           }}
@@ -2103,6 +2104,7 @@ export default function TemplateList() {
               height="400px"
               language={baseTemplateCategory === 'surge' ? 'ini' : 'yaml'}
               value={baseTemplateContent}
+              onMount={setupYamlDiagnostics}
               onChange={(value) => setBaseTemplateContent(value || '')}
               options={{ readOnly: baseTemplateSaving }}
             />

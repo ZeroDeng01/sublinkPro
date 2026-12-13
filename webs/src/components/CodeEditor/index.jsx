@@ -7,9 +7,59 @@ import FormHelperText from '@mui/material/FormHelperText';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import CircularProgress from '@mui/material/CircularProgress';
 import { getEditorLanguage } from './language';
+import YamlWorker from './yaml.worker.js?worker';
 
 const Editor = lazy(() => import('./LocalEditor'));
 const Diff = lazy(() => import('./LocalEditor').then((module) => ({ default: module.DiffEditor })));
+
+// 规则集可通过改名或导入切换语言，只有 YAML 模式需要解析。
+export function setupYamlDiagnostics(editor, monaco) {
+  const model = editor.getModel();
+  let worker;
+  let timer;
+
+  function stop() {
+    clearTimeout(timer);
+    worker?.terminate();
+    worker = undefined;
+  }
+
+  function validate() {
+    clearTimeout(timer);
+    if (!worker) return;
+    timer = setTimeout(() => worker.postMessage({ version: model.getVersionId(), text: model.getValue() }), 400);
+  }
+
+  function changeLanguage() {
+    stop();
+    monaco.editor.setModelMarkers(model, 'yaml', []);
+    if (model.getLanguageId() !== 'yaml') return;
+
+    worker = new YamlWorker();
+    worker.onmessage = ({ data }) => {
+      // 解析期间可能已继续输入，旧结果不能覆盖当前内容。
+      if (data.version !== model.getVersionId()) return;
+      const markers = data.errors.map(({ offset, message }) => {
+        const { lineNumber, column } = model.getPositionAt(offset);
+        return {
+          severity: monaco.MarkerSeverity.Error,
+          message,
+          startLineNumber: lineNumber,
+          startColumn: column,
+          endLineNumber: lineNumber,
+          endColumn: model.getLineMaxColumn(lineNumber)
+        };
+      });
+      monaco.editor.setModelMarkers(model, 'yaml', markers);
+    };
+    validate();
+  }
+
+  model.onDidChangeContent(validate);
+  model.onDidChangeLanguage(changeLanguage);
+  model.onWillDispose(stop);
+  changeLanguage();
+}
 
 export default function CodeEditor({ diff = false, height = '350px', theme = 'vs-dark', options, ...props }) {
   const compact = useMediaQuery((theme) => theme.breakpoints.down('md'));
@@ -59,6 +109,7 @@ export function TextBlockEditor({
   height = 140,
   language,
   filename,
+  onMount,
   value,
   onChange,
   sx
@@ -92,6 +143,7 @@ export function TextBlockEditor({
         <CodeEditor
           height={height}
           language={language || getEditorLanguage(value, filename)}
+          onMount={onMount}
           value={value}
           onChange={onChange}
           options={{
@@ -99,6 +151,7 @@ export function TextBlockEditor({
             ariaRequired: required,
             readOnly,
             domReadOnly: readOnly,
+            renderValidationDecorations: 'on',
             tabFocusMode: true,
             autoIndentOnPaste: false,
             placeholder,
@@ -119,6 +172,7 @@ TextBlockEditor.propTypes = {
   ariaLabel: PropTypes.string,
   language: PropTypes.string,
   filename: PropTypes.string,
+  onMount: PropTypes.func,
   helperText: PropTypes.node,
   required: PropTypes.bool,
   readOnly: PropTypes.bool,

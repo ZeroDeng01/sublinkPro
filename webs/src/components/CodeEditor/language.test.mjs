@@ -4,7 +4,9 @@ import { getEditorLanguage } from './language.js';
 
 test('explicit file types work before typing and ignore URL queries', () => {
   assert.equal(getEditorLanguage('', 'https://example.org/rules/CN.YML?rev=2#test'), 'yaml');
-  assert.equal(getEditorLanguage('', 'user.pac'), 'javascript');
+  for (const filename of ['script.js', 'module.mjs', 'module.cjs', 'user.pac']) {
+    assert.equal(getEditorLanguage('', filename), 'javascript');
+  }
   assert.equal(getEditorLanguage('// comment', 'config.jsonc'), 'json');
 });
 

@@ -36,7 +36,7 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
 import MainCard from 'ui-component/cards/MainCard';
-import { TextBlockEditor } from 'components/CodeEditor';
+import { setupYamlDiagnostics, TextBlockEditor } from 'components/CodeEditor';
 import RefreshButton from 'components/RefreshButton';
 import {
   getRuleProviders,
@@ -69,6 +69,8 @@ function inferContentKind(value) {
     'yml',
     'json',
     'js',
+    'mjs',
+    'cjs',
     'list',
     'conf',
     'ini',
@@ -647,6 +649,7 @@ export default function RuleProvidersPage() {
               {form.content_kind === 'text' && (form.source === 'manual' || form.id) && (
                 <TextBlockEditor
                   label={t(form.source === 'remote' ? 'ruleProviders.cachedContent' : 'ruleProviders.content')}
+                  onMount={setupYamlDiagnostics}
                   filename={(form.source === 'remote' ? form.remote_url : form.file?.name) || form.name}
                   height={320}
                   value={form.content}

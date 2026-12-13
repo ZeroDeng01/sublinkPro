@@ -4,14 +4,19 @@ import 'monaco-editor/features/register.all.js';
 import 'monaco-editor/languages/definitions/yaml/register.js';
 import 'monaco-editor/languages/definitions/ini/register.js';
 import 'monaco-editor/languages/definitions/javascript/register.js';
+import 'monaco-editor/languages/features/typescript/register.js';
 import 'monaco-editor/languages/definitions/markdown/register.js';
 import 'monaco-editor/languages/definitions/xml/register.js';
 import 'monaco-editor/languages/definitions/html/register.js';
 import 'monaco-editor/languages/definitions/css/register.js';
 import { createTokenizationSupport } from 'monaco-editor/languages/features/json/tokenization.js';
 import EditorWorker from 'monaco-editor/editor/editor.worker.js?worker';
+import TypeScriptWorker from 'monaco-editor/languages/features/typescript/ts.worker.js?worker';
 
-self.MonacoEnvironment = { getWorker: () => new EditorWorker() };
+// Monaco 的 JavaScript 语法诊断由 TypeScript 语言服务提供。
+self.MonacoEnvironment = {
+  getWorker: (_, label) => (label === 'javascript' || label === 'typescript' ? new TypeScriptWorker() : new EditorWorker())
+};
 
 // 只做语法着色，不对包含模板占位符的 JSON 启用校验或格式化。
 monaco.languages.register({ id: 'json' });

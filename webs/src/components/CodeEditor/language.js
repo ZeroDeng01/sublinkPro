@@ -6,6 +6,7 @@ const extensions = {
   json5: 'json',
   js: 'javascript',
   mjs: 'javascript',
+  cjs: 'javascript',
   pac: 'javascript',
   ini: 'ini',
   sgmodule: 'ini',
