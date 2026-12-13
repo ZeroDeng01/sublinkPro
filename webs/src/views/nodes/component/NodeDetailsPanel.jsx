@@ -364,7 +364,7 @@ export default function NodeDetailsPanel({
                 {t('nodes.details.metrics.speed')}
               </Typography>
               <Typography variant="h5" fontWeight="800" sx={{ color: speedStyles.color }}>
-                {node.Speed > 0 ? node.Speed.toFixed(1) : '-'}
+                {node.Speed > 0 ? node.Speed.toFixed(2) : '-'}
                 <Typography component="span" variant="caption" sx={{ ml: 0.5, opacity: 0.8 }}>
                   MB/s
                 </Typography>

@@ -374,7 +374,7 @@ export default function ProfileSettings({ showMessage, loading, setLoading }) {
       <Card>
         <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
           <Grid container spacing={3} alignItems="center">
-            <Grid item xs={12} md={8}>
+            <Grid size={{ xs: 12, md: 8 }}>
               <Stack direction="row" spacing={2} alignItems="center">
                 <Avatar
                   src={user?.avatar}
@@ -426,7 +426,7 @@ export default function ProfileSettings({ showMessage, loading, setLoading }) {
               </Stack>
             </Grid>
 
-            <Grid item xs={12} md={4}>
+            <Grid size={{ xs: 12, md: 4 }}>
               <Stack spacing={1.5} alignItems={{ xs: 'stretch', md: 'flex-end' }} sx={{ width: '100%' }}>
                 <Button
                   variant="outlined"
@@ -468,7 +468,7 @@ export default function ProfileSettings({ showMessage, loading, setLoading }) {
 
           {settingsSection === 0 && (
             <Grid container spacing={3}>
-              <Grid item xs={12} lg={7}>
+              <Grid size={{ xs: 12, lg: 7 }}>
                 <Card variant="outlined">
                   <CardHeader
                     title={t('settings.profilePanel.basic.title')}
@@ -531,7 +531,7 @@ export default function ProfileSettings({ showMessage, loading, setLoading }) {
                 </Card>
               </Grid>
 
-              <Grid item xs={12} lg={5}>
+              <Grid size={{ xs: 12, lg: 5 }}>
                 <Stack spacing={2.5}>
                   <Alert severity="info">{t('settings.profilePanel.basic.usernameChangeNotice')}</Alert>
                   <Card variant="outlined">
@@ -588,7 +588,7 @@ export default function ProfileSettings({ showMessage, loading, setLoading }) {
 
           {settingsSection === 1 && (
             <Grid container spacing={3}>
-              <Grid item xs={12} xl={5}>
+              <Grid size={{ xs: 12, xl: 5 }}>
                 <Stack spacing={2.5}>
                   <Card variant="outlined">
                     <CardHeader
@@ -688,7 +688,7 @@ export default function ProfileSettings({ showMessage, loading, setLoading }) {
                 </Stack>
               </Grid>
 
-              <Grid item xs={12} xl={7}>
+              <Grid size={{ xs: 12, xl: 7 }}>
                 <Stack spacing={2.5}>
                   <PasskeySettingsSection
                     totpEnabled={totpStatus.enabled}

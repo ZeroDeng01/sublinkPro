@@ -1,15 +1,21 @@
-import { useCallback, useState, useEffect } from 'react';
+import { useCallback, useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams, useLocation } from 'react-router-dom';
 
 // material-ui
 import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Menu from '@mui/material/Menu';
+import MenuItem from '@mui/material/MenuItem';
+import Select from '@mui/material/Select';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import Tab from '@mui/material/Tab';
 import Tabs from '@mui/material/Tabs';
 import Alert from '@mui/material/Alert';
 import Snackbar from '@mui/material/Snackbar';
 
 // icons
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import PersonIcon from '@mui/icons-material/Person';
 import LanguageIcon from '@mui/icons-material/Language';
 import TelegramIcon from '@mui/icons-material/Telegram';
@@ -22,7 +28,6 @@ import ExtensionIcon from '@mui/icons-material/Extension';
 import BackupIcon from '@mui/icons-material/Backup';
 
 // project imports
-import MainCard from 'ui-component/cards/MainCard';
 import ProfileSettings from './components/ProfileSettings';
 import SubscriptionAddressSettings from './components/SubscriptionAddressSettings';
 import TelegramSettings from './components/TelegramSettings';
@@ -37,11 +42,25 @@ import { useAuth } from 'contexts/AuthContext';
 
 // ==============================|| Tab Panel ||============================== //
 
-function TabPanel({ children, value, index, ...other }) {
+function TabPanel({ children, value, index }) {
   return (
-    <div role="tabpanel" hidden={value !== index} id={`settings-tabpanel-${index}`} aria-labelledby={`settings-tab-${index}`} {...other}>
-      {value === index && <Box sx={{ pt: 3 }}>{children}</Box>}
-    </div>
+    <Box
+      role="tabpanel"
+      hidden={value !== index}
+      id={`settings-tabpanel-${index}`}
+      aria-labelledby={`settings-tab-${index}`}
+      sx={{
+        pt: 2,
+        '& .MuiFormControlLabel-root:has(> .MuiSwitch-root)': {
+          flexDirection: 'row-reverse',
+          justifyContent: 'space-between',
+          gap: 1,
+          mx: 0
+        }
+      }}
+    >
+      {value === index && children}
+    </Box>
   );
 }
 
@@ -52,10 +71,20 @@ function a11yProps(index) {
   };
 }
 
-// ==============================|| 用户中心 ||============================== //
+// ==============================|| 应用设置 ||============================== //
+
+const moreButtonWidth = 80;
+const iconWidth = 28; // 20px 图标 + 8px 间距
+const menuSlots = { backdrop: { sx: { bgcolor: 'transparent', backdropFilter: 'none' } } };
 
 export default function UserSettings() {
   const { t } = useTranslation();
+  const compact = useMediaQuery((theme) => theme.breakpoints.down('md'));
+  const barRef = useRef(null);
+  const listRef = useRef(null);
+  const [showIcons, setShowIcons] = useState(false);
+  const [firstHidden, setFirstHidden] = useState(Infinity);
+  const [menuAnchor, setMenuAnchor] = useState(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
   const { user } = useAuth();
@@ -83,8 +112,9 @@ export default function UserSettings() {
     }
   }, [searchParams, setSearchParams]);
 
-  const handleTabChange = (_event, newValue) => {
-    setTabValue(newValue);
+  const selectTab = (value) => {
+    setTabValue(value);
+    setMenuAnchor(null);
   };
 
   const showMessage = useCallback((message, severity = 'success') => {
@@ -95,75 +125,122 @@ export default function UserSettings() {
     setSnackbar((prev) => ({ ...prev, open: false }));
   }, []);
 
-  // 获取当前标签页的标题
-  const getCurrentTabTitle = () => {
-    const tabTitles = [
-      t('settings.tabs.profile'),
-      t('settings.tabs.subscriptionAddress'),
-      t('settings.tabs.telegram'),
-      t('settings.tabs.nodeDedup'),
-      t('settings.tabs.globalNodeProcessing'),
-      t('settings.tabs.aiAssistant'),
-      'Cloudflare Tunnel',
-      t('settings.tabs.subStore'),
-      t('settings.tabs.backup'),
-      t('settings.tabs.dataMigration')
-    ];
-    return tabTitles[tabValue] || t('settings.title');
-  };
+  const tabs = [
+    { value: 0, label: t('settings.tabs.profile'), icon: <PersonIcon /> },
+    { value: 1, label: t('settings.tabs.subscriptionAddress'), icon: <LanguageIcon /> },
+    { value: 3, label: t('settings.tabs.nodeDedup'), icon: <TuneIcon /> },
+    { value: 4, label: t('settings.tabs.globalNodeProcessing'), icon: <FilterAltIcon /> },
+    { value: 2, label: t('settings.tabs.telegram'), icon: <TelegramIcon /> },
+    { value: 5, label: t('settings.tabs.aiAssistant'), icon: <PsychologyIcon /> },
+    { value: 6, label: 'Cloudflare Tunnel', icon: <CloudQueueIcon /> },
+    { value: 7, label: t('settings.tabs.subStore'), icon: <ExtensionIcon /> },
+    { value: 8, label: t('settings.tabs.backup'), icon: <BackupIcon />, disabled: !isAdmin },
+    { value: 9, label: t('settings.tabs.dataMigration'), icon: <StorageIcon /> }
+  ];
+
+  const activeIndex = tabs.findIndex((tab) => tab.value === tabValue);
+  const inMenu = (index) => index >= firstHidden && index !== activeIndex;
+
+  // 空间不足时先隐藏图标，再从末尾收起标签，始终保留当前项。
+  useLayoutEffect(() => {
+    if (compact) {
+      setMenuAnchor(null);
+      return;
+    }
+    const bar = barRef.current;
+    const items = Array.from(listRef.current.children);
+    const measure = () => {
+      const widths = items.map((item) => item.getBoundingClientRect().width - (showIcons ? iconWidth : 0));
+      let width = widths.reduce((sum, item) => sum + item, 0);
+      let count = widths.length;
+      setShowIcons(width + count * iconWidth <= bar.clientWidth);
+      if (width > bar.clientWidth) {
+        while (count && width + moreButtonWidth > bar.clientWidth) {
+          count--;
+          if (count !== activeIndex) width -= widths[count];
+        }
+      }
+      setFirstHidden(count);
+      if (count === items.length) setMenuAnchor(null);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(bar);
+    items.forEach((item) => observer.observe(item));
+    return () => observer.disconnect();
+  }, [compact, activeIndex, showIcons]);
 
   return (
-    <MainCard title={getCurrentTabTitle()}>
-      <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
-        <Tabs
+    <Box>
+      {compact ? (
+        <Select
+          id={`settings-tab-${tabValue}`}
+          fullWidth
+          size="small"
           value={tabValue}
-          onChange={handleTabChange}
-          aria-label="settings tabs"
-          variant="scrollable"
-          scrollButtons="auto"
-          allowScrollButtonsMobile
-          sx={{
-            '& .MuiTab-root': {
-              minHeight: 48,
-              textTransform: 'none',
-              fontSize: '0.95rem',
-              fontWeight: 500
-            }
-          }}
+          onChange={(event) => selectTab(event.target.value)}
+          MenuProps={{ slotProps: menuSlots }}
+          inputProps={{ 'aria-label': t('navigation.items.appSettings') }}
+          sx={{ '& .MuiSelect-select': { display: 'flex', alignItems: 'center', gap: 1.5, minHeight: 28 } }}
         >
-          <Tab icon={<PersonIcon sx={{ mr: 1 }} />} iconPosition="start" label={t('settings.tabs.profile')} {...a11yProps(0)} />
-          <Tab
-            icon={<LanguageIcon sx={{ mr: 1 }} />}
-            iconPosition="start"
-            label={t('settings.tabs.subscriptionAddress')}
-            {...a11yProps(1)}
-          />
-          <Tab
-            icon={<TelegramIcon sx={{ mr: 1, color: tabValue === 2 ? '#0088cc' : 'inherit' }} />}
-            iconPosition="start"
-            label={t('settings.tabs.telegram')}
-            {...a11yProps(2)}
-          />
-          <Tab icon={<TuneIcon sx={{ mr: 1 }} />} iconPosition="start" label={t('settings.tabs.nodeDedup')} {...a11yProps(3)} />
-          <Tab
-            icon={<FilterAltIcon sx={{ mr: 1 }} />}
-            iconPosition="start"
-            label={t('settings.tabs.globalNodeProcessing')}
-            {...a11yProps(4)}
-          />
-          <Tab icon={<PsychologyIcon sx={{ mr: 1 }} />} iconPosition="start" label={t('settings.tabs.aiAssistant')} {...a11yProps(5)} />
-          <Tab icon={<CloudQueueIcon sx={{ mr: 1 }} />} iconPosition="start" label="Cloudflare Tunnel" {...a11yProps(6)} />
-          <Tab icon={<ExtensionIcon sx={{ mr: 1 }} />} iconPosition="start" label={t('settings.tabs.subStore')} {...a11yProps(7)} />
-          <Tab
-            icon={<BackupIcon sx={{ mr: 1 }} />}
-            iconPosition="start"
-            label={t('settings.tabs.backup')}
-            disabled={!isAdmin}
-            {...a11yProps(8)}
-          />
-          <Tab icon={<StorageIcon sx={{ mr: 1 }} />} iconPosition="start" label={t('settings.tabs.dataMigration')} {...a11yProps(9)} />
-        </Tabs>
-      </Box>
+          {tabs.map(({ value, label, icon, disabled }) => (
+            <MenuItem key={value} value={value} disabled={disabled} sx={{ gap: 1.5 }}>
+              {icon}
+              {label}
+            </MenuItem>
+          ))}
+        </Select>
+      ) : (
+        <Box ref={barRef} sx={{ display: 'flex', alignItems: 'center', borderBottom: 1, borderColor: 'divider' }}>
+          <Tabs
+            value={tabValue}
+            onChange={(_, value) => selectTab(value)}
+            aria-label={t('navigation.items.appSettings')}
+            slotProps={{ list: { ref: listRef } }}
+            sx={{
+              flex: 1,
+              minWidth: 0,
+              '& .MuiTabs-list': { borderBottom: 0 },
+              '& .MuiTab-root': { minWidth: 0, width: 'max-content', minHeight: 48, px: 1.5, textTransform: 'none', whiteSpace: 'nowrap' },
+              '& .MuiTab-icon': { fontSize: 20 }
+            }}
+          >
+            {tabs.map(({ value, label, icon, disabled }, index) => (
+              <Tab
+                key={value}
+                {...a11yProps(value)}
+                value={value}
+                label={label}
+                icon={showIcons ? icon : undefined}
+                iconPosition="start"
+                disabled={disabled || inMenu(index)}
+                sx={inMenu(index) && { position: 'absolute', left: 0, visibility: 'hidden' }}
+              />
+            ))}
+          </Tabs>
+          {firstHidden < tabs.length && (
+            <Button
+              sx={{ width: moreButtonWidth, whiteSpace: 'nowrap' }}
+              endIcon={<ExpandMoreIcon />}
+              aria-haspopup="menu"
+              aria-expanded={Boolean(menuAnchor)}
+              onClick={(event) => setMenuAnchor(event.currentTarget)}
+            >
+              {t('common.more')}
+            </Button>
+          )}
+          <Menu slotProps={menuSlots} anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={() => setMenuAnchor(null)}>
+            {tabs
+              .filter((_, index) => inMenu(index))
+              .map(({ value, label, icon, disabled }) => (
+                <MenuItem key={value} disabled={disabled} onClick={() => selectTab(value)} sx={{ gap: 1.5 }}>
+                  {icon}
+                  {label}
+                </MenuItem>
+              ))}
+          </Menu>
+        </Box>
+      )}
 
       <TabPanel value={tabValue} index={0}>
         <ProfileSettings showMessage={showMessage} loading={loading} setLoading={setLoading} />
@@ -214,6 +291,6 @@ export default function UserSettings() {
       >
         <Alert severity={snackbar.severity}>{snackbar.message}</Alert>
       </Snackbar>
-    </MainCard>
+    </Box>
   );
 }

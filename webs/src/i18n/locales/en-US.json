@@ -99,6 +99,7 @@
     "en-USDesc": "Switch to English interface"
   },
   "navigation": {
+    "menu": "Navigation menu",
     "groups": {
       "dashboard": "Dashboard",
       "subscription": "Subscription Management",
@@ -202,6 +203,8 @@
     },
     "page": {
       "actions": {
+        "cardView": "Card view",
+        "listView": "List view",
         "addAirport": "Add Airport",
         "pullAllTooltip": "Pull subscriptions for all enabled airports",
         "pullAll": "Pull All Subscriptions",
@@ -4352,6 +4355,7 @@
   },
   "components": {
     "pagination": {
+      "pageNumber": "Page number",
       "empty": "0 items",
       "rowsPerPage": "Rows per page",
       "first": "First page",

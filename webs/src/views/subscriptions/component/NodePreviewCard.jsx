@@ -31,18 +31,18 @@ const getDelayDisplay = (delayTime, delayStatus, t) => {
   if (delayStatus === 'timeout' || delayStatus === 2) return { text: t('subscriptions.preview.timeout'), color: 'error' };
   if (delayStatus === 'error' || delayStatus === 3) return { text: t('subscriptions.preview.error'), color: 'error' };
   if (!delayTime || delayTime <= 0) return { text: t('subscriptions.preview.untested'), color: 'default' };
-  if (delayTime < 200) return { text: `${delayTime}ms`, color: 'success' };
-  if (delayTime < 500) return { text: `${delayTime}ms`, color: 'warning' };
-  return { text: `${delayTime}ms`, color: 'error' };
+  if (delayTime < 200) return { text: `${delayTime} ms`, color: 'success' };
+  if (delayTime < 500) return { text: `${delayTime} ms`, color: 'warning' };
+  return { text: `${delayTime} ms`, color: 'error' };
 };
 
 const getSpeedDisplay = (speed, speedStatus, t) => {
   if (speedStatus === 'timeout' || speedStatus === 2) return { text: t('subscriptions.preview.timeout'), color: 'error' };
   if (speedStatus === 'error' || speedStatus === 3) return { text: t('subscriptions.preview.error'), color: 'error' };
   if (!speed || speed <= 0) return { text: t('subscriptions.preview.untested'), color: 'default' };
-  if (speed >= 5) return { text: `${speed.toFixed(1)}MB/s`, color: 'success' };
-  if (speed >= 1) return { text: `${speed.toFixed(1)}MB/s`, color: 'warning' };
-  return { text: `${speed.toFixed(2)}MB/s`, color: 'error' };
+  if (speed >= 5) return { text: `${speed.toFixed(2)} MB/s`, color: 'success' };
+  if (speed >= 1) return { text: `${speed.toFixed(2)} MB/s`, color: 'warning' };
+  return { text: `${speed.toFixed(2)} MB/s`, color: 'error' };
 };
 
 export default function NodePreviewCard({ node, onClick }) {

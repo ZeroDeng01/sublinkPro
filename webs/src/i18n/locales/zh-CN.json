@@ -99,6 +99,7 @@
     "en-USDesc": "Switch to English interface"
   },
   "navigation": {
+    "menu": "导航菜单",
     "groups": {
       "dashboard": "仪表盘",
       "subscription": "订阅管理",
@@ -202,6 +203,8 @@
     },
     "page": {
       "actions": {
+        "cardView": "卡片视图",
+        "listView": "列表视图",
         "addAirport": "添加机场",
         "pullAllTooltip": "拉取所有已启用机场的订阅",
         "pullAll": "批量拉取订阅",
@@ -4352,6 +4355,7 @@
   },
   "components": {
     "pagination": {
+      "pageNumber": "页码",
       "empty": "0 条",
       "rowsPerPage": "每页行数",
       "first": "第一页",

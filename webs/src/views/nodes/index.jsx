@@ -8,7 +8,6 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import IconButton from '@mui/material/IconButton';
 import Snackbar from '@mui/material/Snackbar';
 import Stack from '@mui/material/Stack';
 import Tooltip from '@mui/material/Tooltip';
@@ -16,12 +15,12 @@ import Tooltip from '@mui/material/Tooltip';
 // icons
 import AddIcon from '@mui/icons-material/Add';
 import FlightIcon from '@mui/icons-material/Flight';
-import RefreshIcon from '@mui/icons-material/Refresh';
 import SettingsIcon from '@mui/icons-material/Settings';
 import SpeedIcon from '@mui/icons-material/Speed';
 
 // project imports
 import MainCard from 'ui-component/cards/MainCard';
+import RefreshButton from 'components/RefreshButton';
 import TaskProgressPanel from 'components/TaskProgressPanel';
 import { useTaskProgress } from 'contexts/TaskProgressContext';
 import ConfirmDialog from 'components/ConfirmDialog';
@@ -1192,87 +1191,39 @@ export default function NodeList() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const checkActions = (
+    <>
+      <Button size="small" variant="outlined" startIcon={<FlightIcon />} onClick={() => navigate('/subscription/airports')}>
+        {t(matchDownMd ? 'nodes.page.actions.airportsShort' : 'nodes.page.actions.airports')}
+      </Button>
+      <Button size="small" variant="outlined" color="info" startIcon={<SettingsIcon />} onClick={handleOpenSpeedTest}>
+        {t('nodes.page.actions.checkSettings')}
+      </Button>
+      <Button size="small" variant="outlined" startIcon={<SpeedIcon />} onClick={handleBatchSpeedTest}>
+        {t('nodes.page.actions.batchCheck')}
+      </Button>
+    </>
+  );
+
   return (
     <MainCard
       title={t('nodes.page.title')}
       secondary={
-        matchDownMd ? (
-          <Tooltip title={t('nodes.page.actions.addMore')}>
-            <Button variant="contained" startIcon={<AddIcon />} onClick={handleAddNode}>
-              {t('common.add')}
+        <>
+          {!matchDownMd && checkActions}
+          <Tooltip title={matchDownMd ? t('nodes.page.actions.addMore') : ''}>
+            <Button variant="contained" size={matchDownMd ? 'small' : 'medium'} startIcon={<AddIcon />} onClick={handleAddNode}>
+              {t(matchDownMd ? 'common.add' : 'nodes.page.actions.addNode')}
             </Button>
           </Tooltip>
-        ) : (
-          <Stack direction="row" spacing={1}>
-            <Button variant="contained" startIcon={<AddIcon />} onClick={handleAddNode}>
-              {t('nodes.page.actions.addNode')}
-            </Button>
-            <Button variant="outlined" color="primary" startIcon={<FlightIcon />} onClick={() => navigate('/subscription/airports')}>
-              {t('nodes.page.actions.airports')}
-            </Button>
-            <Button variant="outlined" color="info" startIcon={<SettingsIcon />} onClick={handleOpenSpeedTest}>
-              {t('nodes.page.actions.checkSettings')}
-            </Button>
-            <Button variant="outlined" startIcon={<SpeedIcon />} onClick={handleBatchSpeedTest}>
-              {t('nodes.page.actions.batchCheck')}
-            </Button>
-            <IconButton onClick={handleRefresh} disabled={loading}>
-              <RefreshIcon
-                sx={
-                  loading
-                    ? {
-                        animation: 'spin 1s linear infinite',
-                        '@keyframes spin': { from: { transform: 'rotate(0deg)' }, to: { transform: 'rotate(360deg)' } }
-                      }
-                    : {}
-                }
-              />
-            </IconButton>
-          </Stack>
-        )
+          <RefreshButton loading={loading} onClick={handleRefresh} />
+        </>
       }
     >
-      {/* 任务进度显示 */}
       <TaskProgressPanel />
-
-      {/* 移动端顶部额外按钮栏 */}
       {matchDownMd && (
-        <Stack direction="row" spacing={1} sx={{ mb: 2, overflowX: 'auto', pb: 1 }} className="hide-scrollbar">
-          <Button
-            size="small"
-            variant="outlined"
-            color="primary"
-            startIcon={<FlightIcon />}
-            onClick={() => navigate('/subscription/airports')}
-            sx={{ whiteSpace: 'nowrap' }}
-          >
-            {t('nodes.page.actions.airportsShort')}
-          </Button>
-          <Button
-            size="small"
-            variant="outlined"
-            color="info"
-            startIcon={<SettingsIcon />}
-            onClick={handleOpenSpeedTest}
-            sx={{ whiteSpace: 'nowrap' }}
-          >
-            {t('nodes.page.actions.checkSettings')}
-          </Button>
-          <Button size="small" variant="outlined" startIcon={<SpeedIcon />} onClick={handleBatchSpeedTest} sx={{ whiteSpace: 'nowrap' }}>
-            {t('nodes.page.actions.batchCheck')}
-          </Button>
-          <IconButton size="small" onClick={handleRefresh} disabled={loading}>
-            <RefreshIcon
-              sx={
-                loading
-                  ? {
-                      animation: 'spin 1s linear infinite',
-                      '@keyframes spin': { from: { transform: 'rotate(0deg)' }, to: { transform: 'rotate(360deg)' } }
-                    }
-                  : {}
-              }
-            />
-          </IconButton>
+        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mb: 2 }}>
+          {checkActions}
         </Stack>
       )}
 

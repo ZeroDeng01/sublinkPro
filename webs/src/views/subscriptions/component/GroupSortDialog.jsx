@@ -279,7 +279,7 @@ export default function GroupSortDialog({ open, onClose, showMessage }) {
           </Typography>
 
           <Grid container spacing={2} sx={{ height: isMobile ? 'auto' : 'calc(70vh - 120px)' }}>
-            <Grid item xs={12} md={4}>
+            <Grid size={{ xs: 12, md: 4 }}>
               <Paper variant="outlined" sx={listShellSx}>
                 <Box sx={{ ...sectionHeaderSx, p: 1.5 }}>
                   <TextField
@@ -391,7 +391,7 @@ export default function GroupSortDialog({ open, onClose, showMessage }) {
               </Paper>
             </Grid>
 
-            <Grid item xs={12} md={8}>
+            <Grid size={{ xs: 12, md: 8 }}>
               <Paper variant="outlined" sx={listShellSx}>
                 {!selectedGroup ? (
                   <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1, p: 4 }}>

@@ -499,7 +499,7 @@ export default function TrafficStatsDialog({ open, onClose, task }) {
 
       <DialogContent dividers>
         <Grid container spacing={2} sx={{ mb: 3 }}>
-          <Grid item xs={12}>
+          <Grid size={{ xs: 12 }}>
             <Paper
               variant="outlined"
               sx={{ ...getTaskCardSx(theme, tokens, theme.palette.primary.main, { interactive: false }), p: 2, textAlign: 'center' }}

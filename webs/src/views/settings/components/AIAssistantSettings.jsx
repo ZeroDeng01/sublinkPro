@@ -23,6 +23,7 @@ import PsychologyIcon from '@mui/icons-material/Psychology';
 import SaveIcon from '@mui/icons-material/Save';
 import ScienceIcon from '@mui/icons-material/Science';
 
+import { TextBlockEditor } from 'components/CodeEditor';
 import { getAISettings, listAIModels, testAISettings, updateAISettings } from 'api/settings';
 
 const DEFAULT_AI_MAX_TOKENS = 400000;
@@ -390,7 +391,7 @@ export default function AIAssistantSettings({ showMessage, loading, setLoading }
                 />
 
                 <Grid container spacing={2} alignItems="flex-start">
-                  <Grid item xs={12} md={8}>
+                  <Grid size={{ xs: 12, md: 8 }}>
                     <Autocomplete
                       freeSolo
                       options={aiModelOptions}
@@ -411,7 +412,7 @@ export default function AIAssistantSettings({ showMessage, loading, setLoading }
                       )}
                     />
                   </Grid>
-                  <Grid item xs={12} md={4}>
+                  <Grid size={{ xs: 12, md: 4 }}>
                     <Stack spacing={0.5}>
                       <Button
                         type="button"
@@ -451,13 +452,12 @@ export default function AIAssistantSettings({ showMessage, loading, setLoading }
                   />
                 </Stack>
 
-                <TextField
-                  fullWidth
-                  multiline
-                  minRows={3}
+                <TextBlockEditor
+                  language="json"
+                  height="110px"
                   label={t('settings.aiAssistantPanel.fields.extraHeaders')}
                   value={aiHeadersText}
-                  onChange={(e) => setAIHeadersText(e.target.value)}
+                  onChange={setAIHeadersText}
                   helperText={t('settings.aiAssistantPanel.fields.extraHeadersHelper')}
                 />
               </Stack>
@@ -488,25 +488,25 @@ export default function AIAssistantSettings({ showMessage, loading, setLoading }
                       </Typography>
                     </Box>
                     <Grid container spacing={2}>
-                      <Grid item xs={12} sm={6}>
+                      <Grid size={{ xs: 12, sm: 6 }}>
                         <Typography variant="subtitle2">{t('settings.aiAssistantPanel.fields.model')}</Typography>
                         <Typography variant="body2" color="text.secondary" sx={{ wordBreak: 'break-word' }}>
                           {aiTestResult.model || aiForm.model || '-'}
                         </Typography>
                       </Grid>
-                      <Grid item xs={12} sm={6}>
+                      <Grid size={{ xs: 12, sm: 6 }}>
                         <Typography variant="subtitle2">{t('settings.aiAssistantPanel.testResult.latency')}</Typography>
                         <Typography variant="body2" color="text.secondary">
                           {typeof aiTestResult.latencyMs === 'number' ? `${aiTestResult.latencyMs} ms` : '-'}
                         </Typography>
                       </Grid>
-                      <Grid item xs={12} sm={6}>
+                      <Grid size={{ xs: 12, sm: 6 }}>
                         <Typography variant="subtitle2">{t('settings.aiAssistantPanel.testResult.finishReason')}</Typography>
                         <Typography variant="body2" color="text.secondary">
                           {aiTestResult.finishReason || '-'}
                         </Typography>
                       </Grid>
-                      <Grid item xs={12} sm={6}>
+                      <Grid size={{ xs: 12, sm: 6 }}>
                         <Typography variant="subtitle2">Base URL</Typography>
                         <Typography variant="body2" color="text.secondary" sx={{ wordBreak: 'break-word' }}>
                           {aiTestResult.baseUrl || aiForm.baseUrl || '-'}

@@ -23,6 +23,11 @@ export default function Alert(theme) {
     return {
       color: isWarningOrSuccess ? paletteColor.dark : paletteColor.main,
       backgroundColor: withAlpha(paletteColor.main, 0.075),
+      '.MuiSnackbar-root &': {
+        backgroundColor: vars.palette.background.paper,
+        color: vars.palette.text.primary,
+        boxShadow: theme.shadows[3]
+      },
       '& .MuiAlert-icon': { color: isWarningOrSuccess ? paletteColor.dark : paletteColor.main }
     };
   };

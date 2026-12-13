@@ -125,6 +125,7 @@ export default function Pagination({
         </Typography>
         <Select
           size="small"
+          inputProps={{ 'aria-label': labelRowsPerPage || t('components.pagination.rowsPerPage') }}
           value={pageSize}
           onChange={handlePageSizeSelect}
           disabled={disabled}
@@ -167,6 +168,7 @@ export default function Pagination({
               }}
               disabled={disabled}
               inputProps={{
+                'aria-label': t('components.pagination.pageNumber'),
                 min: 1,
                 max: totalPages,
                 style: { textAlign: 'center', width: '40px', padding: '4px 8px' }

@@ -92,6 +92,8 @@ export default function SkillDownloadSection() {
       <Box sx={{ ml: 2 }}>
         <Tooltip title={t('skill.downloadTooltip')}>
           <Avatar
+            component="button"
+            type="button"
             variant="rounded"
             sx={{
               ...theme.typography.commonAvatar,

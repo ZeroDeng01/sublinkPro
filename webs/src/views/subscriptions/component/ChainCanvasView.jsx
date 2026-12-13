@@ -47,7 +47,7 @@ const getNodeIcon = (type, theme) => {
 
 const formatLatency = (latency) => {
   if (!latency || latency <= 0) return '-';
-  return `${latency}ms`;
+  return `${latency} ms`;
 };
 
 const formatSpeed = (speed) => {

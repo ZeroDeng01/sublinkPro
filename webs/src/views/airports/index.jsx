@@ -12,7 +12,6 @@ import Button from '@mui/material/Button';
 import Checkbox from '@mui/material/Checkbox';
 import Chip from '@mui/material/Chip';
 import FormControl from '@mui/material/FormControl';
-import IconButton from '@mui/material/IconButton';
 import InputLabel from '@mui/material/InputLabel';
 import MenuItem from '@mui/material/MenuItem';
 import Paper from '@mui/material/Paper';
@@ -27,7 +26,6 @@ import Typography from '@mui/material/Typography';
 // icons
 import AddIcon from '@mui/icons-material/Add';
 import CloudSyncIcon from '@mui/icons-material/CloudSync';
-import RefreshIcon from '@mui/icons-material/Refresh';
 import SettingsIcon from '@mui/icons-material/Settings';
 import TuneIcon from '@mui/icons-material/Tune';
 import ViewModuleIcon from '@mui/icons-material/ViewModule';
@@ -35,6 +33,7 @@ import ViewListIcon from '@mui/icons-material/ViewList';
 
 // project imports
 import MainCard from 'ui-component/cards/MainCard';
+import RefreshButton from 'components/RefreshButton';
 import Pagination from 'components/Pagination';
 import ConfirmDialog from 'components/ConfirmDialog';
 import TaskProgressPanel from 'components/TaskProgressPanel';
@@ -876,7 +875,7 @@ export default function AirportList() {
   });
 
   const selectionActionButtonBaseSx = {
-    minHeight: 34,
+    minHeight: { xs: 40, md: 34 },
     borderRadius: 2,
     fontWeight: 600,
     whiteSpace: 'nowrap',
@@ -941,10 +940,10 @@ export default function AirportList() {
               size="small"
               sx={{ mr: 1 }}
             >
-              <ToggleButton value="card" sx={{ px: 1, py: 0.5 }}>
+              <ToggleButton aria-label={t('airports.page.actions.cardView')} value="card" sx={{ px: 1, py: 0.5 }}>
                 <ViewModuleIcon fontSize="small" />
               </ToggleButton>
-              <ToggleButton value="list" sx={{ px: 1, py: 0.5 }}>
+              <ToggleButton aria-label={t('airports.page.actions.listView')} value="list" sx={{ px: 1, py: 0.5 }}>
                 <ViewListIcon fontSize="small" />
               </ToggleButton>
             </ToggleButtonGroup>
@@ -952,31 +951,27 @@ export default function AirportList() {
           <Button variant="contained" startIcon={<AddIcon />} onClick={handleAdd}>
             {t('airports.page.actions.addAirport')}
           </Button>
-          <IconButton onClick={handleRefresh} disabled={loading}>
-            <RefreshIcon
-              sx={
-                loading
-                  ? {
-                      animation: 'spin 1s linear infinite',
-                      '@keyframes spin': { from: { transform: 'rotate(0deg)' }, to: { transform: 'rotate(360deg)' } }
-                    }
-                  : {}
-              }
-            />
-          </IconButton>
+          <RefreshButton loading={loading} onClick={handleRefresh} />
         </Stack>
       }
     >
       {/* 搜索筛选栏 */}
       <Box sx={{ mb: 2 }}>
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ xs: 'stretch', sm: 'center' }}>
+        <Stack
+          direction="row"
+          useFlexGap
+          flexWrap="wrap"
+          spacing={{ xs: 1.25, lg: 2 }}
+          alignItems="center"
+          sx={{ '& .MuiButton-root': { flexGrow: { xs: 1, md: 0 }, minHeight: { xs: 40, md: 32 } } }}
+        >
           <TextField
             size="small"
             label={t('airports.page.filters.keyword')}
             placeholder={t('airports.page.filters.keywordPlaceholder')}
             value={searchKeyword}
             onChange={(e) => setSearchKeyword(e.target.value)}
-            sx={{ minWidth: 150 }}
+            sx={{ width: { xs: '100%', sm: 150, lg: 'auto' } }}
           />
           <Autocomplete
             size="small"
@@ -984,9 +979,9 @@ export default function AirportList() {
             value={searchGroup || null}
             onChange={(e, newValue) => setSearchGroup(newValue || '')}
             renderInput={(params) => <TextField {...params} label={t('airports.page.filters.group')} />}
-            sx={{ minWidth: 150 }}
+            sx={{ minWidth: { xs: '45%', sm: 120, lg: 150 }, flexGrow: { xs: 1, md: 0 } }}
           />
-          <FormControl size="small" sx={{ minWidth: 100 }}>
+          <FormControl size="small" sx={{ minWidth: { xs: '45%', sm: 100 }, flexGrow: { xs: 1, md: 0 } }}>
             <InputLabel>{t('airports.page.filters.status')}</InputLabel>
             <Select value={searchEnabled} label={t('airports.page.filters.status')} onChange={(e) => setSearchEnabled(e.target.value)}>
               <MenuItem value="">{t('common.all')}</MenuItem>
@@ -1018,7 +1013,6 @@ export default function AirportList() {
           >
             {t('airports.page.actions.search')}
           </Button>
-          <Box sx={{ flex: 1 }} />
           {/* 全局规则快捷入口 */}
           <Button
             variant="outlined"
@@ -1026,6 +1020,7 @@ export default function AirportList() {
             startIcon={<SettingsIcon />}
             onClick={() => navigate('/system/settings', { state: { targetTab: 'globalNodeProcessing' } })}
             sx={{
+              ml: 'auto',
               borderStyle: 'dashed',
               whiteSpace: 'nowrap'
             }}
@@ -1085,20 +1080,6 @@ export default function AirportList() {
                 <Button
                   fullWidth
                   size="small"
-                  variant="contained"
-                  startIcon={<TuneIcon />}
-                  onClick={handleOpenBatchDialog}
-                  disabled={!hasSelection}
-                  sx={{
-                    ...batchActionButtonSx,
-                    gridColumn: '1 / -1'
-                  }}
-                >
-                  {t('airports.page.actions.batchSettings')}
-                </Button>
-                <Button
-                  fullWidth
-                  size="small"
                   variant="outlined"
                   onClick={handleSelectFilteredAirports}
                   disabled={selectingFiltered || totalItems === 0 || allFilteredSelected}
@@ -1119,12 +1100,22 @@ export default function AirportList() {
                 <Button
                   fullWidth
                   size="small"
+                  variant="contained"
+                  startIcon={<TuneIcon />}
+                  onClick={handleOpenBatchDialog}
+                  disabled={!hasSelection}
+                  sx={batchActionButtonSx}
+                >
+                  {t('airports.page.actions.batchSettings')}
+                </Button>
+                <Button
+                  fullWidth
+                  size="small"
                   variant="outlined"
                   startIcon={<CloudSyncIcon />}
                   onClick={handlePullAll}
                   sx={{
                     ...selectionActionButtonBaseSx,
-                    gridColumn: '1 / -1',
                     borderColor: withAlpha(palette.primary.main, isDark ? 0.4 : 0.3),
                     bgcolor: isDark ? withAlpha(palette.primary.main, 0.08) : withAlpha(palette.primary.main, 0.04),
                     color: isDark ? palette.primary.light : palette.primary.main,

@@ -550,7 +550,7 @@ export default function NodeTransferBox({
 
   return (
     <Grid container spacing={2} sx={{ mt: 1 }}>
-      <Grid item xs={5}>
+      <Grid size={5}>
         <Paper
           elevation={0}
           sx={{
@@ -642,7 +642,7 @@ export default function NodeTransferBox({
         </Paper>
       </Grid>
 
-      <Grid item xs={2} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <Grid size={2} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <Box sx={desktopActionStripSx}>
           <Stack spacing={1} alignItems="center">
             <Button
@@ -690,7 +690,7 @@ export default function NodeTransferBox({
         </Box>
       </Grid>
 
-      <Grid item xs={5}>
+      <Grid size={5}>
         <Paper
           elevation={0}
           sx={{
