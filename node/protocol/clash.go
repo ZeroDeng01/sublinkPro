@@ -411,7 +411,7 @@ func isValidClashTLSServerName(s string) bool {
 func EncodeClash(urls []Urls, config OutputConfig) ([]byte, error) {
 	// 传入urls，解析urls，生成proxys
 	// yamlfile 为模板文件
-	var proxys []Proxy
+	proxys := make([]Proxy, 0, len(urls))
 	// skipped 记录因 SNI/Servername 非法而被移除的节点名，交给 decodeClash 统一清理代理组和 dialer-proxy 引用
 	skipped := make(map[string]bool)
 
