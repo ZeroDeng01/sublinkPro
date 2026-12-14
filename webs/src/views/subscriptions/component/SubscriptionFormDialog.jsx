@@ -46,7 +46,6 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import NodeRenameBuilder from './NodeRenameBuilder';
 import DevicePolicyFields from './DevicePolicyFields';
 import { previewSubscriptionNodeName } from './nodeRenameRuleUtils';
-import { TextBlockEditor } from 'components/CodeEditor';
 import NodeNamePreprocessor from 'components/NodeNamePreprocessor';
 import NodeNameFilter from 'components/NodeNameFilter';
 import NodeTagFilter from './NodeTagFilter';
@@ -665,7 +664,7 @@ export default function SubscriptionFormDialog({
                 {(formData.selectionMode === 'nodes' || formData.selectionMode === 'mixed') && (
                   <>
                     <Grid container spacing={2}>
-                      <Grid size={{ xs: 6, sm: 3 }}>
+                      <Grid item xs={6} sm={3}>
                         <FormControl fullWidth size="small">
                           <InputLabel>{t('subscriptions.form.nodeSelection.nodeGroupFilter')}</InputLabel>
                           <Select
@@ -682,7 +681,7 @@ export default function SubscriptionFormDialog({
                           </Select>
                         </FormControl>
                       </Grid>
-                      <Grid size={{ xs: 6, sm: 3 }}>
+                      <Grid item xs={6} sm={3}>
                         <FormControl fullWidth size="small">
                           <InputLabel>{t('subscriptions.form.nodeSelection.nodeSourceFilter')}</InputLabel>
                           <Select
@@ -699,7 +698,7 @@ export default function SubscriptionFormDialog({
                           </Select>
                         </FormControl>
                       </Grid>
-                      <Grid size={{ xs: 6, sm: 3 }}>
+                      <Grid item xs={6} sm={3}>
                         <Autocomplete
                           multiple
                           size="small"
@@ -739,7 +738,7 @@ export default function SubscriptionFormDialog({
                           limitTags={2}
                         />
                       </Grid>
-                      <Grid size={{ xs: 6, sm: 3 }}>
+                      <Grid item xs={6} sm={3}>
                         <TextField
                           fullWidth
                           size="small"
@@ -806,7 +805,7 @@ export default function SubscriptionFormDialog({
               <Stack spacing={2.5}>
                 {/* Delay and Speed Filter */}
                 <Grid container spacing={2}>
-                  <Grid size={{ xs: 12, sm: 6 }}>
+                  <Grid item xs={12} sm={6}>
                     <TextField
                       fullWidth
                       label={t('subscriptions.form.nodeFilter.maxDelay')}
@@ -827,7 +826,7 @@ export default function SubscriptionFormDialog({
                       helperText={t('subscriptions.form.nodeFilter.maxDelayHelper')}
                     />
                   </Grid>
-                  <Grid size={{ xs: 12, sm: 6 }}>
+                  <Grid item xs={12} sm={6}>
                     <TextField
                       fullWidth
                       label={t('subscriptions.form.nodeFilter.minSpeed')}
@@ -848,7 +847,7 @@ export default function SubscriptionFormDialog({
                       helperText={t('subscriptions.form.nodeFilter.minSpeedHelper')}
                     />
                   </Grid>
-                  <Grid size={{ xs: 12, sm: 6 }}>
+                  <Grid item xs={12} sm={6}>
                     <TextField
                       fullWidth
                       label={t('subscriptions.form.nodeFilter.maxFraudScore')}
@@ -868,7 +867,7 @@ export default function SubscriptionFormDialog({
                       helperText={t('subscriptions.form.nodeFilter.maxFraudScoreHelper')}
                     />
                   </Grid>
-                  <Grid size={{ xs: 12, sm: 6 }}>
+                  <Grid item xs={12} sm={6}>
                     <FormControl fullWidth>
                       <InputLabel>{t('subscriptions.form.nodeFilter.qualityStatus')}</InputLabel>
                       <Select
@@ -887,14 +886,14 @@ export default function SubscriptionFormDialog({
                       {t('subscriptions.form.nodeFilter.qualityStatusHelper')}
                     </Typography>
                   </Grid>
-                  <Grid size={12}>
+                  <Grid item xs={12}>
                     <Stack spacing={1.5}>
                       <Typography variant="subtitle2">{t('subscriptions.form.nodeFilter.unlockRules')}</Typography>
                       <Alert severity="info" variant="outlined">
                         {t('subscriptions.form.nodeFilter.unlockRulesDesc')}
                       </Alert>
                       <Grid container spacing={1.5} alignItems="center">
-                        <Grid size={{ xs: 12, md: 4 }}>
+                        <Grid item xs={12} md={4}>
                           <FormControl fullWidth size="small">
                             <InputLabel>{t('subscriptions.form.nodeFilter.ruleRelation')}</InputLabel>
                             <Select
@@ -910,7 +909,7 @@ export default function SubscriptionFormDialog({
                             </Select>
                           </FormControl>
                         </Grid>
-                        <Grid size={{ xs: 12, md: 8 }}>
+                        <Grid item xs={12} md={8}>
                           <Typography variant="caption" sx={{ color: 'text.secondary' }}>
                             {formData.UnlockRuleMode === 'and'
                               ? t('subscriptions.form.nodeFilter.ruleRelationAnd')
@@ -921,7 +920,7 @@ export default function SubscriptionFormDialog({
                       {unlockRules.length > 0 ? (
                         unlockRules.map((rule, index) => (
                           <Grid container spacing={1.5} key={`unlock-rule-${index}`} alignItems="flex-start">
-                            <Grid size={{ xs: 12, md: 4 }}>
+                            <Grid item xs={12} md={4}>
                               <Autocomplete
                                 options={unlockProviderOptions}
                                 value={unlockProviderOptions.find((item) => item.value === rule.provider) || null}
@@ -942,7 +941,7 @@ export default function SubscriptionFormDialog({
                                 )}
                               />
                             </Grid>
-                            <Grid size={{ xs: 12, md: 3 }}>
+                            <Grid item xs={12} md={3}>
                               <FormControl fullWidth>
                                 <InputLabel>{t('subscriptions.form.nodeFilter.status')}</InputLabel>
                                 <Select
@@ -958,7 +957,7 @@ export default function SubscriptionFormDialog({
                                 </Select>
                               </FormControl>
                             </Grid>
-                            <Grid size={{ xs: 12, md: 4 }}>
+                            <Grid item xs={12} md={4}>
                               <TextField
                                 fullWidth
                                 label={t('subscriptions.form.nodeFilter.keyword')}
@@ -967,7 +966,7 @@ export default function SubscriptionFormDialog({
                                 helperText={t('subscriptions.form.nodeFilter.keywordHelper')}
                               />
                             </Grid>
-                            <Grid size={{ xs: 12, md: 1 }}>
+                            <Grid item xs={12} md={1}>
                               <Button
                                 fullWidth
                                 color="error"
@@ -996,7 +995,7 @@ export default function SubscriptionFormDialog({
 
                 {/* Landing IP Country Filter */}
                 <Grid container spacing={2}>
-                  <Grid size={{ xs: 12, sm: 6 }}>
+                  <Grid item xs={12} sm={6}>
                     <Autocomplete
                       multiple
                       freeSolo
@@ -1026,7 +1025,7 @@ export default function SubscriptionFormDialog({
                       renderOption={(props, option) => <li {...props}>{formatCountry(normalizeCountryCode(option))}</li>}
                     />
                   </Grid>
-                  <Grid size={{ xs: 12, sm: 6 }}>
+                  <Grid item xs={12} sm={6}>
                     <Autocomplete
                       multiple
                       freeSolo
@@ -1059,7 +1058,7 @@ export default function SubscriptionFormDialog({
                 </Grid>
 
                 <Grid container spacing={2}>
-                  <Grid size={{ xs: 12, sm: 6 }}>
+                  <Grid item xs={12} sm={6}>
                     <FormControl fullWidth>
                       <InputLabel>{t('subscriptions.form.nodeFilter.residential')}</InputLabel>
                       <Select
@@ -1077,7 +1076,7 @@ export default function SubscriptionFormDialog({
                       {t('subscriptions.form.nodeFilter.residentialHelper')}
                     </Typography>
                   </Grid>
-                  <Grid size={{ xs: 12, sm: 6 }}>
+                  <Grid item xs={12} sm={6}>
                     <FormControl fullWidth>
                       <InputLabel>{t('subscriptions.form.nodeFilter.ipType')}</InputLabel>
                       <Select
@@ -1317,21 +1316,23 @@ export default function SubscriptionFormDialog({
                 />
 
                 {/* IP Whitelist/Blacklist */}
-                <TextBlockEditor
-                  language="sublink"
-                  height={80}
+                <TextField
+                  fullWidth
                   label={t('subscriptions.form.advanced.ipBlacklist')}
+                  multiline
+                  rows={2}
                   value={formData.IPBlacklist}
-                  onChange={(value) => setFormData({ ...formData, IPBlacklist: value })}
+                  onChange={(e) => setFormData({ ...formData, IPBlacklist: e.target.value })}
                   helperText={t('subscriptions.form.advanced.ipBlacklistHelper')}
                 />
-                <TextBlockEditor
-                  language="sublink"
-                  height={80}
+                <TextField
+                  fullWidth
                   label={t('subscriptions.form.advanced.ipWhitelist')}
+                  multiline
+                  rows={2}
                   value={formData.IPWhitelist}
-                  onChange={(value) => setFormData({ ...formData, IPWhitelist: value })}
-                  helperText={t('subscriptions.form.advanced.ipWhitelistHelper')}
+                  onChange={(e) => setFormData({ ...formData, IPWhitelist: e.target.value })}
+                  helperText={t('subscriptions.form.advanced.ipBlacklistHelper')}
                 />
               </Stack>
             </AccordionDetails>

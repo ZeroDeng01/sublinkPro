@@ -35,10 +35,10 @@ import Divider from '@mui/material/Divider';
 // icons
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
+import RefreshIcon from '@mui/icons-material/Refresh';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 
 import MainCard from 'ui-component/cards/MainCard';
-import RefreshButton from 'components/RefreshButton';
 import Pagination from 'components/Pagination';
 import { getAccessKeys, createAccessKey, deleteAccessKey } from 'api/accesskeys';
 import { useAuth } from 'contexts/AuthContext';
@@ -209,14 +209,30 @@ export default function ApiKeyList() {
     <MainCard
       title={t('accessKeys.title')}
       secondary={
-        <>
-          <Button variant="contained" size={matchDownMd ? 'small' : 'medium'} startIcon={<AddIcon />} onClick={handleAdd}>
-            {t(matchDownMd ? 'accessKeys.actions.create' : 'accessKeys.actions.createKey')}
+        matchDownMd ? (
+          <Button variant="contained" size="small" startIcon={<AddIcon />} onClick={handleAdd}>
+            {t('accessKeys.actions.create')}
           </Button>
-          <RefreshButton loading={loading} onClick={() => fetchAccessKeys(page, rowsPerPage)} />
-        </>
+        ) : (
+          <Stack direction="row" spacing={1}>
+            <Button variant="contained" startIcon={<AddIcon />} onClick={handleAdd}>
+              {t('accessKeys.actions.createKey')}
+            </Button>
+            <IconButton onClick={() => fetchAccessKeys(page, rowsPerPage)} disabled={loading}>
+              <RefreshIcon />
+            </IconButton>
+          </Stack>
+        )
       }
     >
+      {matchDownMd && (
+        <Stack direction="row" justifyContent="flex-end" sx={{ mb: 2 }}>
+          <IconButton onClick={() => fetchAccessKeys(page, rowsPerPage)} disabled={loading} size="small">
+            <RefreshIcon />
+          </IconButton>
+        </Stack>
+      )}
+
       {matchDownMd ? (
         <Stack spacing={2}>
           {accessKeys.map((accessKey) => (
@@ -234,7 +250,7 @@ export default function ApiKeyList() {
                 </Typography>
                 <Divider sx={{ my: 1 }} />
                 <Stack direction="row" justifyContent="flex-end">
-                  <IconButton size="small" color="error" aria-label={t('common.delete')} onClick={() => handleDelete(accessKey)}>
+                  <IconButton size="small" color="error" onClick={() => handleDelete(accessKey)}>
                     <DeleteIcon fontSize="small" />
                   </IconButton>
                 </Stack>
@@ -262,7 +278,7 @@ export default function ApiKeyList() {
                   <TableCell>{formatDate(accessKey.CreatedAt)}</TableCell>
                   <TableCell>{getExpirationStatus(accessKey)}</TableCell>
                   <TableCell align="right">
-                    <IconButton size="small" color="error" aria-label={t('common.delete')} onClick={() => handleDelete(accessKey)}>
+                    <IconButton size="small" color="error" onClick={() => handleDelete(accessKey)}>
                       <DeleteIcon fontSize="small" />
                     </IconButton>
                   </TableCell>
@@ -369,7 +385,7 @@ export default function ApiKeyList() {
             InputProps={{
               readOnly: true,
               endAdornment: (
-                <IconButton aria-label={t('common.copy')} onClick={() => copyToClipboard(newKey)}>
+                <IconButton onClick={() => copyToClipboard(newKey)}>
                   <ContentCopyIcon />
                 </IconButton>
               )

@@ -144,8 +144,6 @@ export default function NavCollapse({ menu, level, parentId }) {
   return (
     <>
       <ListItemButton
-        aria-label={menuTitle}
-        aria-expanded={drawerOpen ? open : openMini}
         sx={{
           zIndex: 1201,
           borderRadius: `${borderRadius}px`,
@@ -214,7 +212,7 @@ export default function NavCollapse({ menu, level, parentId }) {
                     color: 'inherit',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
-                    maxWidth: '100%'
+                    width: 120
                   }}
                 >
                   {menuTitle}

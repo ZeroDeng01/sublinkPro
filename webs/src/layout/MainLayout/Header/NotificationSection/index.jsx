@@ -168,8 +168,6 @@ export default function NotificationSection() {
         <Tooltip title={t('notifications.title')}>
           <Badge badgeContent={unreadCount} color="error" max={99}>
             <Avatar
-              component="button"
-              type="button"
               variant="rounded"
               sx={{
                 ...theme.typography.commonAvatar,
@@ -188,7 +186,6 @@ export default function NotificationSection() {
               }}
               ref={anchorRef}
               aria-controls={open ? 'menu-list-grow' : undefined}
-              aria-label={t('notifications.title')}
               aria-haspopup="true"
               onClick={handleToggle}
             >

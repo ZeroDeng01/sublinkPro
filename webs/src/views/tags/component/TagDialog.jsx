@@ -22,8 +22,6 @@ import InputAdornment from '@mui/material/InputAdornment';
 // icons
 import ColorLensIcon from '@mui/icons-material/ColorLens';
 
-import { TextBlockEditor } from 'components/CodeEditor';
-
 // Color presets
 const colorPresets = [
   '#1976d2', // Blue
@@ -291,7 +289,14 @@ export default function TagDialog({ open, onClose, onSave, editingTag, existingG
               />
             </Box>
           </Box>
-          <TextBlockEditor height={80} label={t('tags.dialog.tag.description')} value={description} onChange={setDescription} />
+          <TextField
+            label={t('tags.dialog.tag.description')}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            fullWidth
+            multiline
+            rows={2}
+          />
         </Box>
       </DialogContent>
       <DialogActions>
