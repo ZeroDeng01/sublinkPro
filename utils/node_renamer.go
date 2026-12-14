@@ -263,34 +263,55 @@ type NodeNameFilterRule struct {
 	MatchMode string `json:"matchMode"` // 匹配模式: "text" 或 "regex"
 	Pattern   string `json:"pattern"`   // 匹配模式字符串
 	Enabled   bool   `json:"enabled"`   // 是否启用
+	compiled  *regexp.Regexp
 }
 
-// MatchesNodeNameFilter 检查节点名称是否匹配任意过滤规则
+// CompileNodeNameFilter 每批节点只解析一次名称过滤规则
 // rulesJSON: JSON格式的过滤规则数组
-// nodeName: 节点名称
-// 返回 true 如果匹配任意一条启用的规则
-func MatchesNodeNameFilter(rulesJSON string, nodeName string) bool {
-	if rulesJSON == "" || nodeName == "" {
-		return false
+// 返回编译后的规则和是否启用过滤
+func CompileNodeNameFilter(rulesJSON string) ([]NodeNameFilterRule, bool) {
+	if rulesJSON == "" || rulesJSON == "[]" {
+		return nil, false
 	}
 
 	var rules []NodeNameFilterRule
 	if err := json.Unmarshal([]byte(rulesJSON), &rules); err != nil {
-		return false
+		return nil, false
 	}
 
+	active := false
+	valid := rules[:0]
 	for _, rule := range rules {
 		if !rule.Enabled || rule.Pattern == "" {
 			continue
 		}
 
+		// 即使正则无效，白名单也仍然生效，不能放行全部节点。
+		active = true
 		if rule.MatchMode == "regex" {
-			// 正则表达式匹配
 			re, err := regexp.Compile(rule.Pattern)
 			if err != nil {
 				continue // 跳过无效的正则表达式
 			}
-			if re.MatchString(nodeName) {
+			rule.compiled = re
+		}
+		valid = append(valid, rule)
+	}
+	return valid, active
+}
+
+// MatchesNodeNameFilter 检查节点名称是否匹配任意过滤规则
+// rules: CompileNodeNameFilter 返回的规则
+// nodeName: 节点名称
+// 返回 true 如果匹配任意一条启用的规则
+func MatchesNodeNameFilter(rules []NodeNameFilterRule, nodeName string) bool {
+	if nodeName == "" {
+		return false
+	}
+
+	for _, rule := range rules {
+		if rule.compiled != nil {
+			if rule.compiled.MatchString(nodeName) {
 				return true
 			}
 		} else {
@@ -300,29 +321,6 @@ func MatchesNodeNameFilter(rulesJSON string, nodeName string) bool {
 			}
 		}
 	}
-
-	return false
-}
-
-// HasActiveNodeNameFilter 检查规则JSON是否包含至少一条有效的启用规则
-// rulesJSON: JSON格式的过滤规则数组
-// 返回 true 如果存在至少一条启用且有pattern的规则
-func HasActiveNodeNameFilter(rulesJSON string) bool {
-	if rulesJSON == "" || rulesJSON == "[]" {
-		return false
-	}
-
-	var rules []NodeNameFilterRule
-	if err := json.Unmarshal([]byte(rulesJSON), &rules); err != nil {
-		return false
-	}
-
-	for _, rule := range rules {
-		if rule.Enabled && rule.Pattern != "" {
-			return true
-		}
-	}
-
 	return false
 }
 

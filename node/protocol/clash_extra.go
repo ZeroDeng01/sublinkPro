@@ -69,6 +69,10 @@ func (p Proxy) MarshalYAML() (any, error) {
 		fields = codec.encodeProxyYAML(p)
 		protocolFields = codec.proxyYAMLFieldNames()
 	}
+	// 没有扩展字段需要合并时，直接由外层编码器写入节点。
+	if len(p.ClashExtra.Content) == 0 {
+		return fields, nil
+	}
 	encoded, err := yaml.Marshal(fields)
 	if err != nil {
 		return nil, err

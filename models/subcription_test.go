@@ -65,6 +65,22 @@ func TestSubcriptionApplyFiltersDistinguishesHTTPAndHTTPSProtocols(t *testing.T)
 	}
 }
 
+func TestSubcriptionApplyFiltersNodeNames(t *testing.T) {
+	nodes := []Node{{Name: "香港-01"}, {Name: "香港-02"}, {Name: "日本-01"}}
+	sub := Subcription{
+		NodeNameWhitelist: `[{"enabled":true,"matchMode":"regex","pattern":"^香港-"}]`,
+		NodeNameBlacklist: `[{"enabled":true,"pattern":"02"},{"enabled":false,"pattern":"01"}]`,
+	}
+	if got := sub.ApplyFilters(nodes); len(got) != 1 || got[0].Name != "香港-01" {
+		t.Fatalf("filtered nodes = %v, want [香港-01]", nodeNames(got))
+	}
+
+	sub.NodeNameWhitelist = `[{"enabled":true,"matchMode":"regex","pattern":"["}]`
+	if got := sub.ApplyFilters(nodes); len(got) != 0 {
+		t.Fatalf("invalid whitelist matched nodes: %v", nodeNames(got))
+	}
+}
+
 func nodeNames(nodes []Node) []string {
 	names := make([]string, 0, len(nodes))
 	for _, node := range nodes {

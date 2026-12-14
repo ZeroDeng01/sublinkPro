@@ -836,8 +836,8 @@ func applyAirportNodeFilter(airport *models.Airport, proxys []protocol.Proxy) []
 		return proxys
 	}
 
-	hasNameWhitelist := utils.HasActiveNodeNameFilter(airport.NodeNameWhitelist)
-	hasNameBlacklist := utils.HasActiveNodeNameFilter(airport.NodeNameBlacklist)
+	nameWhitelist, hasNameWhitelist := utils.CompileNodeNameFilter(airport.NodeNameWhitelist)
+	nameBlacklist, hasNameBlacklist := utils.CompileNodeNameFilter(airport.NodeNameBlacklist)
 	hasProtocolWhitelist := airport.ProtocolWhitelist != ""
 	hasProtocolBlacklist := airport.ProtocolBlacklist != ""
 
@@ -875,12 +875,12 @@ func applyAirportNodeFilter(airport *models.Airport, proxys []protocol.Proxy) []
 		nodeProto := proxyProtocolName(proxy)
 
 		// 1. 名称黑名单检查（优先级最高）
-		if hasNameBlacklist && utils.MatchesNodeNameFilter(airport.NodeNameBlacklist, nodeName) {
+		if hasNameBlacklist && utils.MatchesNodeNameFilter(nameBlacklist, nodeName) {
 			continue
 		}
 
 		// 2. 名称白名单检查
-		if hasNameWhitelist && !utils.MatchesNodeNameFilter(airport.NodeNameWhitelist, nodeName) {
+		if hasNameWhitelist && !utils.MatchesNodeNameFilter(nameWhitelist, nodeName) {
 			continue
 		}
 

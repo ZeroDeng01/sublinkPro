@@ -215,6 +215,12 @@ func RunSpeedTestWithConfig(nodes []models.Node, trigger models.TaskTrigger, pro
 	if !useAdaptiveLatency {
 		latencySem = make(chan struct{}, latencyConcurrency)
 	}
+
+	// 仅 TCP 模式并发解锁，每个任务最多同时检测 4 个节点，避免与下载测速争抢带宽。
+	var unlockSem chan struct{}
+	if speedTestMode == "tcp" && detectUnlock {
+		unlockSem = make(chan struct{}, 4)
+	}
 	var latencyWg sync.WaitGroup
 
 	for i, node := range nodes {
@@ -288,11 +294,36 @@ func RunSpeedTestWithConfig(nodes []models.Node, trigger models.TaskTrigger, pro
 				dialerLink,
 			)
 
+			// TCP模式下先更新落地IP和国家，供解锁检测使用
+			if detectIPInLatency && landingIP != "" {
+				n.LandingIP = landingIP
+				countryCode, geoErr := geoip.GetCountryISOCode(landingIP)
+				if geoErr == nil && countryCode != "" {
+					n.LinkCountry = countryCode
+					utils.Debug("节点 [%s] 落地IP: %s, 国家: %s", n.Name, landingIP, countryCode)
+				}
+			}
+
+			// 在结果锁外检测解锁。延迟测试失败的节点仍可能访问部分平台。
+			if unlockSem != nil {
+				select {
+				case unlockSem <- struct{}{}:
+				case <-ctx.Done():
+					return
+				}
+				if ctx.Err() == nil {
+					summary := unlock.CheckUnlock(n.Link, speedTestTimeout, n.LinkCountry, unlockProviders)
+					n.UnlockSummary = models.BuildUnlockSummaryJSON(summary)
+					n.UnlockCheckAt = summary.UpdatedAt
+				}
+				<-unlockSem
+			}
+
 			mu.Lock()
 			defer mu.Unlock()
 
 			// 再次检查取消状态
-			if cancelled {
+			if ctx.Err() != nil {
 				return
 			}
 
@@ -338,16 +369,6 @@ func RunSpeedTestWithConfig(nodes []models.Node, trigger models.TaskTrigger, pro
 					n.DelayTime = latency
 					n.DelayStatus = constants.StatusSuccess
 
-					// TCP模式下处理落地IP检测结果
-					if landingIP != "" {
-						n.LandingIP = landingIP
-						countryCode, geoErr := geoip.GetCountryISOCode(landingIP)
-						if geoErr == nil && countryCode != "" {
-							n.LinkCountry = countryCode
-							utils.Debug("节点 [%s] 落地IP: %s, 国家: %s", n.Name, landingIP, countryCode)
-						}
-					}
-
 					// 持久化Host：测速成功时从 link 解析服务器地址并解析DNS
 					if persistHost {
 						hostInfo := mihomo.GetProxyServerFromLink(n.Link)
@@ -367,13 +388,6 @@ func RunSpeedTestWithConfig(nodes []models.Node, trigger models.TaskTrigger, pro
 							}
 						}
 					}
-				}
-
-				if detectUnlock {
-					unlockSummary := unlock.CheckUnlock(n.Link, speedTestTimeout, n.LinkCountry, unlockProviders)
-					nodeResults[idx].unlock = unlockSummary
-					n.UnlockSummary = models.BuildUnlockSummaryJSON(unlockSummary)
-					n.UnlockCheckAt = unlockSummary.UpdatedAt
 				}
 
 				n.LatencyCheckAt = time.Now().Format("2006-01-02 15:04:05")

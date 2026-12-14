@@ -563,19 +563,19 @@ func (sub *Subcription) ApplyFilters(nodes []Node) []Node {
 	}
 
 	// 4. 节点名称过滤
-	hasWhitelistRules := utils.HasActiveNodeNameFilter(sub.NodeNameWhitelist)
-	hasBlacklistRules := utils.HasActiveNodeNameFilter(sub.NodeNameBlacklist)
+	nameWhitelist, hasWhitelistRules := utils.CompileNodeNameFilter(sub.NodeNameWhitelist)
+	nameBlacklist, hasBlacklistRules := utils.CompileNodeNameFilter(sub.NodeNameBlacklist)
 
 	if hasWhitelistRules || hasBlacklistRules {
 		var filteredNodes []Node
 		for _, node := range result {
 			filterName := node.EffectiveName()
 			// 黑名单优先
-			if hasBlacklistRules && utils.MatchesNodeNameFilter(sub.NodeNameBlacklist, filterName) {
+			if hasBlacklistRules && utils.MatchesNodeNameFilter(nameBlacklist, filterName) {
 				continue
 			}
 			// 白名单
-			if hasWhitelistRules && !utils.MatchesNodeNameFilter(sub.NodeNameWhitelist, filterName) {
+			if hasWhitelistRules && !utils.MatchesNodeNameFilter(nameWhitelist, filterName) {
 				continue
 			}
 			filteredNodes = append(filteredNodes, node)
