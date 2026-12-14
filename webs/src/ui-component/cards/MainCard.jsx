@@ -12,24 +12,7 @@ import useResolvedColorScheme from 'hooks/useResolvedColorScheme';
 
 // constant
 const headerStyle = {
-  flexWrap: 'wrap',
-  gap: 1,
-  '& .MuiCardHeader-content': { minWidth: 'min-content' },
-  '& .MuiCardHeader-action': {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    flexWrap: 'wrap',
-    gap: 1,
-    alignSelf: 'center',
-    m: 0,
-    ml: 'auto',
-    maxWidth: '100%',
-    '@media (pointer: coarse)': {
-      '& .MuiButton-root': { minHeight: 44 },
-      '& .MuiIconButton-root': { minWidth: 44, minHeight: 44 }
-    }
-  }
+  '& .MuiCardHeader-action': { mr: 0 }
 };
 
 export default function MainCard({
@@ -75,21 +58,18 @@ export default function MainCard({
         };
       }}
     >
-      {title && (
-        <>
-          <CardHeader
-            sx={{ ...(pagePanel && { px: { xs: 2, sm: 3 }, py: { xs: 2, sm: 2.5 } }), ...headerStyle, ...headerSX }}
-            title={darkTitle ? <Typography variant="h3">{title}</Typography> : title}
-            action={secondary}
-          />
-          <Divider />
-        </>
+      {/* card header and action */}
+      {!darkTitle && title && <CardHeader sx={{ ...headerStyle, ...headerSX }} title={title} action={secondary} />}
+      {darkTitle && title && (
+        <CardHeader sx={{ ...headerStyle, ...headerSX }} title={<Typography variant="h3">{title}</Typography>} action={secondary} />
       )}
+
+      {/* content & header divider */}
+      {title && <Divider />}
+
+      {/* card content */}
       {content && (
-        <CardContent
-          sx={{ ...(pagePanel && { p: { xs: 2, sm: 3 }, '&:last-child': { pb: { xs: 2, sm: 3 } } }), ...contentSX }}
-          className={contentClass}
-        >
+        <CardContent sx={contentSX} className={contentClass}>
           {children}
         </CardContent>
       )}

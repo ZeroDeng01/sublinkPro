@@ -5,13 +5,9 @@ export default function DialogActions() {
     MuiDialogActions: {
       styleOverrides: {
         root: {
-          padding: '16px 24px max(20px, env(safe-area-inset-bottom))',
-          flexShrink: 0,
-          flexWrap: 'wrap',
-          gap: 8,
-          '@media (pointer: coarse)': { '& .MuiButton-root': { minHeight: 44 } },
+          padding: '16px 24px 24px',
           '& > :not(:first-of-type)': {
-            marginLeft: 0
+            marginLeft: '16px'
           }
         }
       }

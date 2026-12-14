@@ -89,8 +89,6 @@ export default function LanguageSection() {
       <Box sx={{ ml: { xs: 1, md: 2 } }}>
         <Tooltip title={currentLangLabel}>
           <Avatar
-            component="button"
-            type="button"
             ref={anchorRef}
             variant="rounded"
             aria-controls={open ? 'language-menu' : undefined}
