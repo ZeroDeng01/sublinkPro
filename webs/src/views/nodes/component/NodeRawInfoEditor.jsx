@@ -33,7 +33,6 @@ import SettingsIcon from '@mui/icons-material/Settings';
 import SecurityIcon from '@mui/icons-material/Security';
 import NetworkCheckIcon from '@mui/icons-material/NetworkCheck';
 import VpnKeyIcon from '@mui/icons-material/VpnKey';
-import { TextBlockEditor } from 'components/CodeEditor';
 import useResolvedColorScheme from 'hooks/useResolvedColorScheme';
 
 // api
@@ -103,13 +102,14 @@ const getFieldLabel = (fieldName, fieldMeta) => {
 /**
  * 渲染字段输入控件
  */
-const FieldInput = ({ fieldName, fieldMeta, value, multiline, onChange, disabled, fieldSx, tokens }) => {
+const FieldInput = ({ fieldName, fieldMeta, value, onChange, disabled, fieldSx, tokens }) => {
   const { t } = useTranslation();
   const [showSecret, setShowSecret] = useState(false);
   const fieldType = fieldMeta?.type || 'string';
   const label = getFieldLabel(fieldName, fieldMeta);
   const placeholder = fieldMeta?.placeholder || '';
   const helperText = fieldMeta?.description || '';
+  const multiline = fieldMeta?.multiline || String(value ?? '').length > 50;
 
   // 布尔类型使用开关
   if (fieldType === 'bool') {
@@ -208,20 +208,6 @@ const FieldInput = ({ fieldName, fieldMeta, value, multiline, onChange, disabled
     );
   }
 
-  if (multiline && !fieldMeta?.secret) {
-    return (
-      <TextBlockEditor
-        label={label}
-        value={String(value ?? '')}
-        onChange={(text) => onChange(fieldName, text)}
-        readOnly={disabled}
-        placeholder={placeholder}
-        helperText={helperText}
-        height={88}
-      />
-    );
-  }
-
   return (
     <TextField
       label={label}
@@ -237,7 +223,7 @@ const FieldInput = ({ fieldName, fieldMeta, value, multiline, onChange, disabled
       multiline={multiline}
       maxRows={3}
       slotProps={{ inputLabel: { shrink: true } }}
-      sx={[fieldSx, multiline && !showSecret && { '& textarea': { WebkitTextSecurity: 'disc' } }]}
+      sx={fieldSx}
       InputProps={
         fieldMeta?.secret
           ? {
@@ -274,7 +260,6 @@ const FieldInput = ({ fieldName, fieldMeta, value, multiline, onChange, disabled
 FieldInput.propTypes = {
   fieldName: PropTypes.string.isRequired,
   fieldMeta: PropTypes.object,
-  multiline: PropTypes.bool,
   value: PropTypes.any,
   onChange: PropTypes.func.isRequired,
   disabled: PropTypes.bool,
@@ -593,7 +578,6 @@ export default function NodeRawInfoEditor({ node, protocolMeta, onUpdate, showMe
                       fieldName={fieldName}
                       fieldMeta={fieldMetaMap[fieldName]}
                       value={editedFields[fieldName]}
-                      multiline={fieldMetaMap[fieldName]?.multiline || String(parsedInfo.fields[fieldName] ?? '').length > 50}
                       onChange={handleFieldChange}
                       disabled={!editMode}
                       fieldSx={fieldControlSx}

@@ -36,8 +36,6 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
 import MainCard from 'ui-component/cards/MainCard';
-import { setupYamlDiagnostics, TextBlockEditor } from 'components/CodeEditor';
-import RefreshButton from 'components/RefreshButton';
 import {
   getRuleProviders,
   getRuleProvider,
@@ -69,8 +67,6 @@ function inferContentKind(value) {
     'yml',
     'json',
     'js',
-    'mjs',
-    'cjs',
     'list',
     'conf',
     'ini',
@@ -154,7 +150,6 @@ export default function RuleProvidersPage() {
   const serverUrl = (systemDomain || window.location.origin).replace(/\/+$/, '');
   const downloadURL = (name) => `${serverUrl}/ruleset/${encodeURIComponent(name)}`;
   const updateField = (key) => (event) => setForm((value) => ({ ...value, [key]: event.target.value }));
-  const formatSize = (bytes) => `${formatNumber(bytes / 1024, language, { maximumFractionDigits: 2 })} KB`;
   const date = (value) => (value ? formatDateTime(value, language, { dateStyle: 'medium', timeStyle: 'short' }) : t('ruleProviders.never'));
 
   const edit = async (item) => {
@@ -407,12 +402,21 @@ export default function RuleProvidersPage() {
       {t(batchRunning ? 'ruleProviders.updatingAll' : 'ruleProviders.updateAll')}
     </Button>
   );
+  const reloadButton = (
+    <Tooltip title={t('ruleProviders.reload')}>
+      <span>
+        <IconButton aria-label={t('ruleProviders.reload')} disabled={loading || busy} onClick={load}>
+          <RefreshIcon />
+        </IconButton>
+      </span>
+    </Tooltip>
+  );
 
   return (
     <MainCard
       title={t('ruleProviders.title')}
       secondary={
-        <>
+        <Stack direction="row" spacing={1} alignItems="center">
           {!mobile && refreshAllButton}
           <Button
             variant="contained"
@@ -426,8 +430,8 @@ export default function RuleProvidersPage() {
           >
             {t('ruleProviders.add')}
           </Button>
-          <RefreshButton label={t('ruleProviders.reload')} loading={loading} disabled={busy} onClick={load} />
-        </>
+          {!mobile && reloadButton}
+        </Stack>
       }
     >
       <Stack spacing={2}>
@@ -443,6 +447,7 @@ export default function RuleProvidersPage() {
           {mobile && (
             <Stack direction="row" spacing={1} justifyContent="flex-end" alignItems="center">
               {refreshAllButton}
+              {reloadButton}
             </Stack>
           )}
         </Stack>
@@ -498,7 +503,7 @@ export default function RuleProvidersPage() {
                       {date(item.source === 'remote' ? item.last_fetch_at : item.updated_at)}
                     </Typography>
                     <Typography variant="caption" color="text.secondary">
-                      {formatSize(item.size)}
+                      {formatNumber(item.size, language, { style: 'unit', unit: 'byte', unitDisplay: 'short' })}
                     </Typography>
                   </Stack>
                   <Divider sx={{ my: 1 }} />
@@ -541,7 +546,9 @@ export default function RuleProvidersPage() {
                       />
                     </TableCell>
                     <TableCell sx={{ maxWidth: 360 }}>{renderLinks(item)}</TableCell>
-                    <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatSize(item.size)}</TableCell>
+                    <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                      {formatNumber(item.size, language, { style: 'unit', unit: 'byte', unitDisplay: 'short' })}
+                    </TableCell>
                     <TableCell>{date(item.source === 'remote' ? item.last_fetch_at : item.updated_at)}</TableCell>
                     <TableCell align="right">{renderActions(item)}</TableCell>
                   </TableRow>
@@ -579,7 +586,7 @@ export default function RuleProvidersPage() {
                   helperText={t('ruleProviders.nameHint')}
                   value={form.name}
                   onChange={updateField('name')}
-                  slotProps={{ htmlInput: { pattern: '[A-Za-z0-9][A-Za-z0-9._\\-]{0,63}', maxLength: 64 } }}
+                  slotProps={{ htmlInput: { pattern: '[A-Za-z0-9][A-Za-z0-9._-]{0,63}', maxLength: 64 } }}
                 />
                 <TextField
                   fullWidth
@@ -640,21 +647,23 @@ export default function RuleProvidersPage() {
               {form.content_kind === 'binary' && form.source === 'manual' && (
                 <Typography color="text.secondary">
                   {form.file
-                    ? `${form.file.name} · ${formatSize(form.file.size)}`
+                    ? `${form.file.name} · ${formatNumber(form.file.size, language, { style: 'unit', unit: 'byte', unitDisplay: 'short' })}`
                     : form.id && form.original_kind === 'binary' && form.content_available !== false
-                      ? `${form.name} · ${formatSize(form.size)} — ${t('ruleProviders.keepFile')}`
+                      ? `${form.name} · ${formatNumber(form.size, language, { style: 'unit', unit: 'byte', unitDisplay: 'short' })} — ${t('ruleProviders.keepFile')}`
                       : t('ruleProviders.fileRequired')}
                 </Typography>
               )}
               {form.content_kind === 'text' && (form.source === 'manual' || form.id) && (
-                <TextBlockEditor
+                <TextField
+                  multiline
+                  minRows={10}
+                  maxRows={20}
                   label={t(form.source === 'remote' ? 'ruleProviders.cachedContent' : 'ruleProviders.content')}
-                  onMount={setupYamlDiagnostics}
-                  filename={(form.source === 'remote' ? form.remote_url : form.file?.name) || form.name}
-                  height={320}
                   value={form.content}
-                  onChange={(content) => setForm((prev) => ({ ...prev, content }))}
-                  readOnly={form.source === 'remote'}
+                  onChange={updateField('content')}
+                  slotProps={{
+                    input: { readOnly: form.source === 'remote', sx: { fontFamily: 'monospace', fontSize: 14, lineHeight: 1.6 } }
+                  }}
                 />
               )}
             </Stack>

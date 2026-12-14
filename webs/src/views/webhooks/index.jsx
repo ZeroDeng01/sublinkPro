@@ -35,7 +35,6 @@ import SaveIcon from '@mui/icons-material/Save';
 import SendIcon from '@mui/icons-material/Send';
 import WebhookIcon from '@mui/icons-material/Webhook';
 
-import { TextBlockEditor } from 'components/CodeEditor';
 import MainCard from 'ui-component/cards/MainCard';
 import NotificationEventSelector from 'views/settings/components/NotificationEventSelector';
 import { createWebhook, deleteWebhook, getWebhooks, testWebhookById, updateWebhook } from 'api/settings';
@@ -261,12 +260,15 @@ export default function WebhookManagementPage() {
             <Stack spacing={2.5}>
               <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems={{ md: 'center' }} justifyContent="space-between">
                 <Box>
+                  <Typography variant="h4" sx={{ mb: 0.75 }}>
+                    {t('webhooks.title')}
+                  </Typography>
                   <Typography variant="body2" color="text.secondary">
                     {t('webhooks.description')}
                   </Typography>
                 </Box>
 
-                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25} sx={{ width: { xs: '100%', md: 'auto' }, flexShrink: 0 }}>
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25} sx={{ width: { xs: '100%', md: 'auto' } }}>
                   <Button
                     variant="outlined"
                     onClick={fetchWebhooks}
@@ -577,22 +579,24 @@ export default function WebhookManagementPage() {
               </Grid>
             </Grid>
 
-            <TextBlockEditor
-              language="json"
-              height="125px"
+            <TextField
+              fullWidth
+              multiline
+              minRows={4}
               label={t('webhooks.dialog.headersInputLabel')}
               value={form.headers}
-              onChange={(headers) => setForm((prev) => ({ ...prev, headers }))}
+              onChange={(event) => setForm((prev) => ({ ...prev, headers: event.target.value }))}
               placeholder={'{\n  "Authorization": "Bearer token"\n}'}
               helperText={t('webhooks.dialog.headersHelperText')}
             />
 
-            <TextBlockEditor
-              language={form.contentType === 'application/json' ? 'json' : undefined}
-              height="170px"
+            <TextField
+              fullWidth
+              multiline
+              minRows={6}
               label={t('webhooks.dialog.bodyInputLabel')}
               value={form.body}
-              onChange={(body) => setForm((prev) => ({ ...prev, body }))}
+              onChange={(event) => setForm((prev) => ({ ...prev, body: event.target.value }))}
               placeholder={
                 form.contentType === 'application/json'
                   ? '{\n  "title": "{{title}}",\n  "message": "{{message}}"\n}'

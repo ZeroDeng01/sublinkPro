@@ -7,6 +7,7 @@ import { Link, matchPath, useLocation } from 'react-router-dom';
 import { useTheme } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import Avatar from '@mui/material/Avatar';
+import ButtonBase from '@mui/material/ButtonBase';
 import Chip from '@mui/material/Chip';
 import ListItemButton from '@mui/material/ListItemButton';
 import ListItemIcon from '@mui/material/ListItemIcon';
@@ -116,28 +117,28 @@ export default function NavItem({ item, level, isParents = false, setSelectedID 
                 }
               })
         }}
-        aria-label={itemTitle}
-        aria-current={isSelected ? 'page' : undefined}
         selected={isSelected}
         onClick={() => itemHandler()}
       >
-        <ListItemIcon
-          sx={{
-            minWidth: level === 1 ? 36 : 18,
-            color: isSelected ? navTokens.accent : navTokens.itemText,
-            ...(isCollapsedLevelOne && {
-              borderRadius: `${borderRadius}px`,
-              width: navTokens.collapsedLevelOneTileSize,
-              height: navTokens.collapsedLevelOneTileSize,
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: isSelected ? navTokens.iconActiveSurface : navTokens.iconSurface,
-              '&:hover': { bgcolor: isSelected ? navTokens.iconActiveSurface : navTokens.iconHoverSurface }
-            })
-          }}
-        >
-          {itemIcon}
-        </ListItemIcon>
+        <ButtonBase aria-label="theme-icon" sx={{ borderRadius: `${borderRadius}px` }} disableRipple={drawerOpen}>
+          <ListItemIcon
+            sx={{
+              minWidth: level === 1 ? 36 : 18,
+              color: isSelected ? navTokens.accent : navTokens.itemText,
+              ...(isCollapsedLevelOne && {
+                borderRadius: `${borderRadius}px`,
+                width: navTokens.collapsedLevelOneTileSize,
+                height: navTokens.collapsedLevelOneTileSize,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: isSelected ? navTokens.iconActiveSurface : navTokens.iconSurface,
+                '&:hover': { bgcolor: isSelected ? navTokens.iconActiveSurface : navTokens.iconHoverSurface }
+              })
+            }}
+          >
+            {itemIcon}
+          </ListItemIcon>
+        </ButtonBase>
 
         {(drawerOpen || (!drawerOpen && level !== 1)) && (
           <Tooltip title={itemTitle} disableHoverListener={!hoverStatus}>
@@ -150,7 +151,7 @@ export default function NavItem({ item, level, isParents = false, setSelectedID 
                   sx={{
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
-                    maxWidth: '100%',
+                    width: 102,
                     color: 'inherit'
                   }}
                 >

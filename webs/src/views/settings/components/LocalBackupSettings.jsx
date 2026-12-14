@@ -142,12 +142,10 @@ export default function LocalBackupSettings({ showMessage }) {
             </Box>
           ) : (
             <>
-              <Divider />
               <BackupRetentionField
                 value={form.retentionCount}
                 onChange={(retentionCount) => setForm((prev) => ({ ...prev, retentionCount }))}
               />
-              <Divider />
               <FormControlLabel
                 control={
                   <Switch
@@ -161,24 +159,20 @@ export default function LocalBackupSettings({ showMessage }) {
                     }
                   />
                 }
-                label={
-                  <>
-                    <Typography component="span" variant="subtitle1" display="block">
-                      {t('settings.backup.form.scheduleEnabled')}
-                    </Typography>
-                    <Typography component="span" variant="body2" color="text.secondary">
-                      {t('settings.backup.local.scheduleHelper')}
-                    </Typography>
-                  </>
-                }
+                label={t('settings.backup.form.scheduleEnabled')}
               />
               <Collapse in={Boolean(form.scheduleEnabled)}>
-                <CronExpressionGenerator
-                  value={form.cronExpr || '0 3 * * *'}
-                  onChange={(cronExpr) => setForm((prev) => ({ ...prev, cronExpr }))}
-                  label={t('settings.backup.form.cronExpr')}
-                  error={scheduleInvalid}
-                />
+                <Stack spacing={1.5}>
+                  <Typography variant="body2" color="text.secondary">
+                    {t('settings.backup.local.scheduleHelper')}
+                  </Typography>
+                  <CronExpressionGenerator
+                    value={form.cronExpr || '0 3 * * *'}
+                    onChange={(cronExpr) => setForm((prev) => ({ ...prev, cronExpr }))}
+                    label={t('settings.backup.form.cronExpr')}
+                    error={scheduleInvalid}
+                  />
+                </Stack>
               </Collapse>
               <Box>
                 <Button variant="outlined" startIcon={<SaveIcon />} onClick={save} disabled={isBusy || scheduleInvalid || retentionInvalid}>
