@@ -1,5 +1,4 @@
 import { memo, useMemo } from 'react';
-import { useTranslation } from 'react-i18next';
 
 import useMediaQuery from '@mui/material/useMediaQuery';
 import Drawer from '@mui/material/Drawer';
@@ -20,7 +19,6 @@ import { handlerDrawerOpen, useGetMenuMaster } from 'api/menu';
 // ==============================|| SIDEBAR DRAWER ||============================== //
 
 function Sidebar() {
-  const { t } = useTranslation();
   const downMD = useMediaQuery((theme) => theme.breakpoints.down('md'));
 
   const { menuMaster } = useGetMenuMaster();
@@ -46,7 +44,8 @@ function Sidebar() {
       </>
     );
 
-    const drawerSX = { px: drawerOpen ? 1.5 : 0, py: 1 };
+    let drawerSX = { paddingLeft: '0px', paddingRight: '0px', marginTop: '20px' };
+    if (drawerOpen) drawerSX = { paddingLeft: '16px', paddingRight: '16px', marginTop: '0px' };
 
     return (
       <>
@@ -56,7 +55,7 @@ function Sidebar() {
             {drawerOpen && drawerContent}
           </Box>
         ) : (
-          <SimpleBar sx={{ height: '100%', ...drawerSX }}>
+          <SimpleBar sx={{ height: 'calc(100vh - 90px)', ...drawerSX }}>
             <MenuList />
             {drawerOpen && drawerContent}
           </SimpleBar>
@@ -66,7 +65,7 @@ function Sidebar() {
   }, [downMD, drawerOpen]);
 
   return (
-    <Box component="nav" sx={{ flexShrink: 0, width: { md: drawerOpen ? drawerWidth : 72 } }} aria-label={t('navigation.menu')}>
+    <Box component="nav" sx={{ flexShrink: { md: 0 }, width: { xs: 'auto', md: drawerWidth } }} aria-label="mailbox folders">
       {downMD || (miniDrawer && drawerOpen) ? (
         <Drawer
           variant={downMD ? 'temporary' : 'persistent'}
@@ -76,13 +75,12 @@ function Sidebar() {
           slotProps={{
             paper: {
               sx: {
-                top: downMD ? 0 : 'var(--shell-header-height)',
-                height: downMD ? '100%' : 'calc(100% - var(--shell-header-height))',
+                mt: downMD ? 0 : 11,
                 zIndex: 1099,
                 width: drawerWidth,
-                bgcolor: 'background.paper',
+                bgcolor: 'background.default',
                 color: 'text.primary',
-                borderRight: 0
+                borderRight: 'none'
               }
             }
           }}
@@ -94,6 +92,7 @@ function Sidebar() {
         </Drawer>
       ) : (
         <MiniDrawerStyled variant="permanent" open={drawerOpen}>
+          {logo}
           {drawer}
         </MiniDrawerStyled>
       )}

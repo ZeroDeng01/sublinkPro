@@ -513,6 +513,12 @@ function RemoteBackupSettings({ showMessage, isS3 = false }) {
                   helperText={t('settings.backup.s3.prefixHelper')}
                 />
                 {timeoutField}
+                <BackupRetentionField
+                  remote
+                  value={form.retentionCount}
+                  onChange={(retentionCount) => setForm((prev) => ({ ...prev, retentionCount }))}
+                  sx={{ width: '100%' }}
+                />
               </Box>
             ) : (
               <>
@@ -568,14 +574,14 @@ function RemoteBackupSettings({ showMessage, isS3 = false }) {
               </>
             )}
 
-            <Divider />
-            <BackupRetentionField
-              remote
-              value={form.retentionCount}
-              onChange={(retentionCount) => setForm((prev) => ({ ...prev, retentionCount }))}
-            />
-            <Divider />
-            <Stack spacing={0.5} divider={<Divider />}>
+            {!isS3 && (
+              <BackupRetentionField
+                remote
+                value={form.retentionCount}
+                onChange={(retentionCount) => setForm((prev) => ({ ...prev, retentionCount }))}
+              />
+            )}
+            <Stack spacing={0.5}>
               {isS3 && (
                 <Tooltip title={t('settings.backup.s3.addressingHelper')} placement="top-start">
                   <FormControlLabel
@@ -608,7 +614,6 @@ function RemoteBackupSettings({ showMessage, isS3 = false }) {
                 label={t(isS3 ? 'settings.backup.s3.form.allowInsecureHttp' : 'settings.backup.form.allowInsecureHttp')}
               />
             </Stack>
-            <Divider />
             <FormControlLabel
               control={
                 <Switch
@@ -622,24 +627,20 @@ function RemoteBackupSettings({ showMessage, isS3 = false }) {
                   }
                 />
               }
-              label={
-                <>
-                  <Typography component="span" variant="subtitle1" display="block">
-                    {t('settings.backup.form.scheduleEnabled')}
-                  </Typography>
-                  <Typography component="span" variant="body2" color="text.secondary">
-                    {t(isS3 ? 'settings.backup.s3.form.scheduleHelper' : 'settings.backup.form.scheduleHelper')}
-                  </Typography>
-                </>
-              }
+              label={t('settings.backup.form.scheduleEnabled')}
             />
             <Collapse in={Boolean(form.scheduleEnabled)}>
-              <CronExpressionGenerator
-                value={form.cronExpr || '0 3 * * *'}
-                onChange={(value) => setForm((prev) => ({ ...prev, cronExpr: value }))}
-                label={t('settings.backup.form.cronExpr')}
-                error={scheduleInvalid}
-              />
+              <Stack spacing={1.5}>
+                <Typography variant="body2" color="text.secondary">
+                  {t(isS3 ? 'settings.backup.s3.form.scheduleHelper' : 'settings.backup.form.scheduleHelper')}
+                </Typography>
+                <CronExpressionGenerator
+                  value={form.cronExpr || '0 3 * * *'}
+                  onChange={(value) => setForm((prev) => ({ ...prev, cronExpr: value }))}
+                  label={t('settings.backup.form.cronExpr')}
+                  error={scheduleInvalid}
+                />
+              </Stack>
             </Collapse>
 
             <Stack direction="row" spacing={1.5} useFlexGap flexWrap="wrap">

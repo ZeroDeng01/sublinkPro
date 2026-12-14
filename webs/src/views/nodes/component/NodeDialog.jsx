@@ -17,7 +17,6 @@ import useResolvedColorScheme from 'hooks/useResolvedColorScheme';
 import { useTranslation } from 'react-i18next';
 
 // project imports
-import { TextBlockEditor } from 'components/CodeEditor';
 import SearchableNodeSelect from 'components/SearchableNodeSelect';
 import { getNodeColorChipSx, getNodeDialogPaperSx, getNodeFieldControlSx, getNodeThemeTokens } from '../nodeTheme';
 
@@ -57,12 +56,15 @@ export default function NodeDialog({
       </DialogTitle>
       <DialogContent dividers sx={{ bgcolor: 'transparent', borderColor: tokens.panelBorder }}>
         <Stack spacing={2} sx={{ mt: 1 }}>
-          <TextBlockEditor
-            height={116}
+          <TextField
+            fullWidth
+            multiline
+            rows={4}
             label={t('nodes.dialog.fields.link')}
             value={nodeForm.link}
-            onChange={(link) => setNodeForm({ ...nodeForm, link })}
+            onChange={(e) => setNodeForm({ ...nodeForm, link: e.target.value })}
             placeholder={t('nodes.dialog.fields.linkPlaceholder')}
+            sx={fieldControlSx}
           />
           {isEdit && (
             <Stack spacing={1.5}>

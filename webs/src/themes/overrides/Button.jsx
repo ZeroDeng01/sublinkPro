@@ -2,14 +2,20 @@
 
 export default function Button(theme) {
   return {
-    MuiButton: {
+    MuiSlider: {
       styleOverrides: {
         root: {
-          minHeight: 36,
-          '&.Mui-focusVisible': { outline: `3px solid ${theme.vars.palette.primary.main}`, outlineOffset: 3 }
+          '&.Mui-disabled': {
+            color: theme.vars.palette.grey[300]
+          }
         },
-        sizeSmall: { minHeight: 32 },
-        sizeLarge: { minHeight: 44 }
+        mark: {
+          backgroundColor: theme.vars.palette.background.paper,
+          width: '4px'
+        },
+        valueLabel: {
+          color: theme.vars.palette.primary.light
+        }
       }
     }
   };

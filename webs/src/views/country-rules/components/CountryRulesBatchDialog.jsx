@@ -8,7 +8,7 @@ import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
 import Button from '@mui/material/Button';
-import { TextBlockEditor } from 'components/CodeEditor';
+import TextField from '@mui/material/TextField';
 import RadioGroup from '@mui/material/RadioGroup';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import Radio from '@mui/material/Radio';
@@ -273,14 +273,20 @@ const CountryRulesBatchDialog = ({ open, onClose, onConfirm }) => {
         </Box>
 
         {/* 文本编辑器 */}
-        <TextBlockEditor
-          language="sublink"
-          height="260px"
-          label={t('settings.countryRulesPanel.batch.title')}
+        <TextField
+          fullWidth
+          multiline
+          rows={12}
           value={batchText}
-          onChange={setBatchText}
+          onChange={(e) => setBatchText(e.target.value)}
           placeholder={t('settings.countryRulesPanel.batch.textField.placeholder')}
-          sx={{ mb: 2 }}
+          sx={{
+            mb: 2,
+            '& .MuiInputBase-root': {
+              fontFamily: 'monospace',
+              fontSize: '0.875rem'
+            }
+          }}
         />
 
         {/* 解析统计 */}
