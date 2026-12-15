@@ -29,6 +29,7 @@ import BackupIcon from '@mui/icons-material/Backup';
 
 // project imports
 import { getSettingsTab } from './settingsTab';
+import MainCard from 'ui-component/cards/MainCard';
 import ProfileSettings from './components/ProfileSettings';
 import SubscriptionAddressSettings from './components/SubscriptionAddressSettings';
 import TelegramSettings from './components/TelegramSettings';
@@ -167,7 +168,7 @@ export default function UserSettings() {
   }, [compact, activeIndex, showIcons]);
 
   return (
-    <Box>
+    <MainCard title={t('navigation.items.appSettings')}>
       {compact ? (
         <Select
           id={`settings-tab-${tabValue}`}
@@ -287,6 +288,6 @@ export default function UserSettings() {
       >
         <Alert severity={snackbar.severity}>{snackbar.message}</Alert>
       </Snackbar>
-    </Box>
+    </MainCard>
   );
 }

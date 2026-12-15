@@ -42,6 +42,7 @@ import { getTags } from 'api/tags';
 import { getAirports } from 'api/airports';
 import { formatUnlockProvidersSummary, setUnlockMeta } from 'views/nodes/utils';
 import NodeCheckProfileFormDialog from 'views/nodes/component/NodeCheckProfileFormDialog';
+import MainCard from 'ui-component/cards/MainCard';
 import CheckJobDialog from './components/CheckJobDialog';
 import CheckJobList from './components/CheckJobList';
 
@@ -147,7 +148,31 @@ export default function NodeCheckList() {
     notify(t('common.saveSuccess'));
   };
   return (
-    <Paper variant="outlined" sx={{ bgcolor: 'background.paper', borderColor: 'divider', borderRadius: 3, minWidth: 0 }}>
+    <MainCard
+      title={t('detectionCenter.title')}
+      content={false}
+      secondary={
+        <Stack direction="row" alignItems="center" gap={0.5}>
+          <Tooltip title={t('common.refresh')}>
+            <span>
+              <IconButton aria-label={t('common.refresh')} disabled={loading || busy} onClick={load}>
+                <RefreshIcon fontSize="small" />
+              </IconButton>
+            </span>
+          </Tooltip>
+          <Button
+            size="small"
+            variant="contained"
+            startIcon={<AddIcon />}
+            onClick={() => (tab === 'plans' ? setPlanEditor({}) : setJobEditor({}))}
+            disabled={busy || (tab === 'jobs' && !profiles.length)}
+            sx={{ minHeight: 36 }}
+          >
+            {t(tab === 'plans' ? 'detectionCenter.newPlan' : 'detectionCenter.newJob')}
+          </Button>
+        </Stack>
+      }
+    >
       <Stack
         direction="row"
         alignItems="center"
@@ -173,25 +198,6 @@ export default function NodeCheckList() {
             />
           ))}
         </Tabs>
-        <Stack direction="row" alignItems="center" gap={0.5} sx={{ ml: 'auto' }}>
-          <Tooltip title={t('common.refresh')}>
-            <span>
-              <IconButton aria-label={t('common.refresh')} disabled={loading || busy} onClick={load}>
-                <RefreshIcon fontSize="small" />
-              </IconButton>
-            </span>
-          </Tooltip>
-          <Button
-            size="small"
-            variant="contained"
-            startIcon={<AddIcon />}
-            onClick={() => (tab === 'plans' ? setPlanEditor({}) : setJobEditor({}))}
-            disabled={busy || (tab === 'jobs' && !profiles.length)}
-            sx={{ minHeight: 36 }}
-          >
-            {t(tab === 'plans' ? 'detectionCenter.newPlan' : 'detectionCenter.newJob')}
-          </Button>
-        </Stack>
       </Stack>
       <Box sx={{ container: 'detection-center / inline-size', p: { xs: 1.25, sm: 2 } }}>
         {loadError && (
@@ -367,7 +373,7 @@ export default function NodeCheckList() {
           {message?.text}
         </Alert>
       </Snackbar>
-    </Paper>
+    </MainCard>
   );
 }
 
