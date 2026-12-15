@@ -8,7 +8,9 @@ SublinkPro supports downloading a current system backup, retaining backups on th
 
 ## Download and local backup
 
-Sign in as an administrator and open **User Center → System Backup**. Download the current backup to your computer, or create a persistent backup in the server backup directory (by default `backups/` alongside `db/`) and download it from the local backup list.
+As an administrator, choose **System Backup** from the avatar menu in the upper right to open **Settings → Backup**. In Settings, look under **More** if the tab is hidden. On mobile, choose **Backup** from the dropdown at the top.
+
+Select **Download fresh system backup** in the local backup section to download a ZIP to your computer, or create a persistent backup in the server backup directory (by default `backups/` alongside `db/`) and download it from the local backup list.
 
 - Enable a separate local schedule if desired (default 03:00 daily).
 - The local retention count defaults to 10 and can be set to 0–1000; 0 means unlimited retention.
@@ -17,7 +19,7 @@ Sign in as an administrator and open **User Center → System Backup**. Download
 
 ## WebDAV
 
-1. Sign in as an administrator and open **User Center → System Backup**.
+1. Sign in as an administrator and open **Settings → Backup**.
 2. Enter the WebDAV URL, username, password or app password, and remote directory.
 3. Select **Test connection** to confirm that the account can read the remote directory. Missing directories are created during upload when possible.
 4. Select **Save settings**.
@@ -47,7 +49,7 @@ The connection test performs PutObject with the current form without saving sett
 
 ## Backup contents
 
-The ZIP contains the same data as the local System Backup action in the avatar menu:
+The ZIP contains the same data as a fresh local backup.
 
 - `db/`: the current data directory, with a consistent standalone SQLite snapshot including committed WAL data;
 - `template/`: the template directory;

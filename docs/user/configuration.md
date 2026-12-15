@@ -186,9 +186,9 @@ After signing in to the old instance:
 
 1. Click the avatar menu in the upper right.
 2. Choose **System Backup**.
-3. Download the generated `backup.zip`.
+3. In the local backup section, select **Download fresh system backup** and save the ZIP file.
 
-Using `backup.zip` is recommended because it includes:
+Using the backup ZIP is recommended because it includes:
 
 - The SQLite database file from the `db` directory
 - Template files from the `template` directory
@@ -204,7 +204,7 @@ After starting the new instance, open:
 
 Then:
 
-1. Upload the `backup.zip` exported from the old instance.
+1. Upload the backup ZIP exported from the old instance.
 2. Choose whether to migrate `AccessKey`.
 3. Choose whether to migrate subscription access logs.
 4. Check “I confirm that this import will overwrite business data in the current instance”.

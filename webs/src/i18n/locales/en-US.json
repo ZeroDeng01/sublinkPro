@@ -99,6 +99,7 @@
     "en-USDesc": "Switch to English interface"
   },
   "navigation": {
+    "menu": "Navigation menu",
     "groups": {
       "dashboard": "Dashboard",
       "subscription": "Subscription Management",
@@ -202,6 +203,8 @@
     },
     "page": {
       "actions": {
+        "cardView": "Card view",
+        "listView": "List view",
         "addAirport": "Add Airport",
         "pullAllTooltip": "Pull subscriptions for all enabled airports",
         "pullAll": "Pull All Subscriptions",
@@ -1335,7 +1338,7 @@
       "alerts": {
         "overwrite": "This operation overwrites business data in the current instance. Use it only for the first migration into a newly deployed MySQL / PostgreSQL instance, and back up the current instance first.",
         "recommendBackup": "Uploading <strong>backup.zip</strong> exported from the old SQLite instance is recommended. Uploading a <strong>.db</strong> file directly migrates database records only and will not restore the template directory.",
-        "exportGuide": "To export a backup from the old instance, sign in to the old admin UI, open <strong>System Backup</strong> from the avatar menu in the upper right, and download <strong>backup.zip</strong>. The archive includes the <strong>db</strong> and <strong>template</strong> directories and is suitable as a migration source."
+        "exportGuide": "To export a backup from the old instance, sign in to the old admin UI, open <strong>System Backup</strong> from the avatar menu in the upper right, then select <strong>Download fresh system backup</strong> in the local backup section. The archive includes the <strong>db</strong> and <strong>template</strong> directories and is suitable as a migration source."
       },
       "warnings": {
         "title": "The latest migration contains {{count}} warnings",
@@ -4060,14 +4063,6 @@
       "clearIpCache": "Clear IP cache",
       "logout": "Log out"
     },
-    "backup": {
-      "title": "System Backup",
-      "confirm": "Generate and download a system backup now?",
-      "generating": "Generating backup...",
-      "downloadStarted": "Backup download started",
-      "invalidFile": "Invalid backup file",
-      "requestFailed": "Backup request failed"
-    },
     "ipCache": {
       "currentCount": "Current cache entries: {{count}}",
       "clearTitle": "Clear IP cache",
@@ -4352,6 +4347,7 @@
   },
   "components": {
     "pagination": {
+      "pageNumber": "Page number",
       "empty": "0 items",
       "rowsPerPage": "Rows per page",
       "first": "First page",

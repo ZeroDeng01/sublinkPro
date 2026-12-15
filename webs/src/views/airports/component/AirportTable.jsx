@@ -178,7 +178,7 @@ export default function AirportTable({
     return (
       <Box>
         {/* 已用/总量 + 百分比 */}
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.5 }}>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', columnGap: 1, flexWrap: 'wrap', mb: 0.5 }}>
           <Typography variant="body2" sx={{ fontWeight: 600, color: 'text.primary' }}>
             {formatBytes(used)} / {formatBytes(total)}
           </Typography>
@@ -322,14 +322,14 @@ export default function AirportTable({
             {nodeStats.lowestDelayTime > 0 && (
               <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.65rem' }}>
                 {t('airports.list.speed.lowestDelay')}:{' '}
-                <span style={{ fontWeight: 600, color: getDelayColor(nodeStats.lowestDelayTime) }}>{nodeStats.lowestDelayTime}ms</span>
+                <span style={{ fontWeight: 600, color: getDelayColor(nodeStats.lowestDelayTime) }}>{nodeStats.lowestDelayTime} ms</span>
               </Typography>
             )}
             {nodeStats.highestSpeed > 0 && (
               <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.65rem' }}>
                 {t('airports.list.speed.highestSpeed')}:{' '}
                 <span style={{ fontWeight: 600, color: getSpeedColor(nodeStats.highestSpeed) }}>
-                  {nodeStats.highestSpeed?.toFixed(1)}MB/s
+                  {nodeStats.highestSpeed?.toFixed(2)} MB/s
                 </span>
               </Typography>
             )}
@@ -406,12 +406,14 @@ export default function AirportTable({
                   <Checkbox checked={isSelected} onChange={() => onToggleSelect(airport.id)} size="small" />
                 </Box>
                 {/* 头部：Logo、名称、状态 */}
-                <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25, mb: 1.25 }}>
+                <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25, mb: 1.25, pr: 3 }}>
                   <AirportLogo logo={airport.logo} name={airport.name} size="medium" />
                   <Box sx={{ flex: 1, minWidth: 0 }}>
                     <Typography
-                      variant="subtitle2"
+                      variant="subtitle1"
+                      color="text.primary"
                       fontWeight={600}
+                      title={airport.name}
                       sx={{
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
@@ -469,22 +471,22 @@ export default function AirportTable({
                   <Box>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 0.25 }}>
                       <ScheduleIcon sx={{ fontSize: 12, color: 'text.secondary' }} />
-                      <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.65rem' }}>
+                      <Typography variant="caption" color="text.secondary">
                         {t('airports.list.lastRun')}
                       </Typography>
                     </Box>
-                    <Typography variant="caption" sx={{ fontWeight: 500, fontSize: '0.7rem' }}>
+                    <Typography variant="caption" sx={{ fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}>
                       {formatDateTime(airport.lastRunTime)}
                     </Typography>
                   </Box>
                   <Box>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 0.25 }}>
                       <UpdateIcon sx={{ fontSize: 12, color: 'text.secondary' }} />
-                      <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.65rem' }}>
+                      <Typography variant="caption" color="text.secondary">
                         {t('airports.list.nextRun')}
                       </Typography>
                     </Box>
-                    <Typography variant="caption" sx={{ fontWeight: 500, fontSize: '0.7rem' }}>
+                    <Typography variant="caption" sx={{ fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}>
                       {formatDateTime(airport.nextRunTime)}
                     </Typography>
                   </Box>
@@ -500,11 +502,7 @@ export default function AirportTable({
                     mb: 1.25
                   }}
                 >
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    sx={{ display: 'block', mb: 0.5, fontWeight: 500, fontSize: '0.65rem' }}
-                  >
+                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5, fontWeight: 500 }}>
                     {t('airports.list.usage.title')}
                   </Typography>
                   {renderUsageInfo(airport)}
@@ -520,11 +518,7 @@ export default function AirportTable({
                     border: `1px solid ${alpha(theme.palette.divider, 0.12)}`
                   }}
                 >
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    sx={{ display: 'block', mb: 0.5, fontWeight: 500, fontSize: '0.65rem' }}
-                  >
+                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5, fontWeight: 500 }}>
                     {t('airports.list.speed.title')}
                   </Typography>
                   {renderSpeedSummary(airport.nodeStats, airport.nodeCount || 0)}
@@ -541,11 +535,7 @@ export default function AirportTable({
                       border: `1px solid ${alpha(theme.palette.divider, 0.12)}`
                     }}
                   >
-                    <Typography
-                      variant="caption"
-                      color="text.secondary"
-                      sx={{ display: 'block', mb: 0.5, fontWeight: 500, fontSize: '0.65rem' }}
-                    >
+                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5, fontWeight: 500 }}>
                       {t('airports.list.updateAfterDetect.title')}
                     </Typography>
                     <Stack direction="row" spacing={0.5} alignItems="center" useFlexGap>

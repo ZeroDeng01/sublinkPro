@@ -99,6 +99,7 @@
     "en-USDesc": "Switch to English interface"
   },
   "navigation": {
+    "menu": "导航菜单",
     "groups": {
       "dashboard": "仪表盘",
       "subscription": "订阅管理",
@@ -202,6 +203,8 @@
     },
     "page": {
       "actions": {
+        "cardView": "卡片视图",
+        "listView": "列表视图",
         "addAirport": "添加机场",
         "pullAllTooltip": "拉取所有已启用机场的订阅",
         "pullAll": "批量拉取订阅",
@@ -1335,7 +1338,7 @@
       "alerts": {
         "overwrite": "本操作会覆盖当前实例的业务数据。建议只在新部署的 MySQL / PostgreSQL 实例首次迁移时使用，并先自行备份当前实例。",
         "recommendBackup": "推荐上传旧 SQLite 实例导出的 <strong>backup.zip</strong>。直接上传 <strong>.db</strong> 只会迁移数据库记录，不会恢复模板目录。",
-        "exportGuide": "旧实例导出备份方式：登录旧实例后台后，点击右上角头像菜单中的 <strong>系统备份</strong>，即可下载 <strong>backup.zip</strong> 文件。该压缩包会包含 <strong>db</strong> 和 <strong>template</strong> 目录，适合作为迁移源文件。"
+        "exportGuide": "旧实例导出备份方式：登录旧实例后台后，点击右上角头像菜单中的 <strong>系统备份</strong>，然后在本地备份区域选择 <strong>即时生成并下载系统备份</strong>。该压缩包会包含 <strong>db</strong> 和 <strong>template</strong> 目录，适合作为迁移源文件。"
       },
       "warnings": {
         "title": "最近一次迁移包含 {{count}} 条警告",
@@ -4060,14 +4063,6 @@
       "clearIpCache": "清空 IP 缓存",
       "logout": "退出登录"
     },
-    "backup": {
-      "title": "系统备份",
-      "confirm": "确定要生成并下载系统备份吗？",
-      "generating": "正在生成备份...",
-      "downloadStarted": "备份已开始下载",
-      "invalidFile": "备份文件无效",
-      "requestFailed": "备份请求失败"
-    },
     "ipCache": {
       "currentCount": "当前缓存条目：{{count}}",
       "clearTitle": "清空 IP 缓存",
@@ -4352,6 +4347,7 @@
   },
   "components": {
     "pagination": {
+      "pageNumber": "页码",
       "empty": "0 条",
       "rowsPerPage": "每页行数",
       "first": "第一页",

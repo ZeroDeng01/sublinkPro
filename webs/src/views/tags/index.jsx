@@ -20,7 +20,6 @@ import Stack from '@mui/material/Stack';
 import Divider from '@mui/material/Divider';
 import Paper from '@mui/material/Paper';
 import Tooltip from '@mui/material/Tooltip';
-import CircularProgress from '@mui/material/CircularProgress';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
@@ -40,12 +39,12 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import LocalOfferIcon from '@mui/icons-material/LocalOffer';
 import RuleIcon from '@mui/icons-material/Rule';
-import RefreshIcon from '@mui/icons-material/Refresh';
 import SearchIcon from '@mui/icons-material/Search';
 import ClearIcon from '@mui/icons-material/Clear';
 
 // project imports
 import MainCard from 'ui-component/cards/MainCard';
+import RefreshButton from 'components/RefreshButton';
 import {
   getTags,
   addTag,
@@ -348,12 +347,12 @@ export default function TagManagement() {
                   </IconButton>
                 </Tooltip>
                 <Tooltip title={t('tags.actions.edit')}>
-                  <IconButton size="small" onClick={() => handleEditRule(rule)}>
+                  <IconButton size="small" aria-label={t('tags.actions.edit')} onClick={() => handleEditRule(rule)}>
                     <EditIcon fontSize="small" />
                   </IconButton>
                 </Tooltip>
                 <Tooltip title={t('tags.actions.delete')}>
-                  <IconButton size="small" color="error" onClick={() => handleDeleteRule(rule)}>
+                  <IconButton size="small" color="error" aria-label={t('tags.actions.delete')} onClick={() => handleDeleteRule(rule)}>
                     <DeleteIcon fontSize="small" />
                   </IconButton>
                 </Tooltip>
@@ -381,20 +380,11 @@ export default function TagManagement() {
   };
 
   return (
-    <MainCard title={t('tags.title')}>
-      <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 2 }}>
-        <Stack direction="row" justifyContent="space-between" alignItems="center">
-          <Tabs value={tabValue} onChange={(e, v) => setTabValue(v)}>
-            <Tab icon={<LocalOfferIcon sx={{ mr: isMobile ? 0 : 1 }} />} iconPosition="start" label={isMobile ? '' : t('tags.tabs.tags')} />
-            <Tab icon={<RuleIcon sx={{ mr: isMobile ? 0 : 1 }} />} iconPosition="start" label={isMobile ? '' : t('tags.tabs.rules')} />
-          </Tabs>
-          <Tooltip title={t('tags.actions.refresh')}>
-            <IconButton onClick={handleRefresh} disabled={refreshing} color="primary">
-              {refreshing ? <CircularProgress size={20} /> : <RefreshIcon />}
-            </IconButton>
-          </Tooltip>
-        </Stack>
-      </Box>
+    <MainCard title={t('tags.title')} secondary={<RefreshButton loading={refreshing} onClick={handleRefresh} />}>
+      <Tabs value={tabValue} onChange={(e, v) => setTabValue(v)} sx={{ borderBottom: 1, borderColor: 'divider', mb: 2 }}>
+        <Tab icon={<LocalOfferIcon />} iconPosition="start" label={t('tags.tabs.tags')} />
+        <Tab icon={<RuleIcon />} iconPosition="start" label={t('tags.tabs.rules')} />
+      </Tabs>
 
       {/* 标签列表 */}
       {tabValue === 0 && (
@@ -415,7 +405,7 @@ export default function TagManagement() {
                 ),
                 endAdornment: tagSearch && (
                   <InputAdornment position="end">
-                    <IconButton size="small" onClick={() => setTagSearch('')}>
+                    <IconButton size="small" aria-label={t('common.clear')} onClick={() => setTagSearch('')}>
                       <ClearIcon fontSize="small" />
                     </IconButton>
                   </InputAdornment>
@@ -436,7 +426,7 @@ export default function TagManagement() {
 
           <Grid container spacing={isMobile ? 1.5 : 2}>
             {filteredTags.map((tag) => (
-              <Grid item xs={6} sm={6} md={4} lg={3} key={tag.name}>
+              <Grid size={{ xs: 12, sm: 6, md: 4, lg: 3 }} key={tag.name}>
                 <Card
                   sx={{
                     borderLeft: `4px solid ${tag.color}`,
@@ -469,10 +459,21 @@ export default function TagManagement() {
                         </Typography>
                       </Box>
                       <Box sx={{ flexShrink: 0, ml: 0.5 }}>
-                        <IconButton size="small" onClick={() => handleEditTag(tag)} sx={{ p: isMobile ? 0.5 : 1 }}>
+                        <IconButton
+                          size="small"
+                          aria-label={t('tags.actions.edit')}
+                          onClick={() => handleEditTag(tag)}
+                          sx={{ p: isMobile ? 0.5 : 1 }}
+                        >
                           <EditIcon fontSize="small" />
                         </IconButton>
-                        <IconButton size="small" color="error" onClick={() => handleDeleteTag(tag)} sx={{ p: isMobile ? 0.5 : 1 }}>
+                        <IconButton
+                          size="small"
+                          color="error"
+                          aria-label={t('tags.actions.delete')}
+                          onClick={() => handleDeleteTag(tag)}
+                          sx={{ p: isMobile ? 0.5 : 1 }}
+                        >
                           <DeleteIcon fontSize="small" />
                         </IconButton>
                       </Box>
@@ -495,14 +496,14 @@ export default function TagManagement() {
               </Grid>
             ))}
             {filteredTags.length === 0 && tags.length > 0 && (
-              <Grid item xs={12}>
+              <Grid size={12}>
                 <Typography color="text.secondary" align="center" sx={{ py: 4 }}>
                   {t('tags.empty.noTagMatch')}
                 </Typography>
               </Grid>
             )}
             {tags.length === 0 && (
-              <Grid item xs={12}>
+              <Grid size={12}>
                 <Typography color="text.secondary" align="center" sx={{ py: 4 }}>
                   {t('tags.empty.noTags')}
                 </Typography>
@@ -540,7 +541,7 @@ export default function TagManagement() {
                     ),
                     endAdornment: ruleSearch && (
                       <InputAdornment position="end">
-                        <IconButton size="small" onClick={() => setRuleSearch('')}>
+                        <IconButton size="small" aria-label={t('common.clear')} onClick={() => setRuleSearch('')}>
                           <ClearIcon fontSize="small" />
                         </IconButton>
                       </InputAdornment>
@@ -669,10 +670,15 @@ export default function TagManagement() {
                           <IconButton size="small" onClick={() => handleTriggerRule(rule)} title={t('tags.actions.execute')}>
                             <PlayArrowIcon fontSize="small" />
                           </IconButton>
-                          <IconButton size="small" onClick={() => handleEditRule(rule)}>
+                          <IconButton size="small" aria-label={t('tags.actions.edit')} onClick={() => handleEditRule(rule)}>
                             <EditIcon fontSize="small" />
                           </IconButton>
-                          <IconButton size="small" color="error" onClick={() => handleDeleteRule(rule)}>
+                          <IconButton
+                            size="small"
+                            color="error"
+                            aria-label={t('tags.actions.delete')}
+                            onClick={() => handleDeleteRule(rule)}
+                          >
                             <DeleteIcon fontSize="small" />
                           </IconButton>
                         </TableCell>

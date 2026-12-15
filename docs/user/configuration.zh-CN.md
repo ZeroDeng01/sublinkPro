@@ -186,9 +186,9 @@ dsn: postgres://user:pass@postgres:5432/sublink?sslmode=disable
 
 1. 点击右上角头像菜单
 2. 选择 **系统备份**
-3. 下载生成的 `backup.zip`
+3. 在本地备份区域点击 **即时生成并下载系统备份**，保存生成的 ZIP 文件
 
-推荐使用 `backup.zip` 作为迁移源文件，因为它会同时包含：
+推荐使用备份 ZIP 作为迁移源文件，因为它会同时包含：
 
 - `db` 目录中的 SQLite 数据库文件
 - `template` 目录中的模板文件
@@ -204,7 +204,7 @@ dsn: postgres://user:pass@postgres:5432/sublink?sslmode=disable
 
 然后按以下步骤操作：
 
-1. 上传旧实例导出的 `backup.zip`
+1. 上传旧实例导出的备份 ZIP
 2. 根据需要选择是否迁移 `AccessKey`
 3. 根据需要选择是否迁移“订阅访问日志”
 4. 勾选“我已确认本次导入会覆盖当前实例的业务数据”

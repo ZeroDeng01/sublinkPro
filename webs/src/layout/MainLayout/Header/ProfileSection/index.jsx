@@ -39,10 +39,6 @@ import { withAlpha } from 'utils/colorUtils';
 import { IconLogout, IconKey, IconDatabaseExport, IconSettings, IconDatabaseOff, IconWorld } from '@tabler/icons-react';
 import Snackbar from '@mui/material/Snackbar';
 import Alert from '@mui/material/Alert';
-import Backdrop from '@mui/material/Backdrop';
-import CircularProgress from '@mui/material/CircularProgress';
-import { downloadSystemBackup } from 'api/settings';
-import { downloadBackup } from 'utils/downloadBackup';
 import GeoIPSettingsDialog from 'views/settings/components/GeoIPSettingsDialog';
 
 // ==============================|| 问候语计算 ||============================== //
@@ -113,7 +109,6 @@ export default function ProfileSection() {
   } = useConfig();
 
   const [open, setOpen] = useState(false);
-  const [backupLoading, setBackupLoading] = useState(false);
   const [ipCacheCount, setIpCacheCount] = useState(0);
   const [ipCacheLoading, setIpCacheLoading] = useState(false);
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
@@ -203,22 +198,10 @@ export default function ProfileSection() {
     navigate('/accesskey');
   };
 
-  const handleBackup = async () => {
+  const handleBackup = () => {
     setOpen(false);
-
-    // 确认备份
-    openConfirm('profile.backup.title', 'profile.backup.confirm', async () => {
-      setBackupLoading(true);
-      try {
-        await downloadBackup(downloadSystemBackup(), 'sublink-pro-backup.zip');
-        setSnackbar({ open: true, message: t('profile.backup.downloadStarted'), severity: 'success' });
-      } catch (error) {
-        console.error('Backup failed:', error);
-        setSnackbar({ open: true, message: t('profile.backup.requestFailed'), severity: 'error' });
-      } finally {
-        setBackupLoading(false);
-      }
-    });
+    navigate('/system/settings', { state: { targetTab: 'backup' } });
+    window.scrollTo(0, 0);
   };
 
   // 获取IP缓存统计
@@ -543,14 +526,6 @@ export default function ProfileSection() {
           </ClickAwayListener>
         )}
       </Popper>
-
-      {/* 备份加载遮罩 */}
-      <Backdrop sx={{ color: theme.palette.common.white, zIndex: (muiTheme) => muiTheme.zIndex.drawer + 1 }} open={backupLoading}>
-        <Stack alignItems="center" spacing={2}>
-          <CircularProgress color="inherit" />
-          <Typography>{t('profile.backup.generating')}</Typography>
-        </Stack>
-      </Backdrop>
 
       {/* 提示消息 */}
       <Snackbar

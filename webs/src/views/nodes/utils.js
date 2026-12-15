@@ -811,7 +811,7 @@ export const getSpeedDisplay = (speed, speedStatus) => {
     return { label: translate('nodeConditions.status.untested', 'Untested'), color: 'default', variant: 'outlined' };
   }
   // 成功状态，显示具体速度值
-  return { label: `${speed.toFixed(2)}MB/s`, color: getSpeedColor(speed), variant: 'outlined' };
+  return { label: `${speed.toFixed(2)} MB/s`, color: getSpeedColor(speed), variant: 'outlined' };
 };
 
 // 延迟状态显示 - 统一处理所有延迟显示逻辑
@@ -827,7 +827,7 @@ export const getDelayDisplay = (delay, delayStatus) => {
     return { label: translate('nodeConditions.status.untested', 'Untested'), color: 'default', variant: 'outlined' };
   }
   // 成功状态，显示具体延迟值
-  return { label: `${delay}ms`, color: getDelayColor(delay), variant: 'outlined' };
+  return { label: `${delay} ms`, color: getDelayColor(delay), variant: 'outlined' };
 };
 
 export const getFraudScoreDisplay = (fraudScore, qualityStatus = QUALITY_STATUS.UNTESTED, qualityFamily = '') => {

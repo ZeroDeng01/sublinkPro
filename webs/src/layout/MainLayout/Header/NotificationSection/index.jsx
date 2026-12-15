@@ -166,8 +166,23 @@ export default function NotificationSection() {
     <>
       <Box sx={{ ml: { xs: 1, md: 2 } }}>
         <Tooltip title={t('notifications.title')}>
-          <Badge badgeContent={unreadCount} color="error" max={99}>
+          <Badge
+            badgeContent={unreadCount}
+            color="error"
+            max={99}
+            sx={{
+              '& .MuiBadge-badge': {
+                top: { xs: 2, md: 0 },
+                right: { xs: 6, md: 0 },
+                pointerEvents: 'none',
+                // 触屏顶栏的按钮高 44px，角标需向内收，避免顶部被裁切。
+                '@media (pointer: coarse)': { top: 6 }
+              }
+            }}
+          >
             <Avatar
+              component="button"
+              type="button"
               variant="rounded"
               sx={{
                 ...theme.typography.commonAvatar,
@@ -186,6 +201,7 @@ export default function NotificationSection() {
               }}
               ref={anchorRef}
               aria-controls={open ? 'menu-list-grow' : undefined}
+              aria-label={t('notifications.title')}
               aria-haspopup="true"
               onClick={handleToggle}
             >

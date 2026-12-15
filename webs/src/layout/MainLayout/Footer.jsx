@@ -14,11 +14,12 @@ export default function Footer() {
   const { version } = useConfig();
 
   return (
-    <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', pt: 3, mt: 'auto' }}>
+    <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1, pt: 3, mt: 'auto' }}>
       <Typography variant="caption" sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
         &copy;{' '}
         <Typography
           component={RouterLink}
+          variant="inherit"
           to="https://github.com/ZeroDeng01/sublinkPro"
           target="_blank"
           sx={{ textDecoration: 'none', color: 'primary.main' }}

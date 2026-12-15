@@ -801,7 +801,7 @@ export default function TaskList() {
     >
       {/* Stats Cards - Compact Grid */}
       <Grid container spacing={1.5} sx={{ mb: 3 }}>
-        <Grid item xs={6} sm={3}>
+        <Grid size={{ xs: 6, sm: 3 }}>
           <StatCard
             title={t('tasks.stats.running')}
             value={stats.running || runningTasks.length || 0}
@@ -811,7 +811,7 @@ export default function TaskList() {
             tokens={tokens}
           />
         </Grid>
-        <Grid item xs={6} sm={3}>
+        <Grid size={{ xs: 6, sm: 3 }}>
           <StatCard
             title={t('tasks.stats.pending')}
             value={stats.pending || 0}
@@ -821,7 +821,7 @@ export default function TaskList() {
             tokens={tokens}
           />
         </Grid>
-        <Grid item xs={6} sm={3}>
+        <Grid size={{ xs: 6, sm: 3 }}>
           <StatCard
             title={t('tasks.stats.completed')}
             value={stats.completed || 0}
@@ -831,7 +831,7 @@ export default function TaskList() {
             tokens={tokens}
           />
         </Grid>
-        <Grid item xs={6} sm={3}>
+        <Grid size={{ xs: 6, sm: 3 }}>
           <StatCard
             title={t('tasks.stats.failedCancelled')}
             value={(stats.error || 0) + (stats.cancelled || 0)}

@@ -196,7 +196,7 @@ export default function AirportNodeStatsCard({ nodeStats, nodeCount, compact = f
                   </Typography>
                 </Tooltip>
                 <Typography variant="caption" sx={{ color: secondaryText }}>
-                  {nodeStats.lowestDelayTime}ms · {nodeStats.lowestDelaySpeed?.toFixed(1)}MB/s
+                  {nodeStats.lowestDelayTime} ms · {nodeStats.lowestDelaySpeed?.toFixed(2)} MB/s
                 </Typography>
               </Box>
             )}
@@ -224,7 +224,7 @@ export default function AirportNodeStatsCard({ nodeStats, nodeCount, compact = f
                   </Typography>
                 </Tooltip>
                 <Typography variant="caption" sx={{ color: secondaryText }}>
-                  {nodeStats.highestSpeed?.toFixed(1)}MB/s · {nodeStats.highestSpeedDelay}ms
+                  {nodeStats.highestSpeed?.toFixed(2)} MB/s · {nodeStats.highestSpeedDelay} ms
                 </Typography>
               </Box>
             )}

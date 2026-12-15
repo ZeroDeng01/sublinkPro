@@ -25,6 +25,7 @@ import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
 import InfoIcon from '@mui/icons-material/Info';
 
+import { TextBlockEditor } from 'components/CodeEditor';
 import SearchableNodeSelect from 'components/SearchableNodeSelect';
 import CronExpressionGenerator from 'components/CronExpressionGenerator';
 import LogoPicker from 'components/LogoPicker';
@@ -247,17 +248,13 @@ export default function AirportFormDialog({
                 helperText={t('airports.form.helpers.priority')}
                 onChange={(e) => setAirportForm({ ...airportForm, priority: e.target.value })}
               />
-              <TextField
-                fullWidth
-                size="small"
+              <TextBlockEditor
+                height={88}
                 label={t('airports.form.fields.remark')}
                 value={airportForm.remark}
                 placeholder={t('airports.form.placeholders.remark')}
                 helperText={t('airports.form.helpers.remark')}
-                multiline
-                minRows={2}
-                maxRows={4}
-                onChange={(e) => setAirportForm({ ...airportForm, remark: e.target.value })}
+                onChange={(remark) => setAirportForm({ ...airportForm, remark })}
               />
             </Stack>
           </AirportDialogSection>

@@ -79,6 +79,8 @@ export default function ThemeModeSection() {
       <Box sx={{ ml: { xs: 1, md: 2 } }}>
         <Tooltip title={`${t('theme.title')}: ${currentLabel}`}>
           <Avatar
+            component="button"
+            type="button"
             ref={anchorRef}
             variant="rounded"
             aria-controls={open ? 'theme-mode-menu' : undefined}

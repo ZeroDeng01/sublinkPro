@@ -614,7 +614,7 @@ export default function NodePreviewDialog({ open, loading, data, tagColorMap, on
 
               <Collapse in={statsExpanded} timeout="auto">
                 <Grid container spacing={isMobile ? 1 : 1.5}>
-                  <Grid item xs={6} sm={3} sx={{ display: 'flex' }}>
+                  <Grid size={{ xs: 6, sm: 3 }} sx={{ display: 'flex' }}>
                     <Card elevation={0} sx={buildStatCardSx(theme, theme.palette.success.main)}>
                       <CardContent sx={buildStatCardContentSx(isMobile)}>
                         <Stack direction="row" alignItems="center" spacing={1} mb={0.5}>
@@ -633,7 +633,7 @@ export default function NodePreviewDialog({ open, loading, data, tagColorMap, on
                     </Card>
                   </Grid>
 
-                  <Grid item xs={6} sm={3} sx={{ display: 'flex' }}>
+                  <Grid size={{ xs: 6, sm: 3 }} sx={{ display: 'flex' }}>
                     <Card elevation={0} sx={buildStatCardSx(theme, theme.palette.info.main)}>
                       <CardContent sx={buildStatCardContentSx(isMobile)}>
                         <Stack direction="row" alignItems="center" spacing={1} mb={0.5}>
@@ -652,7 +652,7 @@ export default function NodePreviewDialog({ open, loading, data, tagColorMap, on
                     </Card>
                   </Grid>
 
-                  <Grid item xs={6} sm={3} sx={{ display: 'flex' }}>
+                  <Grid size={{ xs: 6, sm: 3 }} sx={{ display: 'flex' }}>
                     <Card
                       elevation={0}
                       onClick={() => nodeStats.lowestDelayNode && handleViewDetails(nodeStats.lowestDelayNode)}
@@ -684,7 +684,7 @@ export default function NodePreviewDialog({ open, loading, data, tagColorMap, on
                               </Typography>
                             </Tooltip>
                             <Typography variant="caption" color="text.secondary" sx={{ fontSize: isMobile ? 10 : 11 }}>
-                              {nodeStats.lowestDelayNode.DelayTime}ms · {nodeStats.lowestDelayNode.Speed?.toFixed(1)}MB/s
+                              {nodeStats.lowestDelayNode.DelayTime} ms · {nodeStats.lowestDelayNode.Speed?.toFixed(2)} MB/s
                             </Typography>
                           </>
                         ) : (
@@ -696,7 +696,7 @@ export default function NodePreviewDialog({ open, loading, data, tagColorMap, on
                     </Card>
                   </Grid>
 
-                  <Grid item xs={6} sm={3} sx={{ display: 'flex' }}>
+                  <Grid size={{ xs: 6, sm: 3 }} sx={{ display: 'flex' }}>
                     <Card
                       elevation={0}
                       onClick={() => nodeStats.highestSpeedNode && handleViewDetails(nodeStats.highestSpeedNode)}
@@ -727,7 +727,7 @@ export default function NodePreviewDialog({ open, loading, data, tagColorMap, on
                               </Typography>
                             </Tooltip>
                             <Typography variant="caption" color="text.secondary" sx={{ fontSize: isMobile ? 10 : 11 }}>
-                              {nodeStats.highestSpeedNode.Speed?.toFixed(1)}MB/s · {nodeStats.highestSpeedNode.DelayTime}ms
+                              {nodeStats.highestSpeedNode.Speed?.toFixed(2)} MB/s · {nodeStats.highestSpeedNode.DelayTime} ms
                             </Typography>
                           </>
                         ) : (

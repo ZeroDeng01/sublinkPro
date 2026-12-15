@@ -223,7 +223,7 @@ export default function AirportListView({
             />
           </Box>
           <Typography variant="caption" sx={{ fontWeight: 600, color, minWidth: 35, textAlign: 'right' }}>
-            {percent.toFixed(0)}%
+            {percent.toFixed(1)}%
           </Typography>
         </Box>
         {/* 已用/总量 */}
@@ -299,12 +299,12 @@ export default function AirportListView({
           <Stack direction="row" spacing={1} sx={{ mt: 0.25 }}>
             {nodeStats.lowestDelayTime > 0 && (
               <Typography variant="caption" sx={{ fontSize: '0.6rem', color: getDelayColor(nodeStats.lowestDelayTime) }}>
-                {nodeStats.lowestDelayTime}ms
+                {nodeStats.lowestDelayTime} ms
               </Typography>
             )}
             {nodeStats.highestSpeed > 0 && (
               <Typography variant="caption" sx={{ fontSize: '0.6rem', color: getSpeedColor(nodeStats.highestSpeed) }}>
-                {nodeStats.highestSpeed?.toFixed(1)}MB/s
+                {nodeStats.highestSpeed?.toFixed(2)} MB/s
               </Typography>
             )}
           </Stack>

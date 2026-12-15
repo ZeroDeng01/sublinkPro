@@ -55,6 +55,7 @@ import {
   exportCountryRules,
   syncCountryRules
 } from 'api/countryRules';
+import { TextBlockEditor } from 'components/CodeEditor';
 import Pagination from 'components/Pagination';
 import { withAlpha } from 'utils/colorUtils';
 import { copyText } from 'utils/clipboard';
@@ -396,40 +397,37 @@ const CountryRules = ({ showMessage }) => {
   return (
     <Box>
       <Box sx={{ mb: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
-        <Stack direction="row" spacing={1} alignItems="center">
-          <Typography variant="h6">{t('settings.countryRulesPanel.title')}</Typography>
-
-          {/* 模式切换 */}
-          <ToggleButtonGroup
-            value={viewMode}
-            exclusive
-            onChange={(e, v) => v && setViewMode(v)}
-            size="small"
-            sx={{
-              '& .MuiToggleButton-root': {
-                px: 1.5,
-                py: 0.5,
-                fontSize: '0.8rem',
-                '&.Mui-selected': {
-                  backgroundColor: theme.palette.primary.main,
-                  color: '#fff',
-                  '&:hover': {
-                    backgroundColor: theme.palette.primary.dark
-                  }
+        {/* 模式切换 */}
+        <ToggleButtonGroup
+          aria-label={t('settings.countryRulesPanel.title')}
+          value={viewMode}
+          exclusive
+          onChange={(e, v) => v && setViewMode(v)}
+          size="small"
+          sx={{
+            '& .MuiToggleButton-root': {
+              px: 1.5,
+              py: 0.5,
+              fontSize: '0.8rem',
+              '&.Mui-selected': {
+                backgroundColor: theme.palette.primary.main,
+                color: '#fff',
+                '&:hover': {
+                  backgroundColor: theme.palette.primary.dark
                 }
               }
-            }}
-          >
-            <ToggleButton value="table">
-              <TableViewIcon sx={{ mr: 0.5, fontSize: '1rem' }} />
-              {t('countryRules.mode.form')}
-            </ToggleButton>
-            <ToggleButton value="text">
-              <CodeIcon sx={{ mr: 0.5, fontSize: '1rem' }} />
-              {t('countryRules.mode.text')}
-            </ToggleButton>
-          </ToggleButtonGroup>
-        </Stack>
+            }
+          }}
+        >
+          <ToggleButton value="table">
+            <TableViewIcon sx={{ mr: 0.5, fontSize: '1rem' }} />
+            {t('countryRules.mode.form')}
+          </ToggleButton>
+          <ToggleButton value="text">
+            <CodeIcon sx={{ mr: 0.5, fontSize: '1rem' }} />
+            {t('countryRules.mode.text')}
+          </ToggleButton>
+        </ToggleButtonGroup>
 
         <Box sx={{ display: 'flex', gap: 1 }}>
           {viewMode === 'table' && (
@@ -646,22 +644,14 @@ const CountryRules = ({ showMessage }) => {
             <Trans i18nKey="countryRules.textMode.description" components={{ code: <code /> }} />
           </Alert>
 
-          <TextField
-            multiline
-            fullWidth
-            rows={18}
+          <TextBlockEditor
+            language="sublink"
+            height="360px"
+            ariaLabel={t('countryRules.mode.text')}
             value={textContent}
-            onChange={(e) => setTextContent(e.target.value)}
+            onChange={setTextContent}
             placeholder={t('countryRules.textMode.placeholder')}
-            sx={{
-              mb: 2,
-              '& .MuiInputBase-root': {
-                fontFamily: 'monospace',
-                fontSize: '0.9rem',
-                lineHeight: 1.6,
-                backgroundColor: isDark ? theme.palette.grey[900] : theme.palette.grey[50]
-              }
-            }}
+            sx={{ mb: 2 }}
           />
 
           <Stack direction="row" spacing={2} alignItems="center">
@@ -722,14 +712,13 @@ const CountryRules = ({ showMessage }) => {
               fullWidth
               required
             />
-            <TextField
+            <TextBlockEditor
+              language="sublink"
               label={t('settings.countryRulesPanel.dialog.pattern')}
               value={formData.pattern}
-              onChange={(e) => setFormData({ ...formData, pattern: e.target.value })}
+              onChange={(pattern) => setFormData({ ...formData, pattern })}
               placeholder={t('settings.countryRulesPanel.dialog.patternPlaceholder')}
-              multiline
-              rows={3}
-              fullWidth
+              height="96px"
               required
               helperText={t('settings.countryRulesPanel.dialog.regexHelper')}
             />

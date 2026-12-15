@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+
 // material-ui
 import { useTheme } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
@@ -6,6 +8,7 @@ import Box from '@mui/material/Box';
 
 // project imports
 import LogoSection from '../LogoSection';
+import Breadcrumbs from 'ui-component/extended/Breadcrumbs';
 import ProfileSection from './ProfileSection';
 import NotificationSection from './NotificationSection';
 import DonationSection from './DonationSection';
@@ -24,6 +27,7 @@ import { IconLayoutSidebarLeftCollapse, IconLayoutSidebarLeftExpand } from '@tab
 // ==============================|| MAIN NAVBAR / HEADER ||============================== //
 
 export default function Header() {
+  const { t } = useTranslation();
   const theme = useTheme();
   const downMD = useMediaQuery(theme.breakpoints.down('md'));
   const { isDark } = useResolvedColorScheme();
@@ -51,6 +55,10 @@ export default function Header() {
           <LogoSection />
         </Box>
         <Avatar
+          component="button"
+          type="button"
+          aria-label={t('navigation.menu')}
+          aria-expanded={Boolean(drawerOpen)}
           variant="rounded"
           sx={{
             ...theme.typography.commonAvatar,
@@ -73,8 +81,9 @@ export default function Header() {
         </Avatar>
       </Box>
 
-      {/* spacer */}
-      <Box sx={{ flexGrow: 1 }} />
+      <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+        {!downMD && <Breadcrumbs card={false} title={false} icon={false} sx={{ ml: 5, mb: 0 }} />}
+      </Box>
 
       {/* donation */}
       <DonationSection />

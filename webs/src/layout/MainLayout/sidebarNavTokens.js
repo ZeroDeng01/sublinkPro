@@ -5,7 +5,7 @@ export const getSidebarNavTokens = (theme, isDark) => {
   const accent = theme.palette.secondary.main;
 
   return {
-    accent,
+    accent: isDark ? palette.secondary.light : accent,
     itemText: palette.text.primary,
     mutedText: palette.text.secondary,
     hoverSurface: withAlpha(accent, isDark ? 0.12 : 0.08),

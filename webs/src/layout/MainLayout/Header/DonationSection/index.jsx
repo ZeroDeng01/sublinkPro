@@ -63,6 +63,8 @@ export default function DonationSection() {
       <Box sx={{ ml: { xs: 1, md: 2 } }}>
         <Tooltip title={t('donation.tooltip')}>
           <Avatar
+            component="button"
+            type="button"
             variant="rounded"
             sx={{
               ...theme.typography.commonAvatar,

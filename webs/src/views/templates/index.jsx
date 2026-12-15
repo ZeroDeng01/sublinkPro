@@ -40,7 +40,6 @@ import AddIcon from '@mui/icons-material/Add';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
-import RefreshIcon from '@mui/icons-material/Refresh';
 import TransformIcon from '@mui/icons-material/Transform';
 import UnfoldMoreIcon from '@mui/icons-material/UnfoldMore';
 import FullscreenIcon from '@mui/icons-material/Fullscreen';
@@ -51,6 +50,7 @@ import CheckIcon from '@mui/icons-material/Check';
 import UndoIcon from '@mui/icons-material/Undo';
 
 import MainCard from 'ui-component/cards/MainCard';
+import RefreshButton from 'components/RefreshButton';
 import Pagination from 'components/Pagination';
 import SearchableNodeSelect from 'components/SearchableNodeSelect';
 import {
@@ -71,7 +71,7 @@ import { withAlpha } from 'utils/colorUtils';
 import useResolvedColorScheme from 'hooks/useResolvedColorScheme';
 
 // Monaco Editor
-import Editor, { DiffEditor } from '@monaco-editor/react';
+import Editor, { setupYamlDiagnostics } from 'components/CodeEditor';
 
 const createEmptyTemplateAIAssistant = () => ({
   sessionId: '',
@@ -1393,7 +1393,8 @@ export default function TemplateList() {
         </Box>
       )}
       {showDiffReview ? (
-        <DiffEditor
+        <Editor
+          diff
           height={fullscreen ? '100%' : '350px'}
           language={formData.category === 'surge' ? 'ini' : 'yaml'}
           original={aiAssistant.sourceText || ''}
@@ -1401,16 +1402,9 @@ export default function TemplateList() {
           theme="template-ai-editor"
           beforeMount={configureTemplateMonacoTheme}
           options={{
-            renderSideBySide: true,
+            renderSideBySide: !matchDownMd,
             readOnly: true,
             originalEditable: false,
-            minimap: { enabled: !matchDownMd },
-            fontSize: matchDownMd ? 12 : 14,
-            wordWrap: 'on',
-            contextmenu: true,
-            automaticLayout: true,
-            scrollBeyondLastLine: false,
-            lineNumbers: matchDownMd ? 'off' : 'on',
             renderOverviewRuler: !matchDownMd,
             diffWordWrap: 'on'
           }}
@@ -1420,22 +1414,13 @@ export default function TemplateList() {
           height={fullscreen ? '100%' : '350px'}
           language={formData.category === 'surge' ? 'ini' : 'yaml'}
           value={formData.text}
+          onMount={setupYamlDiagnostics}
           onChange={(value) => {
             setFormData({ ...formData, text: value || '' });
           }}
           theme="template-ai-editor"
           beforeMount={configureTemplateMonacoTheme}
-          options={{
-            minimap: { enabled: !matchDownMd },
-            fontSize: matchDownMd ? 12 : 14,
-            readOnly: converting,
-            wordWrap: 'on',
-            contextmenu: true,
-            selectOnLineNumbers: true,
-            automaticLayout: true,
-            scrollBeyondLastLine: false,
-            lineNumbers: matchDownMd ? 'off' : 'on'
-          }}
+          options={{ readOnly: converting }}
         />
       )}
       {isAIEnabled && aiCommandOpen ? (
@@ -1611,77 +1596,44 @@ export default function TemplateList() {
     <MainCard
       title={t('templates.title')}
       secondary={
-        matchDownMd ? (
-          <Button variant="contained" size="small" startIcon={<AddIcon />} onClick={handleAdd}>
-            {t('common.add')}
+        <>
+          {!matchDownMd && (
+            <>
+              <Button variant="outlined" size="small" onClick={() => handleOpenBaseTemplate('clash')}>
+                {t('templates.baseTemplate.button', { category: 'Clash' })}
+              </Button>
+              <Button variant="outlined" size="small" color="secondary" onClick={() => handleOpenBaseTemplate('surge')}>
+                {t('templates.baseTemplate.button', { category: 'Surge' })}
+              </Button>
+            </>
+          )}
+          <Button variant="contained" size={matchDownMd ? 'small' : 'medium'} startIcon={<AddIcon />} onClick={handleAdd}>
+            {t(matchDownMd ? 'common.add' : 'templates.actions.addTemplate')}
           </Button>
-        ) : (
-          <Stack direction="row" spacing={1}>
-            <Button variant="outlined" size="small" onClick={() => handleOpenBaseTemplate('clash')}>
-              {t('templates.baseTemplate.button', { category: 'Clash' })}
-            </Button>
-            <Button variant="outlined" size="small" color="secondary" onClick={() => handleOpenBaseTemplate('surge')}>
-              {t('templates.baseTemplate.button', { category: 'Surge' })}
-            </Button>
-            <Button variant="contained" startIcon={<AddIcon />} onClick={handleAdd}>
-              {t('templates.actions.addTemplate')}
-            </Button>
-            <IconButton onClick={handleRefresh} disabled={loading}>
-              <RefreshIcon
-                sx={
-                  loading
-                    ? {
-                        animation: 'spin 1s linear infinite',
-                        '@keyframes spin': { from: { transform: 'rotate(0deg)' }, to: { transform: 'rotate(360deg)' } }
-                      }
-                    : {}
-                }
-              />
-            </IconButton>
-          </Stack>
-        )
+          <RefreshButton loading={loading} onClick={handleRefresh} />
+        </>
       }
     >
-      {matchDownMd && (
-        <Stack direction="row" justifyContent="flex-end" sx={{ mb: 2 }}>
-          <IconButton onClick={handleRefresh} disabled={loading} size="small">
-            <RefreshIcon
-              sx={
-                loading
-                  ? {
-                      animation: 'spin 1s linear infinite',
-                      '@keyframes spin': { from: { transform: 'rotate(0deg)' }, to: { transform: 'rotate(360deg)' } }
-                    }
-                  : {}
-              }
-            />
-          </IconButton>
-        </Stack>
-      )}
-
       {matchDownMd ? (
         <Stack spacing={2}>
           {templates.map((template) => (
             <MainCard key={template.file} content={false} border shadow={theme.shadows[1]}>
-              <Box p={2}>
-                <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1}>
-                  <Chip label={template.file} color="success" variant="outlined" />
-                  <Typography variant="caption" color="textSecondary">
-                    {template.create_date || '-'}
+              <Stack direction="row" alignItems="center" spacing={1} sx={{ py: 1.5, px: 2 }}>
+                <Stack sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
+                  <Chip label={template.file} color="success" variant="outlined" sx={{ alignSelf: 'flex-start' }} />
+                  <Typography variant="caption" color="text.secondary">
+                    {template.category === 'surge' ? 'Surge' : 'Clash'} · {template.create_date || '-'}
                   </Typography>
                 </Stack>
-
-                <Divider sx={{ my: 1 }} />
-
-                <Stack direction="row" justifyContent="flex-end" spacing={1}>
-                  <IconButton size="small" onClick={() => handleEdit(template)}>
+                <Stack direction="row" sx={{ '@media (pointer: coarse)': { '& .MuiIconButton-root': { width: 44, height: 44 } } }}>
+                  <IconButton size="small" aria-label={t('common.edit')} onClick={() => handleEdit(template)}>
                     <EditIcon fontSize="small" />
                   </IconButton>
-                  <IconButton size="small" color="error" onClick={() => handleDelete(template)}>
+                  <IconButton size="small" color="error" aria-label={t('common.delete')} onClick={() => handleDelete(template)}>
                     <DeleteIcon fontSize="small" />
                   </IconButton>
                 </Stack>
-              </Box>
+              </Stack>
             </MainCard>
           ))}
         </Stack>
@@ -1717,10 +1669,10 @@ export default function TemplateList() {
                   </TableCell>
                   <TableCell>{template.create_date || '-'}</TableCell>
                   <TableCell align="right">
-                    <IconButton size="small" onClick={() => handleEdit(template)}>
+                    <IconButton size="small" aria-label={t('common.edit')} onClick={() => handleEdit(template)}>
                       <EditIcon fontSize="small" />
                     </IconButton>
-                    <IconButton size="small" color="error" onClick={() => handleDelete(template)}>
+                    <IconButton size="small" color="error" aria-label={t('common.delete')} onClick={() => handleDelete(template)}>
                       <DeleteIcon fontSize="small" />
                     </IconButton>
                   </TableCell>
@@ -1942,7 +1894,7 @@ export default function TemplateList() {
                 <Typography variant="caption" color="textSecondary" component="div" sx={{ ml: 6, lineHeight: 1.6 }}>
                   {t('templates.helpers.includeAllOff')}
                 </Typography>
-                <Stack direction="row" spacing={1}>
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} useFlexGap flexWrap="wrap">
                   <Button
                     variant="outlined"
                     startIcon={converting ? <CircularProgress size={18} /> : <TransformIcon />}
@@ -2152,19 +2104,9 @@ export default function TemplateList() {
               height="400px"
               language={baseTemplateCategory === 'surge' ? 'ini' : 'yaml'}
               value={baseTemplateContent}
+              onMount={setupYamlDiagnostics}
               onChange={(value) => setBaseTemplateContent(value || '')}
-              theme="vs-dark"
-              options={{
-                minimap: { enabled: !matchDownMd },
-                fontSize: matchDownMd ? 12 : 14,
-                readOnly: baseTemplateSaving,
-                wordWrap: 'on',
-                contextmenu: true,
-                selectOnLineNumbers: true,
-                automaticLayout: true,
-                scrollBeyondLastLine: false,
-                lineNumbers: matchDownMd ? 'off' : 'on'
-              }}
+              options={{ readOnly: baseTemplateSaving }}
             />
           )}
         </DialogContent>

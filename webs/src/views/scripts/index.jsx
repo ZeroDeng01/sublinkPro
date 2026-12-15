@@ -26,24 +26,23 @@ import Snackbar from '@mui/material/Snackbar';
 import Link from '@mui/material/Link';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Divider from '@mui/material/Divider';
 
 // icons
 import AddIcon from '@mui/icons-material/Add';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
-import RefreshIcon from '@mui/icons-material/Refresh';
 import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
 import FullscreenIcon from '@mui/icons-material/Fullscreen';
 import FullscreenExitIcon from '@mui/icons-material/FullscreenExit';
 
 import MainCard from 'ui-component/cards/MainCard';
+import RefreshButton from 'components/RefreshButton';
 import Pagination from 'components/Pagination';
 import { getScripts, addScript, updateScript, deleteScript, getScriptUsage } from 'api/scripts';
 import { formatDateTime } from 'i18n/locales';
 
 // Monaco Editor
-import Editor from '@monaco-editor/react';
+import Editor from 'components/CodeEditor';
 
 const buildDefaultScript = (t) => `// ${t('scripts.template.modifyNodes')}
 /**
@@ -239,65 +238,55 @@ export default function ScriptList() {
     <MainCard
       title={t('scripts.title')}
       secondary={
-        matchDownMd ? (
-          <Button variant="contained" size="small" startIcon={<AddIcon />} onClick={handleAdd}>
-            {t('scripts.actions.add')}
-          </Button>
-        ) : (
-          <Stack direction="row" spacing={1} alignItems="center">
-            <Link href={scriptGuideUrl} target="_blank" rel="noopener" sx={{ display: 'flex', alignItems: 'center' }}>
-              <HelpOutlineIcon sx={{ mr: 0.5 }} fontSize="small" />
+        <>
+          {matchDownMd ? (
+            <IconButton
+              href={scriptGuideUrl}
+              target="_blank"
+              rel="noopener"
+              aria-label={t('scripts.actions.usageGuide')}
+              title={t('scripts.actions.usageGuide')}
+            >
+              <HelpOutlineIcon />
+            </IconButton>
+          ) : (
+            <Link href={scriptGuideUrl} target="_blank" rel="noopener" sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+              <HelpOutlineIcon fontSize="small" />
               {t('scripts.actions.usageGuide')}
             </Link>
-            <Button variant="contained" startIcon={<AddIcon />} onClick={handleAdd}>
-              {t('scripts.actions.addScript')}
-            </Button>
-            <IconButton onClick={handleRefresh} disabled={loading}>
-              <RefreshIcon />
-            </IconButton>
-          </Stack>
-        )
+          )}
+          <Button variant="contained" size={matchDownMd ? 'small' : 'medium'} startIcon={<AddIcon />} onClick={handleAdd}>
+            {t(matchDownMd ? 'scripts.actions.add' : 'scripts.actions.addScript')}
+          </Button>
+          <RefreshButton loading={loading} onClick={handleRefresh} />
+        </>
       }
     >
-      {matchDownMd && (
-        <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
-          <Link href={scriptGuideUrl} target="_blank" rel="noopener" sx={{ display: 'flex', alignItems: 'center' }}>
-            <HelpOutlineIcon sx={{ mr: 0.5 }} fontSize="small" />
-            {t('scripts.actions.usageGuide')}
-          </Link>
-          <IconButton onClick={handleRefresh} disabled={loading} size="small">
-            <RefreshIcon />
-          </IconButton>
-        </Stack>
-      )}
-
       {matchDownMd ? (
         <Stack spacing={2}>
           {scripts.map((script) => (
             <MainCard key={script.id} content={false} border shadow={theme.shadows[1]}>
-              <Box p={2}>
-                <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1}>
-                  <Chip label={script.name} color="success" variant="outlined" size="small" />
-                  <Typography variant="caption" color="textSecondary">
-                    v{script.version}
+              <Stack direction="row" alignItems="center" spacing={1} sx={{ py: 1.5, px: 2 }}>
+                <Stack sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
+                  <Stack direction="row" alignItems="center" spacing={1}>
+                    <Chip label={script.name} color="success" variant="outlined" size="small" />
+                    <Typography variant="caption" color="text.secondary">
+                      v{script.version}
+                    </Typography>
+                  </Stack>
+                  <Typography variant="caption" color="text.secondary">
+                    {t('scripts.fields.updatedAt')}: {formatDate(script.updated_at)}
                   </Typography>
                 </Stack>
-
-                <Typography variant="caption" color="textSecondary" display="block">
-                  {t('scripts.fields.updatedAt')}: {formatDate(script.updated_at)}
-                </Typography>
-
-                <Divider sx={{ my: 1 }} />
-
-                <Stack direction="row" justifyContent="flex-end" spacing={1}>
-                  <IconButton size="small" onClick={() => handleEdit(script)}>
+                <Stack direction="row" sx={{ '@media (pointer: coarse)': { '& .MuiIconButton-root': { width: 44, height: 44 } } }}>
+                  <IconButton size="small" aria-label={t('common.edit')} onClick={() => handleEdit(script)}>
                     <EditIcon fontSize="small" />
                   </IconButton>
-                  <IconButton size="small" color="error" onClick={() => handleDelete(script)}>
+                  <IconButton size="small" color="error" aria-label={t('common.delete')} onClick={() => handleDelete(script)}>
                     <DeleteIcon fontSize="small" />
                   </IconButton>
                 </Stack>
-              </Box>
+              </Stack>
             </MainCard>
           ))}
         </Stack>
@@ -323,10 +312,10 @@ export default function ScriptList() {
                   <TableCell>{formatDate(script.created_at)}</TableCell>
                   <TableCell>{formatDate(script.updated_at)}</TableCell>
                   <TableCell align="right">
-                    <IconButton size="small" onClick={() => handleEdit(script)}>
+                    <IconButton size="small" aria-label={t('common.edit')} onClick={() => handleEdit(script)}>
                       <EditIcon fontSize="small" />
                     </IconButton>
-                    <IconButton size="small" color="error" onClick={() => handleDelete(script)}>
+                    <IconButton size="small" color="error" aria-label={t('common.delete')} onClick={() => handleDelete(script)}>
                       <DeleteIcon fontSize="small" />
                     </IconButton>
                   </TableCell>
@@ -453,14 +442,6 @@ export default function ScriptList() {
                 language="javascript"
                 value={formData.content}
                 onChange={(value) => setFormData({ ...formData, content: value || '' })}
-                theme="vs-dark"
-                options={{
-                  minimap: { enabled: !matchDownMd },
-                  fontSize: matchDownMd ? 12 : 14,
-                  automaticLayout: true,
-                  scrollBeyondLastLine: false,
-                  lineNumbers: matchDownMd ? 'off' : 'on'
-                }}
               />
             </Box>
           </Stack>

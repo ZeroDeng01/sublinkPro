@@ -49,6 +49,7 @@ import PushPinIcon from '@mui/icons-material/PushPin';
 import PushPinOutlinedIcon from '@mui/icons-material/PushPinOutlined';
 
 // project imports
+import { TextBlockEditor } from 'components/CodeEditor';
 import MainCard from 'ui-component/cards/MainCard';
 import useResolvedColorScheme from 'hooks/useResolvedColorScheme';
 import { getHosts, addHost, updateHost, deleteHost, batchDeleteHosts, exportHosts, syncHosts, pinHost } from 'api/hosts';
@@ -733,22 +734,14 @@ export default function HostManagement() {
             <Trans i18nKey="hosts.textMode.description" components={{ code: <code /> }} />
           </Alert>
 
-          <TextField
-            multiline
-            fullWidth
-            rows={isMobile ? 12 : 18}
+          <TextBlockEditor
+            language="sublink"
+            height={isMobile ? '250px' : '360px'}
+            ariaLabel={t('hosts.mode.text')}
             value={textContent}
-            onChange={(e) => setTextContent(e.target.value)}
+            onChange={setTextContent}
             placeholder={t('hosts.textMode.placeholder')}
-            sx={{
-              mb: 2,
-              '& .MuiInputBase-root': {
-                fontFamily: 'monospace',
-                fontSize: '0.9rem',
-                lineHeight: 1.6,
-                backgroundColor: isDark ? theme.palette.grey[900] : theme.palette.grey[50]
-              }
-            }}
+            sx={{ mb: 2 }}
           />
 
           <Stack direction={isMobile ? 'column' : 'row'} spacing={isMobile ? 1.5 : 2} alignItems={isMobile ? 'stretch' : 'center'}>

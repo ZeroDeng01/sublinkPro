@@ -218,7 +218,7 @@ export default function NodePreviewDetailsPanel({ open, node, tagColorMap, onClo
                 <Typography sx={{ fontSize: 10, color: secondaryText }}>{t('subscriptions.previewDetails.metrics.delay')}</Typography>
               </Stack>
               <Typography sx={{ fontSize: 18, fontWeight: 700, color: primaryText, mt: 0.25 }}>
-                {node.DelayTime > 0 ? `${node.DelayTime}ms` : '-'}
+                {node.DelayTime > 0 ? `${node.DelayTime} ms` : '-'}
               </Typography>
               {node.LatencyCheckAt && (
                 <Typography sx={{ fontSize: 9, color: tertiaryText }}>{formatDateTime(node.LatencyCheckAt)}</Typography>
@@ -241,7 +241,7 @@ export default function NodePreviewDetailsPanel({ open, node, tagColorMap, onClo
                 <Typography sx={{ fontSize: 10, color: secondaryText }}>{t('subscriptions.previewDetails.metrics.speed')}</Typography>
               </Stack>
               <Typography sx={{ fontSize: 18, fontWeight: 700, color: primaryText, mt: 0.25 }}>
-                {node.Speed > 0 ? `${node.Speed.toFixed(1)}M` : '-'}
+                {node.Speed > 0 ? `${node.Speed.toFixed(2)} MB/s` : '-'}
               </Typography>
               {node.SpeedCheckAt && <Typography sx={{ fontSize: 9, color: tertiaryText }}>{formatDateTime(node.SpeedCheckAt)}</Typography>}
             </Paper>
@@ -280,7 +280,7 @@ export default function NodePreviewDetailsPanel({ open, node, tagColorMap, onClo
             spacing={1}
             sx={{ mb: 1.5, p: 1.25, borderRadius: 1.5, bgcolor: mutedPanelSurface, border: '1px solid', borderColor: panelBorder }}
           >
-            <Grid item xs={6}>
+            <Grid size={6}>
               <Typography variant="caption" sx={{ color: secondaryText }}>
                 {t('subscriptions.previewDetails.source')}
               </Typography>
@@ -288,7 +288,7 @@ export default function NodePreviewDetailsPanel({ open, node, tagColorMap, onClo
                 {node.Source === 'manual' ? t('nodes.table.manualSource') : node.Source || '-'}
               </Typography>
             </Grid>
-            <Grid item xs={6}>
+            <Grid size={6}>
               <Typography variant="caption" sx={{ color: secondaryText }}>
                 {t('subscriptions.previewDetails.landingIp')}
               </Typography>
