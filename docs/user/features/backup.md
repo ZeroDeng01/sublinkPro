@@ -51,11 +51,17 @@ The connection test performs PutObject with the current form without saving sett
 
 The ZIP contains the same data as a fresh local backup.
 
-- `db/`: the current data directory, with a consistent standalone SQLite snapshot including committed WAL data;
+- `db/`: the current data directory and a database snapshot;
 - `template/`: the template directory;
 - the re-downloadable `GeoLite2-City.mmdb` file is excluded.
 
-Server-local, WebDAV, and S3 backup creation currently supports SQLite only. With MySQL or PostgreSQL, storage backup creation and scheduled backups are rejected because the local data directory does not contain business data from the remote database server.
+Immediate downloads, local storage, WebDAV and S3 support SQLite, MySQL and PostgreSQL. Manual and scheduled backups use the same ZIP format.
+
+- SQLite snapshots include committed WAL data.
+- MySQL and PostgreSQL export application table definitions and data to `db/mysql.sql` or `db/postgresql.sql`. The SQL includes indexes, constraints, and auto-increment or sequence definitions. Import the file with `mysql` or `psql` into an empty database of the same engine. The SQL creates the tables during import. For a dump from `mariadb-dump`, use the MariaDB client or import it with `mysql --binary-mode`. Use the PostgreSQL client version that produced the file or a newer compatible version.
+- Use System Backup or Data Migration to restore business data into any supported database. The application accepts ZIPs containing current SQL backups, earlier data-only SQL backups, or SQLite snapshots. The restore scope is described below. Keep separate server backups for database accounts, permissions and tables belonging to other applications.
+
+MySQL uses `mysqldump` or `mariadb-dump` for both schema and data. PostgreSQL uses `pg_dump` for table definitions. Docker includes both client packages. For binary installations, install the appropriate compatible tool on the service PATH. Use a PostgreSQL client major version at least as new as the server.
 
 ## Retention and task history
 
@@ -98,7 +104,7 @@ When the migration reloads runtime settings, the proxy gateway closes existing c
 - HTTPS is required by default. HTTP is accepted only after an explicit opt-in and should be used only on a trusted isolated network.
 - Loopback, private, and reserved addresses are rejected by default. Explicitly enable private-network access only for a trusted private NAS.
 - Remote clients never follow redirects; same-origin `MKCOL` collection redirects are accepted without a follow-up request. Remote filenames must be a single `.zip` filename.
-- Each backup ZIP is limited to 1 GiB. Stored backups must also fit the restore limits: 10,000 entries, 2 GiB per file, and 4 GiB total uncompressed. Each remote list shows at most the newest 200 ZIP files.
+- Each backup ZIP is limited to 1 GiB. Stored backups and immediate MySQL and PostgreSQL downloads must also fit the restore limits: 10,000 entries, 2 GiB per file, and 4 GiB total uncompressed. Each remote list shows at most the newest 200 ZIP files.
 
 ## Current scope
 

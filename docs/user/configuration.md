@@ -148,7 +148,7 @@ dsn: postgres://user:pass@postgres:5432/sublink?sslmode=disable
 
 ## Migrate from SQLite to MySQL / PostgreSQL
 
-If an old instance has always used SQLite and you want to migrate to MySQL or PostgreSQL, use the built in “Data Migration” feature.
+If an old instance has always used SQLite and you want to migrate to MySQL or PostgreSQL, use the built-in Data Migration feature. It also accepts [system backup ZIPs](features/backup.md) exported from MySQL or PostgreSQL instances.
 
 ### Before migration
 

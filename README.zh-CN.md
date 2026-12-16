@@ -133,15 +133,15 @@ docker compose up -d
 
 如果您早期使用的是 SQLite，现在希望迁移到 MySQL 或 PostgreSQL，建议按以下流程操作：
 
-1. 在旧的 SQLite 实例中登录后台，点击右上角头像菜单中的 **系统备份**，导出 `backup.zip`
+1. 在旧的 SQLite 实例中登录后台，点击右上角头像菜单中的 **系统备份**，下载系统备份 ZIP
 2. 在新实例中配置好 MySQL 或 PostgreSQL 的 `DSN`，并确保目标库是一个全新的空库
 3. 启动新实例后，进入 `设置 -> 数据迁移`
-4. 上传旧实例导出的 `backup.zip`
+4. 上传旧实例导出的系统备份 ZIP
 5. 根据需要选择是否迁移 `AccessKey`、订阅访问日志，然后开始迁移
 6. 迁移完成后，**请手动重启项目实例**，再重新登录检查数据
 
 > [!IMPORTANT]
-> 推荐使用 `backup.zip` 迁移。直接上传 `.db` 只会迁移数据库记录，不会恢复模板目录。
+> SQLite、MySQL 和 PostgreSQL 实例均可导出和导入[系统备份 ZIP](docs/user/features/backup.zh-CN.md)。直接上传 `.db` 只会迁移数据库记录，不会恢复模板目录。
 
 > [!NOTE]
 > 如果迁移了 `AccessKey`，请确保新旧实例使用相同的 `API 加密密钥`；否则旧 API Key 可能无法继续使用。

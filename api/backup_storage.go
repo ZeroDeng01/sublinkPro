@@ -8,7 +8,6 @@ import (
 	"os"
 	"strings"
 
-	"sublink/database"
 	"sublink/models"
 	backupservice "sublink/services/backup"
 	"sublink/services/scheduler"
@@ -28,17 +27,6 @@ func storageBackupError(c *gin.Context, key, message string, err error) {
 
 func storageBackupOK(c *gin.Context, key, message string, data any) {
 	utils.OkDetailedI18n(c, message, data, "settings.backup.storageApi."+key, nil)
-}
-
-func requireSQLiteBackup(c *gin.Context) bool {
-	if !requireBackupAdmin(c) {
-		return false
-	}
-	if !database.IsSQLite() {
-		storageBackupError(c, "sqliteOnly", "系统存储备份当前仅支持 SQLite", nil)
-		return false
-	}
-	return true
 }
 
 func GetLocalBackupSettings(c *gin.Context) {
@@ -72,10 +60,6 @@ func UpdateLocalBackupSettings(c *gin.Context) {
 		return
 	}
 	cfg := backupservice.LocalConfig{ScheduleEnabled: req.ScheduleEnabled, CronExpr: req.CronExpr, RetentionCount: count}
-	if cfg.ScheduleEnabled && !database.IsSQLite() {
-		storageBackupError(c, "sqliteOnly", "系统存储备份当前仅支持 SQLite", nil)
-		return
-	}
 	if err := backupservice.SaveLocalConfig(cfg); err != nil {
 		storageBackupError(c, "saveFailed", "保存本地备份设置失败", err)
 		return
@@ -92,7 +76,7 @@ func UpdateLocalBackupSettings(c *gin.Context) {
 }
 
 func CreateLocalBackup(c *gin.Context) {
-	if !requireSQLiteBackup(c) {
+	if !requireBackupAdmin(c) {
 		return
 	}
 	file, err := runManualBackupTask(c.Request.Context(), models.TaskTypeLocalBackup, "本地手动备份", backupservice.CreateLocalBackup)
@@ -180,10 +164,6 @@ func UpdateS3BackupSettings(c *gin.Context) {
 		storageBackupError(c, "invalidSettings", "S3 设置无效", err)
 		return
 	}
-	if cfg.ScheduleEnabled && !database.IsSQLite() {
-		storageBackupError(c, "sqliteOnly", "系统存储备份当前仅支持 SQLite", nil)
-		return
-	}
 	if err := backupservice.SaveS3Config(cfg); err != nil {
 		storageBackupError(c, "saveFailed", "保存 S3 设置失败", err)
 		return
@@ -216,7 +196,7 @@ func TestS3Backup(c *gin.Context) {
 }
 
 func UploadS3Backup(c *gin.Context) {
-	if !requireSQLiteBackup(c) {
+	if !requireBackupAdmin(c) {
 		return
 	}
 	cfg, err := backupservice.LoadS3Config()

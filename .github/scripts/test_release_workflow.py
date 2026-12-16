@@ -40,3 +40,12 @@ class ReleaseWorkflowTests(unittest.TestCase):
             with self.subTest(dockerfile=name):
                 runtime = re.split(r"^FROM\s", (ROOT / name).read_text(), flags=re.MULTILINE)[-1]
                 self.assertNotRegex(runtime, r"(?m)^(?:COPY|ADD)\b[^\n]*[\t /](?:build|static)/?(?=[\t ]|$)")
+
+    def test_runtime_stages_install_database_backup_clients(self):
+        required_packages = {"postgresql-client", "mariadb-client", "mariadb-connector-c"}
+        for name in ("Dockerfile", "release.Dockerfile"):
+            with self.subTest(dockerfile=name):
+                runtime = re.split(r"^FROM\s", (ROOT / name).read_text(), flags=re.MULTILINE)[-1]
+                install_commands = re.findall(r"(?m)^RUN apk add --no-cache ([^&\n]+)", runtime)
+                installed_packages = set(" ".join(install_commands).split())
+                self.assertEqual(required_packages - installed_packages, set())

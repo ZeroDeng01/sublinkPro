@@ -9,6 +9,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -124,7 +125,7 @@ func ensureDatabaseMigrationCanRun(currentTaskID string) error {
 }
 
 func executeDatabaseMigration(ctx context.Context, taskID, uploadPath, originalName string, options DatabaseMigrationOptions) (*DatabaseMigrationResult, error) {
-	sourceBundle, err := prepareDatabaseMigrationSource(uploadPath)
+	sourceBundle, err := prepareDatabaseMigrationSource(ctx, uploadPath)
 	if err != nil {
 		return nil, err
 	}
@@ -159,7 +160,7 @@ func executeDatabaseMigration(ctx context.Context, taskID, uploadPath, originalN
 	}
 
 	if sourceBundle.TemplateDir == "" {
-		result.Warnings = append(result.Warnings, "未检测到模板目录；如果旧实例有自定义模板，请改用 backup.zip 导入")
+		result.Warnings = append(result.Warnings, "未检测到模板目录；如果旧实例有自定义模板，请改用系统备份 ZIP 导入")
 	}
 	if !options.IncludeAccessKeys {
 		result.Skipped = append(result.Skipped, "access_keys")
@@ -463,19 +464,32 @@ func buildDatabaseMigrationSteps(sourceBundle *databaseMigrationSource, options 
 	return steps
 }
 
-func prepareDatabaseMigrationSource(uploadPath string) (*databaseMigrationSource, error) {
+func prepareDatabaseMigrationSource(ctx context.Context, uploadPath string) (*databaseMigrationSource, error) {
 	switch {
 	case looksLikeZipFile(uploadPath):
 		extractDir, err := extractMigrationZip(uploadPath)
 		if err != nil {
 			return nil, err
 		}
-		dbPath, err := findSQLiteDatabaseFile(filepath.Join(extractDir, "db"))
+		dbRoot := filepath.Join(extractDir, "db")
+		dbPath, err := findBackupDatabaseFile(dbRoot)
 		if err != nil {
 			_ = os.RemoveAll(extractDir)
 			return nil, err
 		}
 
+		if dialect, isSQL := backupservice.ServerDumpDialect(filepath.Base(dbPath)); isSQL && !looksLikeSQLiteFile(dbPath) {
+			sourceDir, err := os.MkdirTemp(extractDir, "sql-source-*")
+			if err == nil {
+				sourcePath := filepath.Join(sourceDir, "source.db")
+				err = backupservice.MaterializeServerDump(ctx, dbPath, sourcePath, dialect)
+				dbPath = sourcePath
+			}
+			if err != nil {
+				_ = os.RemoveAll(extractDir)
+				return nil, fmt.Errorf("读取 SQL 备份失败: %w", err)
+			}
+		}
 		templateDir := filepath.Join(extractDir, "template")
 		if _, err := os.Stat(templateDir); err != nil {
 			templateDir = ""
@@ -493,7 +507,7 @@ func prepareDatabaseMigrationSource(uploadPath string) (*databaseMigrationSource
 			SourceType: "sqlite_db",
 		}, nil
 	default:
-		return nil, fmt.Errorf("仅支持 SQLite 数据库文件或旧实例导出的 backup.zip")
+		return nil, fmt.Errorf("仅支持 SQLite 数据库文件或系统备份 ZIP")
 	}
 }
 
@@ -621,13 +635,13 @@ func ensureDatabaseMigrationTempRoot() (string, error) {
 	return tempRoot, nil
 }
 
-func findSQLiteDatabaseFile(root string) (string, error) {
+func findBackupDatabaseFile(root string) (string, error) {
 	if _, err := os.Stat(root); err != nil {
 		return "", fmt.Errorf("压缩包中未找到 db 目录")
 	}
 
-	// 新备份明确记录实际 SQLite 快照位置；旧 ZIP 仍按原有规则查找。
-	markerPath := filepath.Join(root, backupservice.SQLiteBackupMarker)
+	// 新备份标明数据库文件位置；没有标记的旧 ZIP 仍按原有规则查找。
+	markerPath := filepath.Join(root, backupservice.DatabaseBackupMarker)
 	info, err := os.Lstat(markerPath)
 	if err == nil {
 		if !info.Mode().IsRegular() || info.Size() > 4096 {
@@ -760,7 +774,7 @@ func importUsers(state *databaseMigrationState) error {
 	if err := state.source.Find(&users).Error; err != nil {
 		return fmt.Errorf("读取源用户失败: %w", err)
 	}
-	if err := insertRecords(state.tx, users); err != nil {
+	if err := restoreRecords(state, users); err != nil {
 		return fmt.Errorf("导入用户失败: %w", err)
 	}
 	state.result.Imported["users"] = len(users)
@@ -775,7 +789,7 @@ func importUserPasskeys(state *databaseMigrationState) error {
 	if err := state.source.Find(&passkeys).Error; err != nil {
 		return fmt.Errorf("读取源通行密钥失败: %w", err)
 	}
-	if err := insertRecords(state.tx, passkeys); err != nil {
+	if err := restoreRecords(state, passkeys); err != nil {
 		return fmt.Errorf("导入通行密钥失败: %w", err)
 	}
 	state.result.Imported["user_passkeys"] = len(passkeys)
@@ -897,7 +911,7 @@ func importWebhooks(state *databaseMigrationState) error {
 		normalizeOptionalTimePtr(&webhooks[i].LastTestAt)
 	}
 
-	if err := insertRecords(state.tx, webhooks); err != nil {
+	if err := restoreRecords(state, webhooks); err != nil {
 		return fmt.Errorf("导入 Webhook 失败: %w", err)
 	}
 	state.result.Imported["webhooks"] = len(webhooks)
@@ -912,7 +926,7 @@ func importScripts(state *databaseMigrationState) error {
 	if err := state.source.Find(&scripts).Error; err != nil {
 		return fmt.Errorf("读取源脚本失败: %w", err)
 	}
-	if err := insertRecords(state.tx, scripts); err != nil {
+	if err := restoreRecords(state, scripts); err != nil {
 		return fmt.Errorf("导入脚本失败: %w", err)
 	}
 	state.result.Imported["scripts"] = len(scripts)
@@ -942,7 +956,7 @@ func importTemplates(state *databaseMigrationState) error {
 		}
 	}
 
-	if err := insertRecords(state.tx, templates); err != nil {
+	if err := restoreRecords(state, templates); err != nil {
 		return fmt.Errorf("导入模板元数据失败: %w", err)
 	}
 	state.result.Imported["templates"] = len(templates)
@@ -972,7 +986,7 @@ func importNodes(state *databaseMigrationState, ctx context.Context) error {
 		}
 	}
 
-	if err := insertRecords(state.tx, nodes); err != nil {
+	if err := restoreRecords(state, nodes); err != nil {
 		return fmt.Errorf("导入节点失败: %w", err)
 	}
 	state.result.Imported["nodes"] = len(nodes)
@@ -987,7 +1001,7 @@ func importSubscriptions(state *databaseMigrationState) error {
 	if err := state.source.Unscoped().Find(&subs).Error; err != nil {
 		return fmt.Errorf("读取源订阅失败: %w", err)
 	}
-	if err := insertRecords(state.tx, subs); err != nil {
+	if err := restoreRecords(state, subs); err != nil {
 		return fmt.Errorf("导入订阅失败: %w", err)
 	}
 	state.importedSubs = subs
@@ -1011,7 +1025,7 @@ func importSubscriptionGroups(state *databaseMigrationState) error {
 			return fmt.Errorf("分组名称 %q 长度超过 191，无法迁移", group.GroupName)
 		}
 	}
-	if err := insertRecords(state.tx, groups); err != nil {
+	if err := restoreRecords(state, groups); err != nil {
 		return fmt.Errorf("导入订阅分组失败: %w", err)
 	}
 	state.result.Imported["subcription_groups"] = len(groups)
@@ -1026,7 +1040,7 @@ func importSubscriptionAirports(state *databaseMigrationState) error {
 	if err := state.source.Find(&records).Error; err != nil {
 		return fmt.Errorf("读取源订阅机场关联失败: %w", err)
 	}
-	if err := insertRecords(state.tx, records); err != nil {
+	if err := restoreRecords(state, records); err != nil {
 		return fmt.Errorf("导入订阅机场关联失败: %w", err)
 	}
 	state.result.Imported["subcription_airports"] = len(records)
@@ -1041,7 +1055,7 @@ func importSubscriptionScripts(state *databaseMigrationState) error {
 	if err := state.source.Find(&records).Error; err != nil {
 		return fmt.Errorf("读取源订阅脚本关联失败: %w", err)
 	}
-	if err := insertRecords(state.tx, records); err != nil {
+	if err := restoreRecords(state, records); err != nil {
 		return fmt.Errorf("导入订阅脚本关联失败: %w", err)
 	}
 	state.result.Imported["subcription_scripts"] = len(records)
@@ -1093,7 +1107,7 @@ func importSubscriptionNodes(state *databaseMigrationState) error {
 		return nil
 	}
 
-	if err := insertRecords(state.tx, records); err != nil {
+	if err := restoreRecords(state, records); err != nil {
 		return fmt.Errorf("导入订阅节点关联失败: %w", err)
 	}
 	state.result.Imported["subcription_nodes"] = len(records)
@@ -1108,7 +1122,7 @@ func importTags(state *databaseMigrationState) error {
 	if err := state.source.Find(&tags).Error; err != nil {
 		return fmt.Errorf("读取源标签失败: %w", err)
 	}
-	if err := insertRecords(state.tx, tags); err != nil {
+	if err := restoreRecords(state, tags); err != nil {
 		return fmt.Errorf("导入标签失败: %w", err)
 	}
 	state.result.Imported["tags"] = len(tags)
@@ -1123,7 +1137,7 @@ func importTagRules(state *databaseMigrationState) error {
 	if err := state.source.Find(&rules).Error; err != nil {
 		return fmt.Errorf("读取源标签规则失败: %w", err)
 	}
-	if err := insertRecords(state.tx, rules); err != nil {
+	if err := restoreRecords(state, rules); err != nil {
 		return fmt.Errorf("导入标签规则失败: %w", err)
 	}
 	state.result.Imported["tag_rules"] = len(rules)
@@ -1141,7 +1155,7 @@ func importAccessKeys(state *databaseMigrationState) error {
 	if err := state.source.Find(&keys).Error; err != nil {
 		return fmt.Errorf("读取源 AccessKey 失败: %w", err)
 	}
-	if err := insertRecords(state.tx, keys); err != nil {
+	if err := restoreRecords(state, keys); err != nil {
 		return fmt.Errorf("导入 AccessKey 失败: %w", err)
 	}
 	if len(keys) > 0 {
@@ -1199,7 +1213,7 @@ func importSubscriptionShares(state *databaseMigrationState) error {
 		}
 	}
 
-	if err := insertRecords(state.tx, shares); err != nil {
+	if err := restoreRecords(state, shares); err != nil {
 		return fmt.Errorf("导入分享链接失败: %w", err)
 	}
 	for _, share := range shares {
@@ -1230,7 +1244,7 @@ func importShareDevices(state *databaseMigrationState) error {
 	if skipped := len(devices) - len(filtered); skipped > 0 {
 		state.result.Warnings = append(state.result.Warnings, fmt.Sprintf("有 %d 条设备记录因引用不存在的分享链接而被跳过", skipped))
 	}
-	if err := insertRecords(state.tx, filtered); err != nil {
+	if err := restoreRecords(state, filtered); err != nil {
 		return fmt.Errorf("导入分享设备失败: %w", err)
 	}
 	state.result.Imported["share_devices"] = len(filtered)
@@ -1270,7 +1284,7 @@ func importSubLogs(state *databaseMigrationState) error {
 	if normalizedShareRefs > 0 {
 		state.result.Warnings = append(state.result.Warnings, fmt.Sprintf("有 %d 条访问日志因引用不存在的分享链接而被重置为订阅级日志", normalizedShareRefs))
 	}
-	if err := insertRecords(state.tx, filteredLogs); err != nil {
+	if err := restoreRecords(state, filteredLogs); err != nil {
 		return fmt.Errorf("导入访问日志失败: %w", err)
 	}
 	state.result.Imported["sub_logs"] = len(filteredLogs)
@@ -1285,7 +1299,7 @@ func importSubscriptionChainRules(state *databaseMigrationState) error {
 	if err := state.source.Find(&rules).Error; err != nil {
 		return fmt.Errorf("读取源链式代理规则失败: %w", err)
 	}
-	if err := insertRecords(state.tx, rules); err != nil {
+	if err := restoreRecords(state, rules); err != nil {
 		return fmt.Errorf("导入链式代理规则失败: %w", err)
 	}
 	state.result.Imported["subscription_chain_rules"] = len(rules)
@@ -1333,7 +1347,7 @@ func importAirports(state *databaseMigrationState) error {
 		normalizeOptionalTimePtr(&airports[i].NextRunTime)
 	}
 
-	if err := insertRecords(state.tx, airports); err != nil {
+	if err := restoreRecords(state, airports); err != nil {
 		return fmt.Errorf("导入机场失败: %w", err)
 	}
 	state.result.Imported["airports"] = len(airports)
@@ -1348,7 +1362,7 @@ func importGroupAirportSorts(state *databaseMigrationState) error {
 	if err := state.source.Find(&records).Error; err != nil {
 		return fmt.Errorf("读取源分组机场排序失败: %w", err)
 	}
-	if err := insertRecords(state.tx, records); err != nil {
+	if err := restoreRecords(state, records); err != nil {
 		return fmt.Errorf("导入分组机场排序失败: %w", err)
 	}
 	state.result.Imported["group_airport_sorts"] = len(records)
@@ -1380,7 +1394,7 @@ func importNodeCheckProfiles(state *databaseMigrationState) error {
 		normalizeOptionalTimePtr(&profiles[i].NextRunTime)
 	}
 
-	if err := insertRecords(state.tx, profiles); err != nil {
+	if err := restoreRecords(state, profiles); err != nil {
 		return fmt.Errorf("导入节点检测策略失败: %w", err)
 	}
 	state.result.Imported["node_check_profiles"] = len(profiles)
@@ -1390,7 +1404,7 @@ func importNodeCheckProfiles(state *databaseMigrationState) error {
 		if err := state.source.Find(&jobs).Error; err != nil {
 			return err
 		}
-		if err := insertRecords(state.tx, jobs); err != nil {
+		if err := restoreRecords(state, jobs); err != nil {
 			return err
 		}
 		state.result.Imported["node_check_jobs"] = len(jobs)
@@ -1407,7 +1421,7 @@ func importRuleProviders(state *databaseMigrationState) error {
 	if err := state.source.Find(&providers).Error; err != nil {
 		return fmt.Errorf("读取源规则集失败: %w", err)
 	}
-	if err := insertRecords(state.tx, providers); err != nil {
+	if err := restoreRecords(state, providers); err != nil {
 		return fmt.Errorf("导入规则集失败: %w", err)
 	}
 	state.result.Imported["rule_providers"] = len(providers)
@@ -1426,10 +1440,76 @@ func importHosts(state *databaseMigrationState) error {
 		normalizeOptionalTimePtr(&hosts[i].ExpireAt)
 	}
 	hosts = models.NormalizeHostsForStorage(hosts)
-	if err := insertRecords(state.tx, hosts); err != nil {
+	if err := restoreRecords(state, hosts); err != nil {
 		return fmt.Errorf("导入 Host 失败: %w", err)
 	}
 	state.result.Imported["hosts"] = len(hosts)
+	return nil
+}
+
+// Struct inserts replace false, 0 and "" with model defaults even with SkipHooks.
+// Bind explicit values for affected tables. Legacy snapshots without the column
+// still need the default, as do records synthesized during migration.
+func restoreRecords[T any](state *databaseMigrationState, records []T) error {
+	if len(records) == 0 {
+		return nil
+	}
+	tx := state.tx
+	stmt := &gorm.Statement{DB: tx}
+	if err := stmt.Parse(new(T)); err != nil {
+		return err
+	}
+	missing := make(map[string]bool)
+	for _, name := range stmt.Schema.DBNames {
+		field := stmt.Schema.FieldsByDBName[name]
+		if v := field.DefaultValueInterface; v != nil && !reflect.ValueOf(v).IsZero() {
+			missing[name] = true
+		}
+	}
+	if len(missing) == 0 {
+		return insertRecords(tx, records)
+	}
+	// Both SQLite archives and decoded SQL use a SQLite migration source.
+	var columns []string
+	if err := state.source.Raw("SELECT name FROM pragma_table_info(?)", stmt.Schema.Table).Scan(&columns).Error; err != nil {
+		return err
+	}
+	if len(columns) == 0 {
+		return insertRecords(tx, records)
+	}
+	for _, name := range columns {
+		delete(missing, name)
+	}
+	for len(records) > 0 {
+		n := min(len(records), database.BatchSize)
+		rows := make([]map[string]any, n)
+		for i := range rows {
+			record := reflect.ValueOf(&records[i])
+			row := make(map[string]any, len(stmt.Schema.DBNames))
+			for _, name := range stmt.Schema.DBNames {
+				field := stmt.Schema.FieldsByDBName[name]
+				if !field.Creatable {
+					continue
+				}
+				value, zero := field.ValueOf(tx.Statement.Context, record)
+				if zero && field.AutoIncrement {
+					continue
+				}
+				if zero && missing[name] {
+					value = field.DefaultValueInterface
+				}
+				if zero && (field.AutoCreateTime != 0 || field.AutoUpdateTime != 0) {
+					value = tx.NowFunc()
+				}
+				row[name] = value
+			}
+			rows[i] = row
+		}
+		if err := tx.Table(stmt.Schema.Table).Create(&rows).Error; err != nil {
+			return err
+		}
+		records = records[n:]
+	}
 	return nil
 }
 
@@ -1741,6 +1821,7 @@ func reseedPostgresSequences(tx *gorm.DB) error {
 func sequenceTables(tx *gorm.DB) []string {
 	modelsWithSequence := []any{
 		&models.User{},
+		&models.UserPasskey{},
 		&models.Subcription{},
 		&models.Node{},
 		&models.SubLogs{},

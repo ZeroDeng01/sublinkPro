@@ -11,7 +11,6 @@ import (
 	"sync"
 
 	"sublink/config"
-	"sublink/database"
 	"sublink/models"
 )
 
@@ -129,9 +128,6 @@ func checkLocalBackupDirectory(dir string) error {
 }
 
 func CreateLocalBackup(ctx context.Context) (RemoteFile, error) {
-	if !database.IsSQLite() {
-		return RemoteFile{}, errors.New("本地系统备份当前仅支持 SQLite 数据库")
-	}
 	if !localBackupMu.TryLock() {
 		return RemoteFile{}, errors.New("本地备份正在运行，请稍后再试")
 	}

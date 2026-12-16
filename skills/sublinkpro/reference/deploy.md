@@ -221,6 +221,8 @@ file: `config.example.yaml` in the repo root — point power users there.
 | `SUBLINK_API_ENCRYPTION_KEY` | _(auto-generated)_ | API-Key encryption key. **Must match** across instances or existing API keys break. |
 | `SUBLINK_MFA_RESET_SECRET` | _(auto-generated)_ | Secret for the MFA emergency-reset flow. |
 
+Docker images include `mariadb-dump` for MySQL system backups and `pg_dump` for PostgreSQL table definitions. On binary deployments, install a compatible `mysqldump` or `mariadb-dump` for MySQL, or a `pg_dump` major version at least as new as the PostgreSQL server. Add the tool to the service PATH.
+
 DSN examples:
 
 ```text

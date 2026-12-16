@@ -148,7 +148,7 @@ dsn: postgres://user:pass@postgres:5432/sublink?sslmode=disable
 
 ## 从 SQLite 迁移到 MySQL / PostgreSQL
 
-如果您的旧实例一直使用 SQLite，现在希望迁移到 MySQL 或 PostgreSQL，建议使用内置的“数据库迁移”功能。
+如果您的旧实例一直使用 SQLite，现在希望迁移到 MySQL 或 PostgreSQL，建议使用内置的“数据库迁移”功能。该功能也支持从 MySQL 或 PostgreSQL 实例导出的[系统备份 ZIP](features/backup.zh-CN.md)。
 
 ### 迁移前准备
 

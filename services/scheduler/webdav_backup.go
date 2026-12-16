@@ -5,7 +5,6 @@ import (
 	"errors"
 	"sync"
 
-	"sublink/database"
 	"sublink/models"
 	backupservice "sublink/services/backup"
 	"sublink/utils"
@@ -62,11 +61,6 @@ func ExecuteWebDAVBackupTask(trigger models.TaskTrigger) {
 		return
 	}
 	defer webdavBackupMu.Unlock()
-
-	if !database.IsSQLite() {
-		utils.Warn("WebDAV 定时备份已跳过：当前数据库不是 SQLite")
-		return
-	}
 
 	cfg, err := backupservice.LoadConfig()
 	if err != nil {

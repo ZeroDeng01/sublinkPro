@@ -108,7 +108,7 @@ func TestGetWebDAVBackupSettingsDoesNotExposePassword(t *testing.T) {
 	}
 }
 
-func TestUploadWebDAVBackupRejectsNonSQLiteDatabase(t *testing.T) {
+func TestUploadWebDAVBackupValidatesConfigOnPostgres(t *testing.T) {
 	setupBackupAPITestDB(t)
 	database.Dialect = database.DialectPostgres
 	recorder := performBackupRequest(t, "admin", UploadWebDAVBackup)
@@ -116,7 +116,7 @@ func TestUploadWebDAVBackupRejectsNonSQLiteDatabase(t *testing.T) {
 	if response.Code != 500 {
 		t.Fatalf("body code = %d, want 500", response.Code)
 	}
-	if !strings.Contains(recorder.Body.String(), "settings.backup.api.sqliteOnly") {
+	if !strings.Contains(recorder.Body.String(), "settings.backup.api.uploadFailed") {
 		t.Fatalf("unexpected response: %s", recorder.Body.String())
 	}
 }

@@ -33,7 +33,7 @@ func ImportDatabaseMigration(c *gin.Context) {
 
 	uploadedFile, err := c.FormFile("file")
 	if err != nil {
-		utils.FailWithMsg(c, "请上传 SQLite 数据库文件或 backup.zip")
+		utils.FailWithMsg(c, "请上传 SQLite 数据库文件或系统备份 ZIP")
 		return
 	}
 

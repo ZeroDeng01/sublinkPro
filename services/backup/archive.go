@@ -1,6 +1,7 @@
 package backup
 
 import (
+	"archive/zip"
 	"context"
 	"fmt"
 	"io"
@@ -8,8 +9,6 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
-
-	"archive/zip"
 
 	"sublink/config"
 	"sublink/database"
@@ -19,8 +18,8 @@ const (
 	MaxBackupArchiveBytes   = int64(1 << 30)
 	backupArchivePrefix     = "sublink-pro-backup-"
 	backupArchiveTimeLayout = "20060102-150405.000000000"
-	// SQLiteBackupMarker records the active database path relative to db/.
-	SQLiteBackupMarker = ".sublink-backup-db"
+	// DatabaseBackupMarker records the database export path relative to db/.
+	DatabaseBackupMarker = ".sublink-backup-db"
 )
 
 // Archive describes a generated SublinkPro backup archive.
@@ -50,6 +49,54 @@ type archiveFolder struct {
 	zipName    string
 }
 
+type archiveSnapshot struct {
+	path           string // private temporary database export
+	relative       string // archive path under db/
+	sqliteRelative string // live or stale SQLite database to exclude with its sidecars
+}
+
+func (snapshot *archiveSnapshot) replaces(relative string) bool {
+	if relative == DatabaseBackupMarker || relative == snapshot.relative {
+		return true
+	}
+	for _, suffix := range []string{"", "-wal", "-shm", "-journal"} {
+		if relative == snapshot.sqliteRelative+suffix {
+			return true
+		}
+	}
+	return false
+}
+
+func (snapshot *archiveSnapshot) write(ctx context.Context, writer *zip.Writer) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	info, err := os.Stat(snapshot.path)
+	if err != nil {
+		return err
+	}
+	header, err := zip.FileInfoHeader(info)
+	if err != nil {
+		return err
+	}
+	header.Name = "db/" + filepath.ToSlash(snapshot.relative)
+	header.Method = zip.Deflate
+	header.SetMode(0o600)
+	entry, err := writer.CreateHeader(header)
+	if err != nil {
+		return err
+	}
+	if err := copyArchiveFile(entry, snapshot.path); err != nil {
+		return err
+	}
+	marker, err := writer.Create("db/" + DatabaseBackupMarker)
+	if err != nil {
+		return err
+	}
+	_, err = io.WriteString(marker, filepath.ToSlash(snapshot.relative))
+	return err
+}
+
 // CreateArchiveFile creates a temporary backup ZIP containing db/ and template/.
 // The caller owns Archive.Path and must remove it after use.
 func CreateArchiveFile(ctx context.Context) (Archive, error) {
@@ -77,14 +124,27 @@ func createArchiveFile(ctx context.Context, checkRestoreLimits bool) (Archive, e
 		{sourcePath: templatePath, zipName: "template"},
 	}
 
-	var snapshot *sqliteArchiveSnapshot
-	if database.IsSQLite() && database.DB != nil {
-		snapshot, err = createSQLiteArchiveSnapshot(ctx, folders[0].sourcePath)
-		if err != nil {
-			cleanup()
-			return Archive{}, err
-		}
-		defer func() { _ = os.RemoveAll(filepath.Dir(snapshot.path)) }()
+	dir, err := os.MkdirTemp("", "sublink-snapshot-*")
+	if err != nil {
+		cleanup()
+		return Archive{}, err
+	}
+	defer func() { _ = os.RemoveAll(dir) }()
+	var snapshot *archiveSnapshot
+	switch {
+	case database.DB == nil:
+		err = fmt.Errorf("数据库未初始化，无法备份")
+	case database.IsSQLite():
+		snapshot, err = createSQLiteArchiveSnapshot(ctx, folders[0].sourcePath, dir)
+	case database.IsMySQL(), database.IsPostgres():
+		snapshot, err = createServerSnapshot(ctx, dir)
+		checkRestoreLimits = true
+	default:
+		err = fmt.Errorf("不支持的备份数据库类型")
+	}
+	if err != nil {
+		cleanup()
+		return Archive{}, err
 	}
 
 	limited := &archiveSizeWriter{Writer: tmpFile, Max: MaxBackupArchiveBytes}
@@ -168,7 +228,7 @@ func (writer *archiveSizeWriter) Write(data []byte) (int, error) {
 	return written, err
 }
 
-func writeArchive(ctx context.Context, dst io.Writer, folders []archiveFolder, snapshot *sqliteArchiveSnapshot) error {
+func writeArchive(ctx context.Context, dst io.Writer, folders []archiveFolder, snapshot *archiveSnapshot) error {
 	zipWriter := zip.NewWriter(dst)
 	closed := false
 	defer func() {
@@ -194,7 +254,7 @@ func writeArchive(ctx context.Context, dst io.Writer, folders []archiveFolder, s
 	return nil
 }
 
-func addFolder(ctx context.Context, zipWriter *zip.Writer, folder archiveFolder, snapshot *sqliteArchiveSnapshot) error {
+func addFolder(ctx context.Context, zipWriter *zip.Writer, folder archiveFolder, snapshot *archiveSnapshot) error {
 	var backupRelative string
 	if folder.zipName == "db" {
 		dbDir, err := filepath.Abs(folder.sourcePath)
@@ -229,7 +289,7 @@ func addFolder(ctx context.Context, zipWriter *zip.Writer, folder archiveFolder,
 		}
 		if folder.zipName == "db" && snapshot != nil && snapshot.replaces(relPath) {
 			if info.IsDir() {
-				return fmt.Errorf("SQLite 备份文件路径与数据目录冲突: %s", relPath)
+				return fmt.Errorf("数据库备份文件路径与数据目录冲突: %s", relPath)
 			}
 			return nil
 		}

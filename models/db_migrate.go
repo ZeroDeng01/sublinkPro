@@ -216,24 +216,13 @@ func upgradeMieruNodeLinks(db *gorm.DB) error {
 	})
 }
 
-// RunMigrations 执行所有数据库迁移
-// 此函数必须在 database.Init() 之后调用
-func RunMigrations() error {
-	db := database.DB
-	if db == nil {
-		return fmt.Errorf("数据库未初始化，无法执行迁移")
-	}
+type baseTable struct {
+	name  string
+	model any
+}
 
-	// 检查是否已经初始化
-	if database.IsInitialized {
-		utils.Info("数据库已经初始化，无需重复初始化")
-		return nil
-	}
-
-	baseTables := []struct {
-		name  string
-		model any
-	}{
+func baseTables() []baseTable {
+	return []baseTable{
 		{name: "User", model: &User{}},
 		{name: "MFALoginChallenge", model: &MFALoginChallenge{}},
 		{name: "UserPasskey", model: &UserPasskey{}},
@@ -264,8 +253,33 @@ func RunMigrations() error {
 		{name: "CountryRule", model: &CountryRule{}},
 		{name: "RuleProvider", model: &RuleProvider{}},
 	}
+}
 
-	for _, table := range baseTables {
+// SnapshotModels lists application tables, including the join table and migration history.
+func SnapshotModels() []any {
+	tables := baseTables()
+	models := make([]any, 0, len(tables)+2)
+	for _, table := range tables {
+		models = append(models, table.model)
+	}
+	return append(models, &SubcriptionNode{}, &database.Migration{})
+}
+
+// RunMigrations 执行所有数据库迁移
+// 此函数必须在 database.Init() 之后调用
+func RunMigrations() error {
+	db := database.DB
+	if db == nil {
+		return fmt.Errorf("数据库未初始化，无法执行迁移")
+	}
+
+	// 检查是否已经初始化
+	if database.IsInitialized {
+		utils.Info("数据库已经初始化，无需重复初始化")
+		return nil
+	}
+
+	for _, table := range baseTables() {
 		if err := db.AutoMigrate(table.model); err != nil {
 			utils.Error("基础数据表%s迁移失败: %v", table.name, err)
 			return fmt.Errorf("基础数据表%s迁移失败: %w", table.name, err)

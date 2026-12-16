@@ -23,6 +23,7 @@ func TestCreateArchiveFileSnapshotsCommittedSQLiteWAL(t *testing.T) {
 		archiveName string
 	}{
 		{name: "default", sourceName: "sublink.db", archiveName: "sublink.db"},
+		{name: "SQLite named like a server dump", sourceName: "mysql.sql", archiveName: "mysql.sql"},
 		{name: "nested custom path", sourceName: "custom/active", archiveName: "custom/active"},
 		{name: "external custom path", external: true, sourceName: "actual.sqlite", archiveName: "sublink.db"},
 	} {
@@ -78,7 +79,7 @@ func TestCreateArchiveFileSnapshotsCommittedSQLiteWAL(t *testing.T) {
 				"CREATE TABLE items (id INTEGER PRIMARY KEY, value TEXT)",
 				"INSERT INTO items VALUES (1, 'from WAL')",
 			} {
-				if _, err := sqlDB.Exec(query); err != nil {
+				if _, err := sqlDB.ExecContext(t.Context(), query); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -113,8 +114,8 @@ func TestCreateArchiveFileSnapshotsCommittedSQLiteWAL(t *testing.T) {
 				}
 				entries[file.Name] = content
 			}
-			if string(entries["db/"+SQLiteBackupMarker]) != tc.archiveName {
-				t.Fatalf("invalid SQLite snapshot marker: %q", entries["db/"+SQLiteBackupMarker])
+			if string(entries["db/"+DatabaseBackupMarker]) != tc.archiveName {
+				t.Fatalf("invalid SQLite snapshot marker: %q", entries["db/"+DatabaseBackupMarker])
 			}
 			if string(entries["db/other.db"]) != "unrelated" || string(entries["template/custom.yaml"]) != "rules" {
 				t.Fatal("other data or templates were lost")

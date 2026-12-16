@@ -1333,18 +1333,18 @@
       }
     },
     "databaseMigration": {
-      "title": "SQLite 数据迁移",
-      "subheader": "上传旧实例的 backup.zip 或 SQLite 数据库文件，导入到当前实例",
+      "title": "数据库迁移",
+      "subheader": "将系统备份 ZIP 或 SQLite 数据库文件导入当前实例",
       "alerts": {
-        "overwrite": "本操作会覆盖当前实例的业务数据。建议只在新部署的 MySQL / PostgreSQL 实例首次迁移时使用，并先自行备份当前实例。",
-        "recommendBackup": "推荐上传旧 SQLite 实例导出的 <strong>backup.zip</strong>。直接上传 <strong>.db</strong> 只会迁移数据库记录，不会恢复模板目录。",
+        "overwrite": "导入会覆盖当前实例的业务数据。建议迁移到新部署的空库，操作前请先备份当前实例。",
+        "recommendBackup": "推荐上传 SQLite、MySQL 或 PostgreSQL 实例导出的<strong>系统备份 ZIP</strong>。直接上传 <strong>.db</strong> 只会迁移数据库记录，不会恢复模板目录。",
         "exportGuide": "旧实例导出备份方式：登录旧实例后台后，点击右上角头像菜单中的 <strong>系统备份</strong>，然后在本地备份区域选择 <strong>即时生成并下载系统备份</strong>。该压缩包会包含 <strong>db</strong> 和 <strong>template</strong> 目录，适合作为迁移源文件。"
       },
       "warnings": {
         "title": "最近一次迁移包含 {{count}} 条警告",
         "helper": "这些警告也可在任务中心的“数据库迁移”任务详情中查看。"
       },
-      "fileSupport": "支持 `backup.zip`、`.db`、`.sqlite`、`.sqlite3`",
+      "fileSupport": "支持 `.zip`、`.db`、`.sqlite`、`.sqlite3`",
       "options": {
         "accessKeys": "迁移 AccessKey",
         "accessKeysHelper": "如果旧 API Key 迁移后无法使用，请确认当前实例的 API 加密密钥与旧实例一致，或在迁移后重新生成。",
@@ -1362,7 +1362,7 @@
         "completedWithWarnings": "迁移完成，但有 {{count}} 条警告。请重启项目实例后重新登录并检查数据",
         "completed": "迁移完成，请重启项目实例后重新登录并检查数据",
         "taskFailed": "迁移任务失败，请到任务中心查看详情",
-        "fileRequired": "请先选择 backup.zip 或 SQLite 数据库文件",
+        "fileRequired": "请先选择系统备份 ZIP 或 SQLite 数据库文件",
         "confirmRequired": "请先确认本次导入会覆盖当前实例数据",
         "started": "迁移任务已启动，可在右下角进度面板或任务中心查看进度",
         "startFailed": "启动迁移任务失败"
@@ -1549,7 +1549,7 @@
         "title": "系统备份 · 本地",
         "subheader": "即时下载系统备份，或在服务器备份目录保留历史备份（默认与 db 同级的 backups/）。",
         "sensitive": "备份包含敏感数据，请妥善保管下载的文件。",
-        "scheduleHelper": "按 Cron 表达式自动生成系统备份并保存在服务器本地，仅支持 SQLite。",
+        "scheduleHelper": "按 Cron 表达式自动生成系统备份并保存在服务器本地。",
         "taskHistory": "新建备份（含即时下载）与定时备份的执行记录可在任务管理查看。",
         "create": "立即备份到服务器",
         "creating": "正在创建备份…",
@@ -1640,7 +1640,7 @@
         },
         "form": {
           "allowInsecureHttp": "允许不安全的 HTTP S3 连接",
-          "scheduleHelper": "按 Cron 表达式自动生成并上传系统备份，仅支持 SQLite。"
+          "scheduleHelper": "按 Cron 表达式自动生成并上传系统备份。"
         },
         "actions": {
           "upload": "立即备份到 S3"
@@ -1674,8 +1674,7 @@
         "listed": "备份列表已加载",
         "downloadFailed": "下载备份失败: {{message}}",
         "restoreFailed": "启动恢复失败: {{message}}",
-        "restoreStarted": "恢复任务已启动",
-        "sqliteOnly": "系统备份当前仅支持 SQLite 数据库"
+        "restoreStarted": "恢复任务已启动"
       },
       "title": "系统备份与 WebDAV",
       "subheader": "将系统备份上传到 WebDAV，并从远程备份恢复当前实例。",
@@ -1705,7 +1704,7 @@
         "allowInsecureHttp": "允许不安全的 HTTP WebDAV",
         "allowPrivateNetwork": "允许访问私有网络或本机地址",
         "scheduleEnabled": "启用定时备份",
-        "scheduleHelper": "按 Cron 表达式自动生成系统备份并上传到 WebDAV。当前仅 SQLite 部署支持定时备份。",
+        "scheduleHelper": "按 Cron 表达式自动生成系统备份并上传到 WebDAV。",
         "cronExpr": "备份计划"
       },
       "actions": {
@@ -1760,7 +1759,6 @@
         "testSucceeded": "WebDAV 连接测试成功",
         "testFailed": "WebDAV 连接测试失败: {{message}}",
         "archiveFailed": "创建系统备份失败: {{message}}",
-        "sqliteOnly": "WebDAV 系统备份当前仅支持 SQLite 数据库",
         "uploadSucceeded": "备份 {{name}} 已上传到 WebDAV",
         "uploadFailed": "上传 WebDAV 备份失败: {{message}}",
         "listed": "WebDAV 备份列表已加载",

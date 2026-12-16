@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"sublink/database"
 	"sublink/models"
 	"sublink/services"
 	backupservice "sublink/services/backup"
@@ -135,10 +134,6 @@ func TestWebDAVBackup(c *gin.Context) {
 
 func UploadWebDAVBackup(c *gin.Context) {
 	if !requireBackupAdmin(c) {
-		return
-	}
-	if !database.IsSQLite() {
-		utils.FailWithI18n(c, "WebDAV 系统备份当前仅支持 SQLite 数据库", "settings.backup.api.sqliteOnly", nil)
 		return
 	}
 	cfg, err := backupservice.LoadConfig()

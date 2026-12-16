@@ -133,15 +133,15 @@ SQLite is used by default. To switch to MySQL or PostgreSQL, set the database co
 
 If your earlier instance used SQLite and you now want to migrate to MySQL or PostgreSQL, use this flow:
 
-1. Sign in to the old SQLite instance, open **System Backup** from the avatar menu in the upper right, and export `backup.zip`.
+1. Sign in to the old SQLite instance, open **System Backup** from the avatar menu in the upper right, and download a system backup ZIP.
 2. Configure the `DSN` for MySQL or PostgreSQL in the new instance, and make sure the target database is a fresh empty database.
 3. Start the new instance and open `Settings -> Data Migration`.
-4. Upload the `backup.zip` exported from the old instance.
+4. Upload the system backup ZIP exported from the old instance.
 5. Choose whether to migrate `AccessKey` and subscription access logs, then start the migration.
 6. After migration completes, **manually restart the project instance**, then sign in again and check the data.
 
 > [!IMPORTANT]
-> Using `backup.zip` is recommended. Uploading a `.db` file directly migrates database records only and won't restore the template directory.
+> SQLite, MySQL and PostgreSQL instances can all export and import [system backup ZIPs](docs/user/features/backup.md). Uploading a `.db` file directly migrates database records only and won't restore the template directory.
 
 > [!NOTE]
 > If you migrate `AccessKey`, make sure both old and new instances use the same `API encryption key`; otherwise old API Keys may no longer work.

@@ -12,7 +12,7 @@ WORKDIR /app
 ENV GIN_MODE=release
 
 # Install dependencies and cloudflared
-RUN apk add --no-cache tzdata ca-certificates curl && \
+RUN apk add --no-cache tzdata ca-certificates curl postgresql-client mariadb-client mariadb-connector-c && \
     cp /usr/share/zoneinfo/Asia/Shanghai /etc/localtime && \
     echo "Asia/Shanghai" > /etc/timezone && \
     arch="${TARGETARCH:-$(uname -m)}" && \

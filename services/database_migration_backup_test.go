@@ -447,7 +447,7 @@ func openShareRestoreSource(t *testing.T, sourcePath, format string) *gorm.DB {
 		if err != nil {
 			t.Fatal(err)
 		}
-		sourcePath, err = findSQLiteDatabaseFile(filepath.Join(extracted, "db"))
+		sourcePath, err = findBackupDatabaseFile(filepath.Join(extracted, "db"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -558,7 +558,7 @@ func TestDatabaseMigrationKeepsTargetSocks5Configuration(t *testing.T) {
 	}
 }
 
-func TestFindSQLiteDatabaseFilePrefersSnapshotMarker(t *testing.T) {
+func TestFindBackupDatabaseFilePrefersSnapshotMarker(t *testing.T) {
 	dir := t.TempDir()
 	old := filepath.Join(dir, "a-legacy.db")
 	active := filepath.Join(dir, "active-data")
@@ -567,20 +567,108 @@ func TestFindSQLiteDatabaseFilePrefersSnapshotMarker(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if got, err := findSQLiteDatabaseFile(dir); err != nil || got != old {
+	if got, err := findBackupDatabaseFile(dir); err != nil || got != old {
 		t.Fatalf("legacy archive: %q, %v", got, err)
 	}
-	marker := filepath.Join(dir, backupservice.SQLiteBackupMarker)
+	marker := filepath.Join(dir, backupservice.DatabaseBackupMarker)
 	if err := os.WriteFile(marker, []byte("active-data"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := findSQLiteDatabaseFile(dir); err != nil || got != active {
+	if got, err := findBackupDatabaseFile(dir); err != nil || got != active {
 		t.Fatalf("marked archive: %q, %v", got, err)
 	}
 	if err := os.WriteFile(marker, []byte("missing.db"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := findSQLiteDatabaseFile(dir); err == nil {
+	if _, err := findBackupDatabaseFile(dir); err == nil {
 		t.Fatal("invalid marker must not silently select an unrelated database")
+	}
+}
+
+func TestDatabaseMigrationReadsSQLBackupVersions(t *testing.T) {
+	const row = `INSERT INTO "tag_rules" ("id", "name", "enabled") VALUES (31, convert_from(decode('e7a681e794a8e8a784e58899','hex'),'UTF8'), FALSE);`
+	versions := map[string]string{
+		"v1": "-- SublinkPro data backup v1 postgres\nBEGIN;\n" + row + "\nCOMMIT;\n",
+		"v2": "-- SublinkPro data backup v2 postgres\nCREATE TABLE unrelated (id int);\n-- SublinkPro application data begin\n" + row + "\n-- SublinkPro application data end\n-- SublinkPro backup end\n",
+	}
+	for version, sql := range versions {
+		t.Run(version, func(t *testing.T) {
+			t.Setenv("SUBLINK_DB_PATH", t.TempDir())
+			archivePath := filepath.Join(t.TempDir(), "backup.zip")
+			archive, err := os.Create(archivePath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			writer := zip.NewWriter(archive)
+			for name, value := range map[string]string{
+				"db/" + backupservice.DatabaseBackupMarker: "postgresql.sql",
+				"db/postgresql.sql":                        sql,
+				"db/sublink.db":                            "stale",
+			} {
+				file, err := writer.Create(name)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err = io.WriteString(file, value); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := writer.Close(); err != nil {
+				t.Fatal(err)
+			}
+			if err := archive.Close(); err != nil {
+				t.Fatal(err)
+			}
+			bundle, err := prepareDatabaseMigrationSource(t.Context(), archivePath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			snapshot, err := database.OpenMigrationSourceSQLite(bundle.DBPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer testutil.CloseDB(t, snapshot)
+			if snapshot.Migrator().HasTable("unrelated") {
+				t.Fatal("executed schema from uploaded ZIP")
+			}
+			target := testutil.OpenMemoryDB(t, "sql_archive_target")
+			defer testutil.CloseDB(t, target)
+			if err := target.AutoMigrate(&models.TagRule{}); err != nil {
+				t.Fatal(err)
+			}
+			state := &databaseMigrationState{source: snapshot, tx: target, result: &DatabaseMigrationResult{Imported: map[string]int{}}}
+			if err := importTagRules(state); err != nil {
+				t.Fatal(err)
+			}
+			var rule models.TagRule
+			if err := target.First(&rule, 31).Error; err != nil || rule.Enabled || rule.Name != "禁用规则" {
+				t.Fatalf("disabled rule changed on restore: %+v, %v", rule, err)
+			}
+
+		})
+	}
+}
+
+func TestMigrationUsesDefaultForMissingLegacyColumn(t *testing.T) {
+	source := testutil.OpenMemoryDB(t, "legacy_tag_rules")
+	target := testutil.OpenMemoryDB(t, "target_tag_rules")
+	defer testutil.CloseDB(t, source)
+	defer testutil.CloseDB(t, target)
+	if err := source.Exec("CREATE TABLE tag_rules (id INTEGER PRIMARY KEY, name TEXT)").Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := source.Exec("INSERT INTO tag_rules VALUES (1, 'legacy')").Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := target.AutoMigrate(&models.TagRule{}); err != nil {
+		t.Fatal(err)
+	}
+	state := &databaseMigrationState{source: source, tx: target, result: &DatabaseMigrationResult{Imported: map[string]int{}}}
+	if err := importTagRules(state); err != nil {
+		t.Fatal(err)
+	}
+	var rule models.TagRule
+	if err := target.First(&rule, 1).Error; err != nil || !rule.Enabled {
+		t.Fatalf("missing enabled column should default to true: %+v, %v", rule, err)
 	}
 }

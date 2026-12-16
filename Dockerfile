@@ -58,7 +58,7 @@ ENV GIN_MODE=release
 # SUBLINK_ADMIN_PASSWORD      - 初始管理员密码 (仅首次启动时生效)
 # SUBLINK_ADMIN_PASSWORD_REST - 重置管理员密码
 # 安装运行时依赖、cloudflared，并设置时区
-RUN apk add --no-cache tzdata ca-certificates curl && \
+RUN apk add --no-cache tzdata ca-certificates curl postgresql-client mariadb-client mariadb-connector-c && \
     cp /usr/share/zoneinfo/Asia/Shanghai /etc/localtime && \
     echo "Asia/Shanghai" > /etc/timezone && \
     arch="${TARGETARCH:-$(uname -m)}" && \

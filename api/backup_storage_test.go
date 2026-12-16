@@ -1,10 +1,14 @@
 package api
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -47,14 +51,78 @@ func TestRestoreLocalBackupRejectsMissingFile(t *testing.T) {
 	}
 }
 
-func TestStorageBackupCreationRequiresSQLite(t *testing.T) {
+func TestStorageBackupCreatesMatchingArchives(t *testing.T) {
 	setupBackupAPITestDB(t)
-	database.Dialect = database.DialectPostgres
-	for _, handler := range []gin.HandlerFunc{CreateLocalBackup, UploadS3Backup} {
-		recorder := performBackupRequest(t, "admin", handler)
-		if response := decodeAPIResponse(t, recorder); response.Code != 500 || !strings.Contains(recorder.Body.String(), "settings.backup.storageApi.sqliteOnly") {
-			t.Fatalf("expected SQLite-only failure, got %s", recorder.Body.String())
+	root := t.TempDir()
+	t.Chdir(root)
+	t.Setenv("SUBLINK_DB_PATH", filepath.Join(root, "db"))
+	for _, dir := range []string{"db", "template"} {
+		if err := os.Mkdir(dir, 0700); err != nil {
+			t.Fatal(err)
 		}
+	}
+	recorder := performBackupRequest(t, "admin", CreateLocalBackup)
+	if response := decodeAPIResponse(t, recorder); response.Code != 200 {
+		t.Fatalf("create local backup: %s", recorder.Body.String())
+	}
+	files, err := backupservice.ListLocalBackups()
+	if err != nil || len(files) != 1 {
+		t.Fatalf("local backups: %v, %v", files, err)
+	}
+	t.Setenv("SUBLINK_API_ENCRYPTION_KEY", "backup-test-key-0123456789abcdef0123456789")
+	remote := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == "MKCOL" {
+			w.WriteHeader(http.StatusCreated)
+			return
+		}
+		if r.Method != http.MethodPut || !strings.HasSuffix(r.URL.Path, ".zip") {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		checkBackupZIP(t, body)
+		w.WriteHeader(http.StatusCreated)
+	}))
+	defer remote.Close()
+	if err := backupservice.SaveConfig(backupservice.Config{
+		BaseURL: remote.URL, Username: "fixture", Password: "fixture", RemotePath: "backups",
+		AllowInsecureHTTP: true, AllowPrivateNetwork: true, TimeoutSeconds: 5,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := backupservice.SaveS3Config(backupservice.S3Config{
+		Endpoint: remote.URL, Bucket: "backups", AccessKeyID: "fixture", SecretAccessKey: "fixture",
+		PathStyle: true, AllowInsecureHTTP: true, AllowPrivateNetwork: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, handler := range []gin.HandlerFunc{UploadWebDAVBackup, UploadS3Backup} {
+		recorder = performBackupRequest(t, "admin", handler)
+		if response := decodeAPIResponse(t, recorder); response.Code != 200 {
+			t.Fatalf("upload backup: %s", recorder.Body.String())
+		}
+	}
+	checkBackupZIP(t, performBackupRequest(t, "admin", Backup).Body.Bytes())
+}
+
+func checkBackupZIP(t *testing.T, body []byte) {
+	t.Helper()
+	archive, err := zip.NewReader(bytes.NewReader(body), int64(len(body)))
+	if err != nil {
+		t.Errorf("invalid archive: %v", err)
+		return
+	}
+	for _, name := range []string{"db/sublink.db", "db/" + backupservice.DatabaseBackupMarker} {
+		file, err := archive.Open(name)
+		if err != nil {
+			t.Errorf("missing %s: %v", name, err)
+			continue
+		}
+		_ = file.Close()
 	}
 }
 

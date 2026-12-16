@@ -1333,18 +1333,18 @@
       }
     },
     "databaseMigration": {
-      "title": "SQLite Data Migration",
-      "subheader": "Upload a backup.zip or SQLite database file from an old instance and import it into this instance",
+      "title": "Database migration",
+      "subheader": "Import a system backup ZIP or SQLite database file into this instance",
       "alerts": {
-        "overwrite": "This operation overwrites business data in the current instance. Use it only for the first migration into a newly deployed MySQL / PostgreSQL instance, and back up the current instance first.",
-        "recommendBackup": "Uploading <strong>backup.zip</strong> exported from the old SQLite instance is recommended. Uploading a <strong>.db</strong> file directly migrates database records only and will not restore the template directory.",
+        "overwrite": "Importing overwrites business data in this instance. Use a fresh target database for migration and back up this instance first.",
+        "recommendBackup": "Use a <strong>system backup ZIP</strong> exported from a SQLite, MySQL or PostgreSQL instance. A standalone <strong>.db</strong> file restores database records only and excludes templates.",
         "exportGuide": "To export a backup from the old instance, sign in to the old admin UI, open <strong>System Backup</strong> from the avatar menu in the upper right, then select <strong>Download fresh system backup</strong> in the local backup section. The archive includes the <strong>db</strong> and <strong>template</strong> directories and is suitable as a migration source."
       },
       "warnings": {
         "title": "The latest migration contains {{count}} warnings",
         "helper": "These warnings are also available in the Database Migration task details in Task Center."
       },
-      "fileSupport": "Supports `backup.zip`, `.db`, `.sqlite`, `.sqlite3`",
+      "fileSupport": "Supports `.zip`, `.db`, `.sqlite`, `.sqlite3`",
       "options": {
         "accessKeys": "Migrate AccessKey",
         "accessKeysHelper": "If old API Keys do not work after migration, make sure the current instance uses the same API encryption key as the old instance, or regenerate them after migration.",
@@ -1362,7 +1362,7 @@
         "completedWithWarnings": "Migration completed with {{count}} warnings. Restart the project instance, sign in again, and check the data.",
         "completed": "Migration completed. Restart the project instance, sign in again, and check the data.",
         "taskFailed": "Migration task failed. Check Task Center for details.",
-        "fileRequired": "Choose a backup.zip or SQLite database file first",
+        "fileRequired": "Choose a system backup ZIP or SQLite database file first",
         "confirmRequired": "Confirm that this import will overwrite current instance data first",
         "started": "Migration task started. You can track progress in the lower-right progress panel or Task Center.",
         "startFailed": "Failed to start migration task"
@@ -1549,7 +1549,7 @@
         "title": "System backup · Local",
         "subheader": "Download a fresh system backup or keep backup history on the server (backups/ alongside db by default).",
         "sensitive": "Backups contain sensitive data. Keep downloaded files secure.",
-        "scheduleHelper": "Create backups on the server on a cron schedule (SQLite only).",
+        "scheduleHelper": "Create backups on the server on a cron schedule.",
         "taskHistory": "View records of newly created backups (including immediate downloads) and scheduled backups in Tasks.",
         "create": "Back up on server now",
         "creating": "Creating backup…",
@@ -1640,7 +1640,7 @@
         },
         "form": {
           "allowInsecureHttp": "Allow insecure HTTP S3 connections",
-          "scheduleHelper": "Create and upload system backups on a cron schedule (SQLite only)."
+          "scheduleHelper": "Create and upload system backups on a cron schedule."
         },
         "actions": {
           "upload": "Back up to S3 now"
@@ -1674,8 +1674,7 @@
         "listed": "Backup list loaded",
         "downloadFailed": "Could not download backup: {{message}}",
         "restoreFailed": "Could not start restore: {{message}}",
-        "restoreStarted": "Restore task started",
-        "sqliteOnly": "System backup currently supports SQLite only"
+        "restoreStarted": "Restore task started"
       },
       "title": "System Backup and WebDAV",
       "subheader": "Upload system backups to WebDAV and restore this instance from a remote backup.",
@@ -1705,7 +1704,7 @@
         "allowInsecureHttp": "Allow insecure HTTP WebDAV",
         "allowPrivateNetwork": "Allow private-network or local addresses",
         "scheduleEnabled": "Enable scheduled backup",
-        "scheduleHelper": "Automatically create a system backup and upload it to WebDAV on a cron schedule. Scheduled backups currently support SQLite deployments only.",
+        "scheduleHelper": "Automatically create a system backup and upload it to WebDAV on a cron schedule.",
         "cronExpr": "Backup schedule"
       },
       "actions": {
@@ -1760,7 +1759,6 @@
         "testSucceeded": "WebDAV connection test succeeded",
         "testFailed": "WebDAV connection test failed: {{message}}",
         "archiveFailed": "Failed to create system backup: {{message}}",
-        "sqliteOnly": "WebDAV system backup currently supports SQLite only",
         "uploadSucceeded": "Backup {{name}} uploaded to WebDAV",
         "uploadFailed": "Failed to upload WebDAV backup: {{message}}",
         "listed": "WebDAV backup list loaded",
