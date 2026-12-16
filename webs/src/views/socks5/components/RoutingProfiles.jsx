@@ -49,6 +49,7 @@ const emptyProfile = {
   candidateCountries: [],
   candidateTags: [],
   stickySessionEnabled: true,
+  stickySessionMode: 'profile_account',
   stickySessionTtlSeconds: 1800
 };
 
@@ -124,6 +125,7 @@ export default function RoutingProfiles({ showMessage, onChanged }) {
       candidateCountries: form.candidateCountries || [],
       candidateTags: form.candidateTags || [],
       stickySessionEnabled: Boolean(form.stickySessionEnabled),
+      stickySessionMode: form.stickySessionMode,
       stickySessionTtlSeconds: Number(form.stickySessionTtlSeconds) || 1800
     };
     try {
@@ -366,19 +368,36 @@ export default function RoutingProfiles({ showMessage, onChanged }) {
                     onChange={(event) => setForm((previous) => ({ ...previous, stickySessionEnabled: event.target.checked }))}
                   />
                 }
-                label={t('settings.socks5.profiles.sticky')}
+                label={t('settings.socks5.form.stickySessionEnabled')}
               />
-              <FormHelperText>{t('settings.socks5.profiles.stickyHelper')}</FormHelperText>
+              {form.selection === 'specific' && <FormHelperText>{t('settings.socks5.form.stickySessionSpecificHelper')}</FormHelperText>}
             </Box>
             {form.stickySessionEnabled && form.selection !== 'specific' && (
-              <TextField
-                fullWidth
-                type="number"
-                label={t('settings.socks5.form.stickySessionTtlSeconds')}
-                value={form.stickySessionTtlSeconds}
-                onChange={(event) => setForm((previous) => ({ ...previous, stickySessionTtlSeconds: event.target.value }))}
-                slotProps={{ htmlInput: { min: 60, max: 604800 } }}
-              />
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+                <TextField
+                  fullWidth
+                  select
+                  label={t('settings.socks5.form.stickySessionMode')}
+                  value={form.stickySessionMode}
+                  onChange={(event) => setForm((previous) => ({ ...previous, stickySessionMode: event.target.value }))}
+                  helperText={t(
+                    form.stickySessionMode === 'target_host'
+                      ? 'settings.socks5.form.stickySessionTargetHostHelper'
+                      : 'settings.socks5.profiles.stickyHelper'
+                  )}
+                >
+                  <MenuItem value="profile_account">{t('settings.socks5.profiles.stickyModeProfileAccount')}</MenuItem>
+                  <MenuItem value="target_host">{t('settings.socks5.form.stickySessionModeTargetHost')}</MenuItem>
+                </TextField>
+                <TextField
+                  fullWidth
+                  type="number"
+                  label={t('settings.socks5.form.stickySessionTtlSeconds')}
+                  value={form.stickySessionTtlSeconds}
+                  onChange={(event) => setForm((previous) => ({ ...previous, stickySessionTtlSeconds: event.target.value }))}
+                  slotProps={{ htmlInput: { min: 60, max: 604800 } }}
+                />
+              </Stack>
             )}
           </Stack>
         </DialogContent>

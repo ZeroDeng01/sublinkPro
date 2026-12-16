@@ -1,6 +1,9 @@
 package socks5
 
 import (
+	"context"
+	"net"
+	"strings"
 	"sync"
 	"time"
 
@@ -15,13 +18,47 @@ type stickySessionLease struct {
 }
 
 type stickySessionTable struct {
-	mu     sync.Mutex
-	leases map[string]stickySessionLease
-	now    func() time.Time
+	mu      sync.Mutex
+	leases  map[string]stickySessionLease
+	pending map[string]chan struct{}
+	now     func() time.Time
 }
 
 func newStickySessionTable() *stickySessionTable {
-	return &stickySessionTable{leases: make(map[string]stickySessionLease), now: time.Now}
+	return &stickySessionTable{leases: make(map[string]stickySessionLease), pending: make(map[string]chan struct{}), now: time.Now}
+}
+
+// awaitBinding lets one request choose the first node for a target. Requests
+// with an existing lease can dial in parallel, as can requests for other targets.
+func (t *stickySessionTable) awaitBinding(ctx context.Context, key string) (func(), error) {
+	for {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		t.mu.Lock()
+		if t.leases[key].expiresAt.After(t.now()) {
+			t.mu.Unlock()
+			return nil, nil
+		}
+		pending, exists := t.pending[key]
+		if !exists {
+			pending = make(chan struct{})
+			t.pending[key] = pending
+			t.mu.Unlock()
+			return func() {
+				t.mu.Lock()
+				delete(t.pending, key)
+				close(pending)
+				t.mu.Unlock()
+			}, nil
+		}
+		t.mu.Unlock()
+		select {
+		case <-pending:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
 }
 
 func (t *stickySessionTable) promote(key string, nodes []models.Node) ([]models.Node, bool) {
@@ -116,4 +153,17 @@ func stickySessionKey(cfg Config, clientAddress, username string) string {
 		}
 		return "client_ip:" + clientAddress
 	}
+}
+
+func targetHostStickyKey(profileID, host string) string {
+	host = strings.TrimSuffix(host, ".")
+	if host == "" || len(host) > 253 {
+		return ""
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		host = ip.String()
+	} else {
+		host = strings.ToLower(host)
+	}
+	return "profile:" + profileID + ":target_host:" + host
 }

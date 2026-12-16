@@ -867,7 +867,7 @@ Proxy gateway management requires an authenticated administrator. Demo mode rest
   `idleTimeoutSeconds` (0-86400), `maxConnectionDurationSeconds` (0-604800), `healthCheckEnabled`,
   `healthCheckIntervalSeconds` (10-3600), `healthCheckTimeoutSeconds` (1-30), and candidate-pool arrays
   `candidateGroups`, `candidateSources`, `candidateProtocols`, `candidateCountries`, `candidateTags`, `stickySessionEnabled`,
-  `stickySessionMode` (`client_ip` or `username`), and `stickySessionTtlSeconds` (60-604800).
+  `stickySessionMode` (`client_ip`, `username`, or `target_host`), and `stickySessionTtlSeconds` (60-604800).
   Candidate-pool fields combine with AND; values inside one field combine with OR. Empty arrays do not restrict the pool.
   `candidateTags` contains full, case-sensitive node tag names from `GET /api/v1/tags/list`.
   Optional fields may be omitted to preserve saved values for legacy clients. `0` disables either connection timeout.
@@ -881,8 +881,8 @@ Proxy gateway management requires an authenticated administrator. Demo mode rest
 - **GET/POST** `/api/v1/proxy-gateway/accounts` — list or create independent credentials bound to routing profiles. Plaintext passwords are never returned.
 - **PUT/DELETE** `/api/v1/proxy-gateway/accounts/:id` — replace or delete an independent account; an omitted/empty update password keeps the saved password.
 - **GET** `/api/v1/proxy-gateway/routing-profiles` — list the virtual `default` routing profile and saved custom profiles.
-- **POST** `/api/v1/proxy-gateway/routing-profiles` — create a custom routing profile with an independent candidate pool and routing settings, including `candidateTags`.
-- **PUT** `/api/v1/proxy-gateway/routing-profiles/:id` — replace a custom profile. Omit `candidateTags` or pass `[]` to clear its tag filter.
+- **POST** `/api/v1/proxy-gateway/routing-profiles` — create a custom routing profile with an independent candidate pool and routing settings, including `candidateTags`. Custom profiles accept `stickySessionMode` as `profile_account` (the default for new and existing profiles) or `target_host`. Set `stickySessionEnabled: true` to use the selected mode.
+- **PUT** `/api/v1/proxy-gateway/routing-profiles/:id` — replace a custom profile. Omit `candidateTags` or pass `[]` to clear its tag filter. Omit `stickySessionMode` to preserve the saved mode.
 - **DELETE** `/api/v1/proxy-gateway/routing-profiles/:id` — delete a custom profile; the reserved `default` profile cannot be deleted.
 - **GET** `/api/v1/proxy-gateway/node-stats` — return a server-paginated page of candidate nodes. Omit `listenerId` to sum forwarding counts across running listeners, or pass an ID to scope them. Pass `allProfiles=true` to include candidates from all enabled profiles. Otherwise `profileId` selects the candidate pool and defaults to `default`. Counts cover all traffic to those nodes within the selected listeners. Supports `keyword`, `status`, `sortBy`, `sortOrder`, `page`, and `pageSize` (maximum `100`). Items include health state, latency source, active/success/failure counters, smart score, cooldown, and last-routed time. `healthListenerId` identifies the listener supplying health, latency, and smart score. `probeRunning` indicates an active sweep on any selected listener.
 - **POST** `/api/v1/proxy-gateway/stats/reset` — reset connection and traffic totals across running listeners while keeping live connections. Counts reflect traffic after the reset. Returns business code `409` if the gateway is stopped.
@@ -895,6 +895,8 @@ Proxy gateway management requires an authenticated administrator. Demo mode rest
 - **DELETE** `/api/v1/proxy-gateway/connections` — disconnect all active connections.
 
 Read the saved configuration from `/settings`. The public settings contain `hasPassword`, optional `maskedPassword`, `running`, and optional `boundAddress`. Omitting `password` preserves the saved password, while `clearPassword: true` clears it. Status counters, active connections, and in-memory sticky leases belong to the current gateway server lifetime and reset after stop/reapply. TCP CONNECT supports multiple listeners, independent profile-bound accounts, adapter reuse, pre-reply candidate retry, exponential failure cooldown, smart P2C load balancing, sticky sessions, connection limits, idle/duration timeouts, active health probing, and live monitoring. UDP ASSOCIATE and BIND are not implemented.
+
+With `target_host`, clients and accounts accessing the same requested hostname or literal IP share a sticky lease within the same listener and routing policy. The key ignores ports and URL paths, and uses the full hostname. Each successful outbound dial refreshes the TTL.
 
 Listener `protocol` is stored inside the existing listener JSON. Old entries and omitted create fields default to `socks5`; PUT with omitted protocol preserves its current value. Unknown values fail validation. The saved gateway address and port provide the initial SOCKS5 listener `default` when no explicit listener list is saved. Edit its endpoint or protocol through the listener API. This field is unrelated to outbound `candidateProtocols`. No top-level protocol setting, additional fixed service port, new environment variable, or external proxy process is required.
 

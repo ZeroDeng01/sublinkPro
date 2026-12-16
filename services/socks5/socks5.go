@@ -65,6 +65,7 @@ const (
 	defaultHealthCheckIntervalSeconds   = 60
 	defaultHealthCheckTimeoutSeconds    = 5
 	defaultStickySessionMode            = "client_ip"
+	stickySessionModeTargetHost         = "target_host"
 	defaultStickySessionTTLSeconds      = 1800
 	handshakeTimeout                    = 15 * time.Second
 )
@@ -324,13 +325,12 @@ func normalizeGatewayConfig(cfg Config) (Config, error) {
 	if cfg.HealthCheckTimeoutSeconds < 1 || cfg.HealthCheckTimeoutSeconds > 30 {
 		return cfg, errors.New("SOCKS5 health check timeout must be between 1 and 30 seconds")
 	}
-	switch strings.ToLower(strings.TrimSpace(cfg.StickySessionMode)) {
-	case "", "client_ip":
+	switch cfg.StickySessionMode = strings.ToLower(strings.TrimSpace(cfg.StickySessionMode)); cfg.StickySessionMode {
+	case "":
 		cfg.StickySessionMode = defaultStickySessionMode
-	case "username":
-		cfg.StickySessionMode = "username"
+	case "client_ip", "username", stickySessionModeTargetHost:
 	default:
-		return cfg, errors.New("SOCKS5 sticky session mode must be client_ip or username")
+		return cfg, errors.New("SOCKS5 sticky session mode must be client_ip, username, or target_host")
 	}
 	if cfg.StickySessionTTLSeconds == 0 {
 		cfg.StickySessionTTLSeconds = defaultStickySessionTTLSeconds
@@ -708,7 +708,16 @@ func (s *Server) dialTarget(ctx context.Context, session *connectionInfo, identi
 	session.Phase = "handshake"
 	session.NodeName = ""
 	session.mu.Unlock()
-	affinityKey := routingProfileStickyKey(profile, routingCfg, identity, session.ClientAddress)
+	affinityKey := routingProfileStickyKey(profile, routingCfg, identity, session.ClientAddress, host)
+	if routingCfg.StickySessionMode == stickySessionModeTargetHost && affinityKey != "" {
+		finish, err := s.router.sticky.awaitBinding(ctx, affinityKey)
+		if err != nil {
+			return nil, nil, err
+		}
+		if finish != nil {
+			defer finish()
+		}
+	}
 	nodes, err := s.router.candidatesForScope(routingCfg, affinityKey, profile.ID)
 	if err != nil {
 		return nil, nil, err

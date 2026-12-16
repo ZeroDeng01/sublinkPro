@@ -318,6 +318,7 @@ type socks5RoutingProfileRequest struct {
 	CandidateCountries      []string `json:"candidateCountries"`
 	CandidateTags           []string `json:"candidateTags"`
 	StickySessionEnabled    bool     `json:"stickySessionEnabled"`
+	StickySessionMode       string   `json:"stickySessionMode"`
 	StickySessionTTLSeconds int      `json:"stickySessionTtlSeconds"`
 }
 
@@ -336,7 +337,8 @@ func (req socks5RoutingProfileRequest) profile(id string, defaultEnabled bool) s
 		CandidateGroups: req.CandidateGroups, CandidateSources: req.CandidateSources,
 		CandidateProtocols: req.CandidateProtocols, CandidateCountries: req.CandidateCountries,
 		CandidateTags:        req.CandidateTags,
-		StickySessionEnabled: req.StickySessionEnabled, StickySessionTTLSeconds: req.StickySessionTTLSeconds,
+		StickySessionEnabled: req.StickySessionEnabled, StickySessionMode: req.StickySessionMode,
+		StickySessionTTLSeconds: req.StickySessionTTLSeconds,
 	}
 }
 

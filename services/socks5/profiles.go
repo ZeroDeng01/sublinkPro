@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -13,9 +14,10 @@ import (
 )
 
 const (
-	settingRoutingProfiles = "socks5_routing_profiles"
-	defaultProfileID       = "default"
-	maxRoutingProfiles     = 64
+	settingRoutingProfiles          = "socks5_routing_profiles"
+	defaultProfileID                = "default"
+	maxRoutingProfiles              = 64
+	stickySessionModeProfileAccount = "profile_account"
 )
 
 var (
@@ -39,6 +41,7 @@ type RoutingProfile struct {
 	CandidateCountries      []string `json:"candidateCountries"`
 	CandidateTags           []string `json:"candidateTags"`
 	StickySessionEnabled    bool     `json:"stickySessionEnabled"`
+	StickySessionMode       string   `json:"stickySessionMode"`
 	StickySessionTTLSeconds int      `json:"stickySessionTtlSeconds"`
 	IsDefault               bool     `json:"isDefault"`
 	CandidateCount          int      `json:"candidateCount"`
@@ -79,9 +82,12 @@ func parseRoutingUsername(baseUsername, supplied string) (profileID, account str
 	return profileID, account, true, true
 }
 
-func routingProfileStickyKey(profile RoutingProfile, cfg Config, identity routingIdentity, clientAddress string) string {
+func routingProfileStickyKey(profile RoutingProfile, cfg Config, identity routingIdentity, clientAddress, host string) string {
 	if !cfg.StickySessionEnabled || cfg.Selection == "specific" {
 		return ""
+	}
+	if cfg.StickySessionMode == stickySessionModeTargetHost {
+		return targetHostStickyKey(profile.ID, host)
 	}
 	if identity.Account != "" {
 		return "profile:" + profile.ID + ":account:" + identity.Account
@@ -109,7 +115,8 @@ func defaultRoutingProfile(cfg Config) RoutingProfile {
 		CandidateGroups: append([]string{}, cfg.CandidateGroups...), CandidateSources: append([]string{}, cfg.CandidateSources...),
 		CandidateProtocols: append([]string{}, cfg.CandidateProtocols...), CandidateCountries: append([]string{}, cfg.CandidateCountries...),
 		CandidateTags:        append([]string{}, cfg.CandidateTags...),
-		StickySessionEnabled: cfg.StickySessionEnabled, StickySessionTTLSeconds: cfg.StickySessionTTLSeconds, IsDefault: true,
+		StickySessionEnabled: cfg.StickySessionEnabled, StickySessionMode: cfg.StickySessionMode,
+		StickySessionTTLSeconds: cfg.StickySessionTTLSeconds, IsDefault: true,
 	}
 }
 
@@ -133,6 +140,14 @@ func normalizeRoutingProfile(base Config, profile RoutingProfile) (RoutingProfil
 	}
 	if profile.DialTimeoutSeconds == 0 {
 		profile.DialTimeoutSeconds = base.DialTimeoutSeconds
+	}
+	profile.StickySessionMode = strings.ToLower(strings.TrimSpace(profile.StickySessionMode))
+	switch profile.StickySessionMode {
+	case "":
+		profile.StickySessionMode = stickySessionModeProfileAccount
+	case stickySessionModeProfileAccount, stickySessionModeTargetHost:
+	default:
+		return profile, errors.New("SOCKS5 custom profile sticky session mode must be profile_account or target_host")
 	}
 	if profile.StickySessionTTLSeconds == 0 {
 		profile.StickySessionTTLSeconds = base.StickySessionTTLSeconds
@@ -172,6 +187,10 @@ func (profile RoutingProfile) apply(base Config) Config {
 	cfg.CandidateCountries = append([]string{}, profile.CandidateCountries...)
 	cfg.CandidateTags = append([]string{}, profile.CandidateTags...)
 	cfg.StickySessionEnabled = profile.StickySessionEnabled
+	cfg.StickySessionMode = defaultStickySessionMode
+	if profile.StickySessionMode == stickySessionModeTargetHost {
+		cfg.StickySessionMode = stickySessionModeTargetHost
+	}
 	cfg.StickySessionTTLSeconds = profile.StickySessionTTLSeconds
 	return cfg
 }
@@ -303,6 +322,13 @@ func UpdateRoutingProfile(base Config, id string, input RoutingProfile) (Routing
 	if err != nil {
 		return input, err
 	}
+	index := slices.IndexFunc(profiles, func(profile RoutingProfile) bool { return profile.ID == id })
+	if index < 0 {
+		return input, errors.New("SOCKS5 routing profile was not found")
+	}
+	if input.StickySessionMode == "" {
+		input.StickySessionMode = profiles[index].StickySessionMode
+	}
 	input.ID = id
 	normalized, err := normalizeRoutingProfile(base, input)
 	if err != nil {
@@ -321,17 +347,7 @@ func UpdateRoutingProfile(base Config, id string, input RoutingProfile) (Routing
 			return input, errors.New("SOCKS5 routing profile is still referenced and cannot be disabled")
 		}
 	}
-	found := false
-	for index := range profiles {
-		if profiles[index].ID == id {
-			profiles[index] = normalized
-			found = true
-			break
-		}
-	}
-	if !found {
-		return input, errors.New("SOCKS5 routing profile was not found")
-	}
+	profiles[index] = normalized
 	if err := saveCustomRoutingProfiles(profiles); err != nil {
 		return input, err
 	}

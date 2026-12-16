@@ -36,6 +36,7 @@ func TestRoutingProfileAppliesIndependentRoutingSettings(t *testing.T) {
 	base, err := NormalizeConfig(Config{
 		Enabled: true, ListenAddress: "127.0.0.1", Username: "proxy", Password: "secret", RequireAuth: true,
 		Selection: "best", MaxAttempts: 1, DialTimeoutSeconds: 30, StickySessionTTLSeconds: 1800,
+		StickySessionMode: stickySessionModeTargetHost,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -49,6 +50,9 @@ func TestRoutingProfileAppliesIndependentRoutingSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := profile.apply(base)
+	if profile.StickySessionMode != stickySessionModeProfileAccount || cfg.StickySessionMode == stickySessionModeTargetHost {
+		t.Fatalf("custom profile without a saved mode must keep client affinity: %+v", profile)
+	}
 	if cfg.Selection != "smart" || cfg.MaxAttempts != 4 || cfg.DialTimeoutSeconds != 12 || cfg.FailureCooldownSeconds != 45 || cfg.CandidateCountries[0] != "JP" || cfg.StickySessionTTLSeconds != 900 {
 		t.Fatalf("unexpected applied profile config: %+v", cfg)
 	}
@@ -61,12 +65,37 @@ func TestRoutingProfileStickyKeyUsesAccountAndProfileScope(t *testing.T) {
 	profile := RoutingProfile{ID: "japan", Name: "Japan", Enabled: true, StickySessionEnabled: true}
 	cfg := Config{Selection: "smart", StickySessionEnabled: true}
 	identity := routingIdentity{ProfileID: "japan", Account: "user01", Extended: true}
-	if got := routingProfileStickyKey(profile, cfg, identity, "192.0.2.1"); got != "profile:japan:account:user01" {
+	if got := routingProfileStickyKey(profile, cfg, identity, "192.0.2.1", "example.com"); got != "profile:japan:account:user01" {
 		t.Fatalf("account sticky key = %q", got)
 	}
 	identity.Account = ""
-	if got := routingProfileStickyKey(profile, cfg, identity, "192.0.2.1"); got != "profile:japan:client_ip:192.0.2.1" {
+	if got := routingProfileStickyKey(profile, cfg, identity, "192.0.2.1", "example.com"); got != "profile:japan:client_ip:192.0.2.1" {
 		t.Fatalf("profile client sticky key = %q", got)
+	}
+}
+
+func TestRoutingProfileStickyKeyByDestination(t *testing.T) {
+	cfg := Config{Selection: "round_robin", StickySessionEnabled: true, StickySessionMode: stickySessionModeTargetHost}
+	for _, test := range []struct {
+		profileID   string
+		clientIP    string
+		account     string
+		host        string
+		expectedKey string
+	}{
+		{"default", "192.0.2.1", "alice", "Example.COM.", "profile:default:target_host:example.com"},
+		{"default", "192.0.2.2", "bob", "example.com", "profile:default:target_host:example.com"},
+		{"default", "192.0.2.1", "alice", "api.example.com", "profile:default:target_host:api.example.com"},
+		{"japan", "192.0.2.1", "alice", "example.com", "profile:japan:target_host:example.com"},
+		{"default", "", "", "2001:0DB8:0:0::1", "profile:default:target_host:2001:db8::1"},
+		{"default", "", "", "::ffff:192.0.2.1", "profile:default:target_host:192.0.2.1"},
+		{"default", "192.0.2.1", "alice", "", ""},
+	} {
+		profile := RoutingProfile{ID: test.profileID, IsDefault: test.profileID == defaultProfileID}
+		identity := routingIdentity{Account: test.account}
+		if got := routingProfileStickyKey(profile, cfg, identity, test.clientIP, test.host); got != test.expectedKey {
+			t.Errorf("sticky key for %+v = %q", test, got)
+		}
 	}
 }
 

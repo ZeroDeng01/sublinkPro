@@ -85,7 +85,7 @@ func TestUpdateSocks5SettingsPersistsAndMasksPassword(t *testing.T) {
 		"candidateCountries":           []string{"jp", "US"},
 		"candidateTags":                []string{" Premium ", "Premium", "premium", "", "备用"},
 		"stickySessionEnabled":         true,
-		"stickySessionMode":            "client_ip",
+		"stickySessionMode":            "target_host",
 		"stickySessionTtlSeconds":      900,
 	}, UpdateSocks5Settings)
 	if recorder.Code != http.StatusOK {
@@ -126,7 +126,7 @@ func TestUpdateSocks5SettingsPersistsAndMasksPassword(t *testing.T) {
 	if !reflect.DeepEqual(loaded.CandidateTags, []string{"Premium", "premium", "备用"}) {
 		t.Fatalf("unexpected stored candidate tags: %v", loaded.CandidateTags)
 	}
-	if !loaded.StickySessionEnabled || loaded.StickySessionMode != "client_ip" || loaded.StickySessionTTLSeconds != 900 {
+	if !loaded.StickySessionEnabled || loaded.StickySessionMode != "target_host" || loaded.StickySessionTTLSeconds != 900 {
 		t.Fatalf("unexpected sticky session settings: %+v", loaded)
 	}
 	if _, err := socks5service.SaveConfig(socks5service.Config{
@@ -388,7 +388,7 @@ func TestSocks5RoutingProfileCRUD(t *testing.T) {
 		"id": "japan", "name": "Japan", "enabled": true, "selection": "smart",
 		"maxAttempts": 3, "dialTimeoutSeconds": 15, "failureCooldownSeconds": 30,
 		"candidateCountries": []string{"jp"}, "candidateTags": []string{"Premium"},
-		"stickySessionEnabled": true, "stickySessionTtlSeconds": 900,
+		"stickySessionEnabled": true, "stickySessionMode": "target_host", "stickySessionTtlSeconds": 900,
 	}, CreateSocks5RoutingProfile)
 	if create.Code != http.StatusOK || !strings.Contains(create.Body.String(), `"id":"japan"`) || !strings.Contains(create.Body.String(), `"candidateTags":["Premium"]`) {
 		t.Fatalf("create profile status=%d body=%s", create.Code, create.Body.String())
@@ -398,8 +398,8 @@ func TestSocks5RoutingProfileCRUD(t *testing.T) {
 	if list.Code != http.StatusOK || !strings.Contains(list.Body.String(), `"id":"default"`) || !strings.Contains(list.Body.String(), `"id":"japan"`) {
 		t.Fatalf("list profiles status=%d body=%s", list.Code, list.Body.String())
 	}
-	if !strings.Contains(list.Body.String(), `"candidateTags":["Premium"]`) {
-		t.Fatalf("list profiles missing saved candidate tags: %s", list.Body.String())
+	if !strings.Contains(list.Body.String(), `"candidateTags":["Premium"]`) || !strings.Contains(list.Body.String(), `"stickySessionMode":"target_host"`) {
+		t.Fatalf("list profiles missing saved candidate tags or sticky mode: %s", list.Body.String())
 	}
 
 	update := performSocks5JSONRequestWithParams(t, "admin", http.MethodPut, map[string]any{
@@ -412,6 +412,9 @@ func TestSocks5RoutingProfileCRUD(t *testing.T) {
 	}
 	if !strings.Contains(update.Body.String(), `"candidateTags":[]`) {
 		t.Fatalf("profile replacement did not clear omitted candidate tags: %s", update.Body.String())
+	}
+	if !strings.Contains(update.Body.String(), `"stickySessionMode":"target_host"`) {
+		t.Fatalf("profile replacement did not preserve the omitted sticky mode: %s", update.Body.String())
 	}
 
 	remove := performSocks5JSONRequestWithParams(t, "admin", http.MethodDelete, nil, gin.Params{{Key: "id", Value: "japan"}}, DeleteSocks5RoutingProfile)

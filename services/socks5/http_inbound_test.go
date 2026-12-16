@@ -300,11 +300,19 @@ func TestHTTPConnectPreservesBufferedPayloadAndMonitoring(t *testing.T) {
 }
 
 func TestMixedListenerAcceptsSOCKS5AndHTTP(t *testing.T) {
-	withCandidateNodes(t, []models.Node{{ID: 1, Name: "mixed", Link: "test://mixed"}})
+	withCandidateNodes(t, []models.Node{{ID: 1, Link: "test://first"}, {ID: 2, Link: "test://second"}})
 	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "http-ok") }))
 	defer origin.Close()
-	server, address := startInboundTestServer(t, ProtocolMixed, Config{}, directInboundTestDial)
-	response, err := doInboundTestRequest(t, proxyTestClient(t, address, "", ""), http.MethodGet, origin.URL, nil)
+	dialedNodes := make(chan int, 4)
+	server, address := startInboundTestServer(t, ProtocolMixed, Config{
+		Selection: "round_robin", MaxAttempts: 1, StickySessionEnabled: true, StickySessionMode: stickySessionModeTargetHost,
+	}, func(ctx context.Context, node models.Node, _ string, _ uint16) (net.Conn, error) {
+		dialedNodes <- node.ID
+		var dialer net.Dialer
+		return dialer.DialContext(ctx, "tcp", origin.Listener.Addr().String())
+	})
+	client := proxyTestClient(t, address, "", "")
+	response, err := doInboundTestRequest(t, client, http.MethodGet, "http://Example.com/first", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -327,10 +335,7 @@ func TestMixedListenerAcceptsSOCKS5AndHTTP(t *testing.T) {
 	if _, err := io.ReadFull(conn, method); err != nil || method[1] != 0 {
 		t.Fatalf("SOCKS method=%x %v", method, err)
 	}
-	target, _ := url.Parse(origin.URL)
-	host, port, _ := net.SplitHostPort(target.Host)
-	portValue := 0
-	_, _ = fmt.Sscan(port, &portValue)
+	host, portValue := "example.com.", 8443
 	request := append([]byte{5, 1, 0, 3, byte(len(host))}, []byte(host)...)
 	request = append(request, byte(portValue>>8), byte(portValue))
 	_, _ = conn.Write(request)
@@ -338,7 +343,7 @@ func TestMixedListenerAcceptsSOCKS5AndHTTP(t *testing.T) {
 	if _, err := io.ReadFull(conn, reply); err != nil || reply[1] != 0 {
 		t.Fatalf("SOCKS reply=%x %v", reply, err)
 	}
-	_, _ = fmt.Fprintf(conn, "GET / HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n", target.Host)
+	_, _ = fmt.Fprintf(conn, "GET / HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n", host)
 	_, bodyString := readTestResponse(t, bufio.NewReader(conn), http.MethodGet)
 	if bodyString != "http-ok" {
 		t.Fatalf("SOCKS tunneled body %q", bodyString)
@@ -347,6 +352,21 @@ func TestMixedListenerAcceptsSOCKS5AndHTTP(t *testing.T) {
 	waitInboundIdle(t, server)
 	if got := server.Stats(); got.SuccessfulConnections != 2 {
 		t.Fatalf("mixed stats=%+v", got)
+	}
+	response, err = doInboundTestRequest(t, client, http.MethodGet, "http://api.example.com/first", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = response.Body.Close()
+	for request, want := range []int{1, 1, 2} {
+		select {
+		case got := <-dialedNodes:
+			if got != want {
+				t.Fatalf("request %d selected node %d, want %d", request+1, got, want)
+			}
+		default:
+			t.Fatalf("request %d did not dial a node", request+1)
+		}
 	}
 }
 

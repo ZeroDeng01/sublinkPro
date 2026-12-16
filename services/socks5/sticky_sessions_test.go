@@ -1,7 +1,10 @@
 package socks5
 
 import (
+	"context"
+	"errors"
 	"fmt"
+	"net"
 	"reflect"
 	"testing"
 	"time"
@@ -113,5 +116,113 @@ func TestStickySessionKeyModes(t *testing.T) {
 	cfg.Selection = "specific"
 	if got := stickySessionKey(cfg, "192.0.2.10", "alice"); got != "" {
 		t.Fatalf("specific selection should not create sticky key: %q", got)
+	}
+}
+
+func TestDestinationStickySessionRefreshesExpiresAndFallsBack(t *testing.T) {
+	withCandidateNodes(t, []models.Node{{ID: 1, Link: "a"}, {ID: 2, Link: "b"}})
+	var dialedNodes []int
+	failNode := 0
+	server, err := NewServer(Config{
+		Selection: "round_robin", MaxAttempts: 2, StickySessionEnabled: true,
+		StickySessionMode: stickySessionModeTargetHost, StickySessionTTLSeconds: 60,
+	}, func(_ context.Context, node models.Node, _ string, _ uint16) (net.Conn, error) {
+		dialedNodes = append(dialedNodes, node.ID)
+		if node.ID == failNode {
+			return nil, errors.New("node unavailable")
+		}
+		upstream, peer := net.Pipe()
+		_ = peer.Close()
+		return upstream, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(server.Close)
+	now := time.Unix(100, 0)
+	server.router.sticky.now = func() time.Time { return now }
+
+	for _, step := range []struct {
+		advance  time.Duration
+		failNode int
+		want     []int
+	}{
+		{0, 0, []int{1}},
+		{45 * time.Second, 0, []int{1}},
+		{16 * time.Second, 0, []int{1}},
+		{61 * time.Second, 0, []int{2}},
+		{0, 2, []int{2, 1}},
+		{0, 0, []int{1}},
+	} {
+		now = now.Add(step.advance)
+		failNode = step.failNode
+		dialedNodes = nil
+		session := &connectionInfo{ClientAddress: "192.0.2.10"}
+		upstream, release, err := server.dialTarget(t.Context(), session, defaultRoutingIdentity(), "example.com", 443, ProtocolSOCKS5)
+		if err != nil {
+			t.Fatal(err)
+		}
+		release()
+		_ = upstream.Close()
+		if !reflect.DeepEqual(dialedNodes, step.want) {
+			t.Fatalf("dials at %s = %v, want %v", now, dialedNodes, step.want)
+		}
+	}
+}
+
+func TestDestinationStickySessionSerializesFirstBinding(t *testing.T) {
+	table := newStickySessionTable()
+	const key = "profile:default:target_host:example.com"
+	finish, err := table.awaitBinding(t.Context(), key)
+	if err != nil || finish == nil {
+		t.Fatalf("first request did not acquire the unbound target: %v", err)
+	}
+	defer finish()
+
+	ctx, cancel := context.WithCancel(t.Context())
+	waiting := make(chan error, 1)
+	go func() {
+		// A different target can start while the first dial is in progress.
+		otherFinish, err := table.awaitBinding(ctx, "profile:default:target_host:other.example.com")
+		if err != nil {
+			waiting <- err
+			return
+		}
+		otherFinish()
+		waiting <- nil
+	}()
+	select {
+	case err := <-waiting:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(time.Second):
+		cancel()
+		t.Fatal("unrelated target waited for first binding")
+	}
+	defer cancel()
+
+	go func() {
+		unexpectedFinish, err := table.awaitBinding(ctx, key)
+		if unexpectedFinish != nil {
+			unexpectedFinish()
+			err = errors.New("second request acquired the same unbound target")
+		}
+		waiting <- err
+	}()
+	select {
+	case err := <-waiting:
+		t.Fatalf("second request returned before first binding: %v", err)
+	case <-time.After(20 * time.Millisecond):
+	}
+
+	table.bind(key, models.Node{ID: 1, Link: "a"}, time.Minute)
+	// New requests should take the existing lease without waiting for cleanup.
+	if existingFinish, err := table.awaitBinding(t.Context(), key); err != nil || existingFinish != nil {
+		t.Fatalf("bound target did not allow parallel dials: %v", err)
+	}
+	cancel()
+	if err := <-waiting; !errors.Is(err, context.Canceled) {
+		t.Fatalf("waiting request returned %v, want cancellation", err)
 	}
 }

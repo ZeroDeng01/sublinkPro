@@ -4,7 +4,7 @@ English | [简体中文](proxy-gateway.zh-CN.md)
 
 # Proxy Gateway
 
-The proxy gateway forwards client traffic through nodes already stored in SublinkPro. A **listener** determines the address, port, and protocol clients connect to. A **routing policy** determines which nodes the gateway can use and how it selects one. **Sticky sessions** give the last successful outbound node priority for the same client while its binding is valid.
+The proxy gateway forwards client traffic through nodes already stored in SublinkPro. A **listener** determines the address, port, and protocol clients connect to. A **routing policy** determines which nodes the gateway can use and how it selects one. **Sticky sessions** give the last successful outbound node priority for the same client or destination while its binding is valid.
 
 ## Set up a listener
 
@@ -27,7 +27,7 @@ Use `127.0.0.1` when the client shares the gateway's loopback interface. Non-loo
 
 On a listener that requires authentication, use any of these shared username formats with the same password from **Shared authentication**.
 
-| Client username | Routing policy | When sticky sessions are enabled |
+| Client username | Routing policy | Sticky key in client-based modes |
 | --- | --- | --- |
 | `test` | The listener's default routing policy. If the listener's default is set to `japan`, plain `test` uses `japan`. | For the built-in `default` policy, uses the sticky key set in **Advanced routing**. For a custom policy assigned to the listener, uses the client IP. |
 | `test@japan` | The policy with ID `japan`. | Uses the client IP seen by the gateway. Clients behind the same NAT share a binding if they reach the gateway with the same IP. |
@@ -36,20 +36,22 @@ On a listener that requires authentication, use any of these shared username for
 
 After `@`, use the enabled policy's **Profile ID**, such as `japan`. Its display name can be “Japan egress”. An ID is 1–32 characters, starts with a letter or digit, and uses lowercase letters, digits, underscores, or hyphens. An unknown or disabled policy or an incorrect password causes authentication to fail. An HTTP proxy returns `407 Proxy Authentication Required`. A listener with authentication disabled always uses its default routing policy.
 
-If clients need separate passwords, create an account such as `reporter` under **Access → Proxy accounts** and assign it to `japan`. Enter `reporter` and that account's own password in the client. The gateway checks for an independent account first and uses the account as the sticky key when its policy has sticky sessions enabled. The `user01` suffix on a shared username is a client-chosen identifier. Other clients with the same shared credentials can use the same identifier. HTTP Basic usernames cannot contain a colon.
+If clients need separate passwords, create an account such as `reporter` under **Access → Proxy accounts** and assign it to `japan`. Enter `reporter` and that account's own password in the client. The gateway checks for an independent account first. In client-based sticky modes, the independent account supplies the sticky key. The `user01` suffix on a shared username is a client-chosen identifier. Other clients with the same shared credentials can use the same identifier. HTTP Basic usernames cannot contain a colon.
 
 ## Enable sticky sessions
 
-- **Built-in `default` policy**. Open **Routing → Default routing policy → Advanced routing** and turn on **Enable sticky sessions**. For clients that supply the plain shared username, set the sticky key to **Client IP** or **Proxy username**, then select **Save and apply**. With **Proxy username**, all clients that supply the same plain shared username share a binding.
-- **Custom policy**. Create or edit a policy under **Routing → Custom policies**. Turn on **Keep the outbound by Profile.Account**, set the **Sticky TTL (seconds)**, and save. Use `test@japan.user01` and `test@japan.user02` to keep separate bindings for clients sharing a listener, policy, and password.
+- **Built-in `default` policy**. Open **Routing → Default routing policy → Advanced routing**, turn on **Enable sticky sessions**, and select **Client IP**, **Proxy username**, or **Destination domain / IP** before saving and applying. With **Proxy username**, all clients that supply the same plain shared username share a binding.
+- **Custom policy**. Create or edit a policy under **Routing → Custom policies**. Turn on **Enable sticky sessions**, select **Account / client IP** or **Destination domain / IP**, set the **Sticky TTL (seconds)**, and save. In **Account / client IP** mode, `test@japan.user01` and `test@japan.user02` keep separate bindings within the same listener and policy.
 
-The first successful outbound dial records the node for that identity. The TTL can be **60–604800 seconds** and defaults to **1800 seconds** in the form. Each successful outbound dial refreshes the TTL. For example, with a 600-second TTL, a successful dial after five minutes extends the binding for ten minutes from that dial. After expiry, the next connection selects a node using the policy again and may pick the same one. Bindings are scoped to each listener and routing policy. SOCKS5 and HTTP on the same Mixed listener can reuse the same binding.
+**Destination domain / IP** uses the full hostname or literal IP supplied by the client. For example, `http://example.com/a` and `https://example.com:8443/b` share one binding within the same listener and policy, even when different clients or accounts make the requests. Subdomains, different literal IPs, and a hostname versus its resolved IP each have separate bindings.
+
+The first successful outbound dial records the node for the sticky key. The TTL can be **60–604800 seconds** and defaults to **1800 seconds** in the form. Each successful outbound dial refreshes the TTL. For example, with a 600-second TTL, a successful dial after five minutes extends the binding for ten minutes from that dial. After expiry, the next connection selects a node using the policy again and may pick the same one. Bindings are scoped to each listener and routing policy. SOCKS5 and HTTP on the same Mixed listener can reuse the same binding.
 
 A sticky session gives priority to an **outbound node**. If that node leaves the candidate pool, is skipped due to health or cooldown, or fails to dial, the gateway can try another candidate within the attempt limit. The next successful dial updates the binding. Stopping, restarting, or reapplying the gateway clears its in-memory bindings. **Specific node** mode does not use sticky sessions, including when fallback is enabled.
 
 ## Verify policies and egress with curl
 
-Under **Custom policies**, create and enable a policy with the ID `japan`. Filter countries/regions to Japan, select **Round-robin nodes**, turn on **Keep the outbound by Profile.Account**, and set the TTL to **600 seconds**. Use at least two available candidates to observe how separate sessions are routed. Replace `your-shared-password` and `your-account-password` with the passwords you configured. The curl option `--proxy-user` (short form `-U`) supplies credentials to the proxy. The option `--noproxy ''` prevents a `NO_PROXY` environment setting from bypassing it.
+Under **Custom policies**, create and enable a policy with the ID `japan`. Filter countries/regions to Japan, select **Round-robin nodes**, enable sticky sessions with **Account / client IP**, and set the TTL to **600 seconds**. Use at least two available candidates to observe how separate sessions are routed. Replace `your-shared-password` and `your-account-password` with the passwords you configured. The curl option `--proxy-user` (short form `-U`) supplies credentials to the proxy. The option `--noproxy ''` prevents a `NO_PROXY` environment setting from bypassing it.
 
 ```bash
 # SOCKS5 with the listener's default policy

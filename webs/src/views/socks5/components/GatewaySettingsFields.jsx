@@ -184,12 +184,16 @@ export default function GatewaySettingsFields({ section, form, update, error, bu
                 <>
                   {text('stickySessionMode', {
                     select: true,
+                    helperText: form.stickySessionMode === 'target_host' ? label('form.stickySessionTargetHostHelper') : undefined,
                     children: [
                       <MenuItem key="client_ip" value="client_ip">
                         {label('form.stickySessionModeClientIp')}
                       </MenuItem>,
                       <MenuItem key="username" value="username">
                         {label('form.stickySessionModeUsername')}
+                      </MenuItem>,
+                      <MenuItem key="target_host" value="target_host">
+                        {label('form.stickySessionModeTargetHost')}
                       </MenuItem>
                     ]
                   })}
