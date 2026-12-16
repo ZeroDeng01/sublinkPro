@@ -216,15 +216,28 @@ export default function IPDetailsDialog({ open, onClose, ip }) {
       <Divider />
       <DialogContent>
         {/* 数据来源提示 */}
-        <Box sx={{ mb: 2, p: 1.5, bgcolor: 'info.lighter', borderRadius: 1, border: '1px solid', borderColor: 'info.light' }}>
-          <Typography variant="caption" color="info.main" sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-            <span>ℹ️</span>
-            <Trans
-              i18nKey="components.ipDetails.sourceNotice"
-              components={{
-                link: <Link href="http://ip-api.com" target="_blank" rel="noopener noreferrer" sx={{ fontWeight: 'bold' }} />
-              }}
-            />
+        <Box sx={{ mt: 2, mb: 2, p: 1.5, bgcolor: 'info.lighter', borderRadius: 1, border: '1px solid', borderColor: 'info.light' }}>
+          <Typography variant="caption" color="info.main" sx={{ display: 'flex', alignItems: 'flex-start', gap: 0.5 }}>
+            <span aria-hidden="true">ℹ️</span>
+            <span>
+              <Trans
+                i18nKey="components.ipDetails.sourceNotice"
+                components={{
+                  ipinfo: (
+                    <Link href="https://ipinfo.io/" color="inherit" target="_blank" rel="noopener noreferrer" sx={{ fontWeight: 'bold' }} />
+                  ),
+                  ippure: (
+                    <Link
+                      href="https://ippure.com/"
+                      color="inherit"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      sx={{ fontWeight: 'bold' }}
+                    />
+                  )
+                }}
+              />
+            </span>
           </Typography>
         </Box>
 
