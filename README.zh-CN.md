@@ -81,6 +81,18 @@
 
 ---
 
+## 🌐 代理资源
+
+[![IPWO 住宅代理](docs/images/ipwo-banner.jpg)](https://www.ipwo.net/?ref=githubsublinkPro)
+
+[**IPWO 全球住宅代理**](https://www.ipwo.net/?ref=githubsublinkPro) 提供动态住宅代理、静态住宅代理及不限量住宅代理，支持 HTTP(S) 和 SOCKS5 协议，以及国家级、城市级定位和灵活会话设置。
+
+IPWO 为 SublinkPro 用户提供**高质量的住宅落地 IP**，适用于 AI 平台及 TikTok 账号的注册与日常维护、企业跨境电商账号运营、合规数据采集和跨区域网络连接等场景。
+
+**静态 IP 低至 9.9 元/月/条** · 动态 IP 支持免费测试 · **优惠码** `0205`
+
+---
+
 ## 🚀 快速开始
 
 ### Docker Compose（推荐）

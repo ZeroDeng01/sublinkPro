@@ -81,6 +81,18 @@ English | [简体中文](README.zh-CN.md)
 
 ---
 
+## 🌐 Proxy Resources
+
+[![IPWO residential proxies](docs/images/ipwo-banner.jpg)](https://www.ipwo.net/?ref=githubsublinkPro)
+
+[**IPWO Global Residential Proxies**](https://www.ipwo.net/?ref=githubsublinkPro) offers dynamic, static, and unlimited residential proxies with HTTP(S) and SOCKS5 support, country- and city-level targeting, and flexible session settings.
+
+IPWO provides SublinkPro users with **high-quality residential exit IPs** for registering and maintaining accounts on AI platforms and TikTok, managing cross-border e-commerce accounts, compliant data collection, and cross-region connectivity.
+
+**Static IPs from ¥9.90 per IP per month** · Free trial for dynamic IPs · **Promo code** `0205`
+
+---
+
 ## 🚀 Quick Start
 
 ### Docker Compose, recommended
