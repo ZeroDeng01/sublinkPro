@@ -2138,7 +2138,8 @@
       "editTitle": "Edit Node",
       "fields": {
         "link": "Node link",
-        "linkPlaceholder": "Supports proxy links such as vmess://, vless://, wireguard://, WireGuard standard configuration files containing [Interface] and [Peer], Clash YAML configuration containing proxies, and Base64 subscription links. Use new lines for multiple entries.",
+        "linkAddHelp": "Paste node share links (such as vmess://, vless://, or wireguard://), one per line. You can also paste the contents of a WireGuard .conf file with [Interface] and [Peer] sections or a Clash / Mihomo YAML file with a proxies: section. Import Base64 subscription URLs in Airport Management. Decode Base64 text before pasting the node links one per line.",
+        "linkEditHelp": "Paste a node share link or the contents of a WireGuard .conf file with [Interface] and [Peer] sections.",
         "remarkName": "Remark name",
         "remarkNameHelper": "Custom remarks are saved in the Name field and will not be overwritten by airport updates.",
         "nameMode": "Effective name",

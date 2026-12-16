@@ -2,6 +2,7 @@ import PropTypes from 'prop-types';
 
 // material-ui
 import { useTheme } from '@mui/material/styles';
+import Alert from '@mui/material/Alert';
 import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -57,13 +58,17 @@ export default function NodeDialog({
       </DialogTitle>
       <DialogContent dividers sx={{ bgcolor: 'transparent', borderColor: tokens.panelBorder }}>
         <Stack spacing={2} sx={{ mt: 1 }}>
-          <TextBlockEditor
-            height={116}
-            label={t('nodes.dialog.fields.link')}
-            value={nodeForm.link}
-            onChange={(link) => setNodeForm({ ...nodeForm, link })}
-            placeholder={t('nodes.dialog.fields.linkPlaceholder')}
-          />
+          <Stack spacing={1}>
+            <Alert severity="info" variant="outlined" role="note" sx={{ color: tokens.primaryText }}>
+              {t(isEdit ? 'nodes.dialog.fields.linkEditHelp' : 'nodes.dialog.fields.linkAddHelp')}
+            </Alert>
+            <TextBlockEditor
+              height={116}
+              label={t('nodes.dialog.fields.link')}
+              value={nodeForm.link}
+              onChange={(link) => setNodeForm({ ...nodeForm, link })}
+            />
+          </Stack>
           {isEdit && (
             <Stack spacing={1.5}>
               <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>

@@ -2138,7 +2138,8 @@
       "editTitle": "编辑节点",
       "fields": {
         "link": "节点链接",
-        "linkPlaceholder": "支持输入：各类代理链接（vmess://、vless://、wireguard:// 等）、WireGuard 标准配置文件（包含 [Interface] 和 [Peer]）、Clash YAML 配置（包含 proxies 字段）、Base64 订阅链接。多行使用回车分隔",
+        "linkAddHelp": "可粘贴节点分享链接（如 vmess://、vless://、wireguard://，每行一条）。也可粘贴 WireGuard .conf 文件内容（含 [Interface] 和 [Peer]）或 Clash / Mihomo YAML 文件内容（含 proxies:）。Base64 订阅网址请在「机场管理」导入。Base64 文本请先解码，再逐行粘贴节点链接。",
+        "linkEditHelp": "可粘贴节点分享链接，或粘贴 WireGuard .conf 文件内容（含 [Interface] 和 [Peer]）。",
         "remarkName": "备注名称",
         "remarkNameHelper": "自定义备注会保存在 Name 字段，不会被机场更新覆盖。",
         "nameMode": "实际使用名称",
