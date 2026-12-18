@@ -13,7 +13,7 @@
 | 修改 API 或权限 | routers/ 路由、api/ 处理器、webs/src/api/ 请求客户端 | [跨层同步](../../.agents/skills/cross-layer-sync/SKILL.md)和[安全审查](../../.agents/skills/security-review/SKILL.md) |
 | 修改 UI 组件 | webs/src/views/ 下的所属页面和 webs/src/components/ 下的共享组件 | [主题规范](../development/frontend-theme-guidelines.zh-CN.md)和[国际化](../development/internationalization.zh-CN.md) |
 | 修改调度、路由或代理流量 | services/scheduler/、services/socks5/、services/mihomo/、utils/proxy_client.go | [开发实践](../development/practical-recipes.zh-CN.md) |
-| 新增或扩展协议 | node/protocol/ 中的实现，以及 node/ 中的标准化逻辑 | [协议扩展指南](../development/getting-started.zh-CN.md#-新增协议接入指南) |
+| 新增、修改或扩展协议 | `node/protocol/` 中各协议所属的实现文件与注册项 | [协议开发与上游参考](../development/protocol-development.zh-CN.md) |
 | 移动或编辑文档 | [用户指南](../user/README.zh-CN.md)或[开发指南](../development/README.zh-CN.md) | [文档同步](../../.agents/skills/doc-sync-check/SKILL.md) |
 | 验证改动 | [开发工作流](../development/development-workflow.zh-CN.md) | [开发后验证](../../.agents/skills/post-dev-workflow/SKILL.md)和[提交前检查](../../.agents/skills/pre-commit-check/SKILL.md) |
 

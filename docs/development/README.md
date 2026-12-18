@@ -6,7 +6,9 @@ English | [简体中文](README.zh-CN.md)
 
 ## Develop locally
 
-- [Set up Go and Vite, add protocols, and write tests](getting-started.md)
+- [Follow the required code standards](code-standards.md)
+- [Set up Go and Vite and write tests](getting-started.md)
+- [Develop protocols and verify import, export, and client compatibility](protocol-development.md)
 - [Follow examples for common changes](practical-recipes.md)
 - [Adapt frontend components across themes](frontend-theme-guidelines.md)
 - [Add or update translations](internationalization.md)

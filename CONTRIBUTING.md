@@ -120,6 +120,8 @@ See [Internationalization Guide](docs/development/internationalization.md) for c
 
 ## Code Quality Standards
 
+All contributions must follow the [code standards](docs/development/code-standards.md). Complete the [review checklist](docs/development/code-standards.md#review-checklist) before opening a PR. Reviewers must require fixes for unresolved violations before merge.
+
 ### Commenting
 
 - Add comments for complex business logic, cross-layer contracts, and non-obvious algorithms

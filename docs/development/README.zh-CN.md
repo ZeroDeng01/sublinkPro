@@ -6,7 +6,9 @@
 
 ## 本地开发
 
-- [搭建 Go 和 Vite 环境、扩展协议和编写测试](getting-started.zh-CN.md)
+- [代码规范与提交前自查](code-standards.zh-CN.md)
+- [搭建 Go 和 Vite 环境并编写测试](getting-started.zh-CN.md)
+- [开发协议并验证导入、导出和客户端兼容性](protocol-development.zh-CN.md)
 - [按示例完成常见修改](practical-recipes.zh-CN.md)
 - [适配前端组件的主题](frontend-theme-guidelines.zh-CN.md)
 - [添加或更新国际化文案](internationalization.zh-CN.md)

@@ -13,7 +13,7 @@ Before declaring work complete, staging, committing, or opening or updating a PR
 | Change an API or permission | Route registration in routers/, handlers in api/, request clients in webs/src/api/ | [Cross-layer sync](../../.agents/skills/cross-layer-sync/SKILL.md) and [security review](../../.agents/skills/security-review/SKILL.md) |
 | Change UI components | Owning page in webs/src/views/ and reusable components in webs/src/components/ | [Theme rules](../development/frontend-theme-guidelines.md) and [translations](../development/internationalization.md) |
 | Change scheduling, routing, or proxy traffic | services/scheduler/, services/socks5/, services/mihomo/, utils/proxy_client.go | [Development recipes](../development/practical-recipes.md) |
-| Add or extend a protocol | Implementations in node/protocol/ and normalization in node/ | [Protocol extension guide](../development/getting-started.md#-protocol-extension-guide) |
+| Add, change, or extend a protocol | The owning file in `node/protocol/` and its registration | [Protocol development and upstream references](../development/protocol-development.md) |
 | Move or edit documentation | [User guide](../user/README.md) or [developer guide](../development/README.md) | [Documentation sync](../../.agents/skills/doc-sync-check/SKILL.md) |
 | Validate a change | [Development workflow](../development/development-workflow.md) | [Post-development workflow](../../.agents/skills/post-dev-workflow/SKILL.md) and [pre-commit check](../../.agents/skills/pre-commit-check/SKILL.md) |
 

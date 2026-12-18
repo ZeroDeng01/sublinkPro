@@ -76,10 +76,11 @@ suffix for Chinese.
 | User asks about | Doc path |
 |---|---|
 | Project structure, local dev, scheduled-task dev, commenting standards, testing standards | `docs/development/getting-started.md` |
+| Required code standards, package and file ownership, implementation scope, error handling, review checklist | `docs/development/code-standards.md` / `docs/development/code-standards.zh-CN.md` |
 | Complete development workflow — task understanding to commit, mandatory post-dev validation | `docs/development/development-workflow.md` |
 | Build process, production build, Docker build, CI/CD pipeline, build troubleshooting | `docs/development/build-and-deployment.md` |
 | Common development patterns — add backend feature, scheduled task, mihomo changes, deployment changes | `docs/development/practical-recipes.md` |
-| Protocol extension guide (add a protocol, register capabilities, field metadata) | `docs/development/getting-started.md` (section "Protocol Extension Guide") |
+| Protocol development, registration, import and export, and official protocol and client references | `docs/development/protocol-development.md` / `docs/development/protocol-development.zh-CN.md` |
 | Internationalization (i18n) contract and how translations are maintained | `docs/development/internationalization.md` |
 | Frontend theme adaptation rules (light/dark mode, surface layering, coverage) | `docs/development/frontend-theme-guidelines.md` |
 | Security best practices, credentials, sensitive config, MFA, incident response | `docs/user/security-guidelines.md` |

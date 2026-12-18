@@ -48,7 +48,7 @@ Related to #
 <!-- 请在提交 PR 前检查以下项目。 -->
 <!-- Check these items before submitting. -->
 
-- [ ] 我的代码遵循项目代码风格
+- [ ] 已按[代码规范自查清单](https://github.com/ZeroDeng01/sublinkPro/blob/dev/docs/development/code-standards.zh-CN.md#提交前自查)检查代码归属、改动范围和错误处理
 
 - [ ] 后端检查已通过
 

@@ -120,6 +120,8 @@ go test ./...            # 运行所有测试
 
 ## 代码质量标准
 
+所有贡献必须遵守[代码规范](docs/development/code-standards.zh-CN.md)。创建 PR 前必须完成[提交前自查](docs/development/code-standards.zh-CN.md#提交前自查)，评审发现的违规必须修正后才能合并。
+
 ### 注释规范
 
 - 为复杂业务逻辑、跨层契约和非显而易见的算法添加注释

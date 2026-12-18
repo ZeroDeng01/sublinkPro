@@ -71,6 +71,8 @@
 - 扩展输出使用 SublinkPro 的 mihomo/Clash YAML 作为桥接格式，并调用外部 Sub-Store sidecar。sidecar parser 只转换代理节点，不保留策略组、规则、DNS 等完整 Clash 配置段。
 - 如果请求扩展客户端时未配置 sidecar，或目标未在用户中心选中，请求会返回明确错误，不会静默回退到 V2ray。
 
+配置语法和格式兼容性见[各客户端官方参考](../../development/protocol-development.zh-CN.md#各客户端目标的官方参考)及[各协议上游参考](../../development/protocol-development.zh-CN.md#各协议的上游参考)。
+
 ## 订阅更新间隔
 
 - 在订阅管理的「订阅设置」->「基础设置」中，可为每个订阅配置「更新间隔（小时）」。

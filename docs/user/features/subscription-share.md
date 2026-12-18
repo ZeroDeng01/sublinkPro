@@ -73,6 +73,8 @@ Case 3: Access tracking
 - Expanded outputs use SublinkPro's mihomo/Clash YAML as the bridge format and call the external Sub-Store sidecar. The sidecar parser converts proxy nodes only; strategy groups, rules, DNS sections, and other full Clash configuration sections are not preserved in those expanded outputs.
 - If an expanded client is requested while the sidecar is not configured or the target is not selected in Application Settings, the request returns a clear error instead of silently falling back to V2ray.
 
+For configuration syntax and format compatibility, see the [official client references](../../development/protocol-development.md#official-references-by-client-target) and [upstream protocol references](../../development/protocol-development.md#upstream-references-by-protocol).
+
 ## Subscription Update Interval
 
 - In `Subscription Management -> Subscription Settings -> Basic Settings`, each subscription can configure “Update interval, hours”.

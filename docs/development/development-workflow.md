@@ -6,7 +6,7 @@ English | [简体中文](development-workflow.zh-CN.md)
 
 ## 1. Locate the change
 
-Start from the [development guide](getting-started.md) to find the entry point and normal callers. Keep routes in routers/, HTTP handlers in api/, business rules in services/, and persistence in models/. Update the frontend client and UI together with any changes to their API contract. Check the [configuration reference](../user/configuration.md) before altering defaults or config precedence.
+Start from the [development guide](getting-started.md) to find the entry point and normal callers. Identify the owning package or module and source file for each responsibility using the [required code standards](code-standards.md). Update the frontend client and UI together with any changes to their API contract. Check the [configuration reference](../user/configuration.md) before altering defaults or config precedence.
 
 ## 2. Implement and exercise the behavior
 
@@ -23,6 +23,8 @@ When adding or changing an API, review what an authenticated demo user could tri
 Evaluate what the handler actually does, including actions reachable through read endpoints. Test that an authenticated demo request is rejected before it writes data, sends an outbound request, or performs another restricted action. Verify the normal-mode workflow as well.
 
 ## 3. Validate locally
+
+Review the full diff using the [code review checklist](code-standards.md#review-checklist). Fix violations of ownership, scope, and error-handling rules before submitting for review.
 
 | Scope | Commands |
 | --- | --- |

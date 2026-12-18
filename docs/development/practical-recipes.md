@@ -16,7 +16,7 @@ Common development patterns and step-by-step guides for frequent tasks in Sublin
 | Add/change scheduled task | `services/scheduler/` | This file |
 | Change mihomo behavior | `services/mihomo/` | This file |
 | Change deployment | `Dockerfile`, `docker-compose.yml`, docs | `build-and-deployment.md` |
-| Add frontend feature | `webs/src/views/`, `webs/src/api/` | `development.md` |
+| Add frontend feature | `webs/src/views/`, `webs/src/api/` | [Code ownership](code-standards.md#code-ownership-and-dependencies) |
 | Change theme | `webs/src/themes/`, components | `frontend-theme-guidelines.md` |
 
 ---
@@ -25,196 +25,22 @@ Common development patterns and step-by-step guides for frequent tasks in Sublin
 
 ### Typical Flow
 
-A complete backend feature usually touches these layers:
+Follow the [code ownership rules](code-standards.md#code-ownership-and-dependencies) and trace the entry point before editing. Use only the layers the requested behavior needs.
 
-1. **Models** (`models/`) - If persistence is needed
-2. **Services** (`services/`) - Business logic
-3. **API** (`api/`) - HTTP handlers
-4. **Routers** (`routers/`) - Route registration
-5. **Frontend** (`webs/src/api/` + `webs/src/views/`) - If UI is needed
+1. Locate the existing route, handler, job, or other entry point for the feature.
+2. Put business rules in the owning service and use the model for queries and persisted updates.
+3. Keep each entry point focused on its own interaction. HTTP handlers map requests and responses, while scheduled jobs determine when work runs and report its outcome.
+4. Update the frontend client, UI, and documentation if the change affects their contracts.
 
-### Step-by-Step Example: Add "Tags" Feature
+### Rule Provider Refresh Example
 
-#### Step 1: Define the Model
-
-**File**: `models/tag.go`
-
-```go
-package models
-
-import "gorm.io/gorm"
-
-type Tag struct {
-    ID          uint   `gorm:"primaryKey"`
-    Name        string `gorm:"uniqueIndex;not null"`
-    Color       string
-    Description string
-    CreatedAt   time.Time
-    UpdatedAt   time.Time
-}
-
-func (Tag) TableName() string {
-    return "tags"
-}
-```
-
-**Add migration** in `models/db_migrate.go`:
-
-```go
-func RunMigrations(db *gorm.DB) error {
-    return db.AutoMigrate(
-        // ... existing models
-        &Tag{},
-    )
-}
-```
-
-#### Step 2: Create the Service
-
-**File**: `services/tag_service.go`
-
-```go
-package services
-
-import (
-    "sublinkPro/models"
-    "gorm.io/gorm"
-)
-
-type TagService struct {
-    db *gorm.DB
-}
-
-func NewTagService(db *gorm.DB) *TagService {
-    return &TagService{db: db}
-}
-
-func (s *TagService) ListTags() ([]models.Tag, error) {
-    var tags []models.Tag
-    err := s.db.Find(&tags).Error
-    return tags, err
-}
-
-func (s *TagService) CreateTag(tag *models.Tag) error {
-    return s.db.Create(tag).Error
-}
-
-// ... more methods
-```
-
-#### Step 3: Create the API Handler
-
-**File**: `api/tag.go`
-
-```go
-package api
-
-import (
-    "net/http"
-    "sublinkPro/services"
-    "github.com/gin-gonic/gin"
-)
-
-type TagAPI struct {
-    tagService *services.TagService
-}
-
-func NewTagAPI(tagService *services.TagService) *TagAPI {
-    return &TagAPI{tagService: tagService}
-}
-
-func (a *TagAPI) ListTags(c *gin.Context) {
-    tags, err := a.tagService.ListTags()
-    if err != nil {
-        c.JSON(http.StatusInternalServerError, gin.H{
-            "code": 500,
-            "msg":  "Failed to list tags",
-        })
-        return
-    }
-    
-    c.JSON(http.StatusOK, gin.H{
-        "code": 200,
-        "data": tags,
-    })
-}
-
-// ... more handlers
-```
-
-#### Step 4: Register Routes
-
-**File**: `routers/router.go`
-
-```go
-func SetupRouter(/* ... dependencies */) *gin.Engine {
-    // ... existing setup
-    
-    tagAPI := api.NewTagAPI(tagService)
-    
-    apiV1 := r.Group("/api/v1")
-    {
-        // Protected routes
-        apiV1.Use(middlewares.AuthToken())
-        {
-            apiV1.GET("/tags", tagAPI.ListTags)
-            apiV1.POST("/tags", tagAPI.CreateTag)
-            // ... more routes
-        }
-    }
-    
-    return r
-}
-```
-
-#### Step 5: Add Frontend Support (Optional)
-
-**File**: `webs/src/api/tags.js`
-
-```javascript
-import request from './request';
-
-export const getTags = () => {
-  return request.get('/api/v1/tags');
-};
-
-export const createTag = (data) => {
-  return request.post('/api/v1/tags', data);
-};
-```
-
-**File**: `webs/src/views/tags/index.jsx`
-
-```jsx
-import { getTags } from '@/api/tags';
-
-export default function TagsView() {
-  // ... implementation
-}
-```
-
-#### Step 6: Cross-Layer Sync
-
-When adding a backend feature with frontend:
-
-1. ✅ Add API endpoint documentation to `skills/sublinkpro/reference/api.md`
-2. ✅ Update i18n if user-facing text added
-3. ✅ Add tests for business logic
-4. ✅ Document in `docs/user/features/` if significant
+- [Route registration](../../routers/rule_provider.go) maps refresh requests to the [HTTP handlers](../../api/rule_provider.go).
+- The bulk refresh handler and the [scheduled job](../../services/scheduler/rule_provider_task.go) both call `ruleproviders.RefreshAll` in the [owning service](../../services/ruleproviders/rule_providers.go). A change to the rules common to both entry points belongs there. The scheduler owns when the automatic job runs.
+- The [rule provider model](../../models/rule_provider.go) owns persistence, including storing refresh results. The [API client](../../webs/src/api/ruleProviders.js) and the [rule providers page](../../webs/src/views/rule-providers/index.jsx) consume the HTTP contract.
 
 ### Validation
 
-```bash
-# Backend
-gofmt -w models/tag.go services/tag_service.go api/tag.go
-golangci-lint run
-go test ./...
-
-# Frontend (if added)
-cd webs
-yarn run lint
-yarn run build
-```
+Cover changed refresh behavior in the [service tests](../../services/ruleproviders/rule_providers_test.go). Exercise each affected entry point and apply the [submission checklist and local checks](development-workflow.md#3-validate-locally).
 
 ---
 

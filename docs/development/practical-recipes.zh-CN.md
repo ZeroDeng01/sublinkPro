@@ -16,7 +16,7 @@ SublinkPro 中常见开发模式和频繁任务的分步指南。
 | 添加/修改定时任务 | `services/scheduler/` | 本文件 |
 | 修改 mihomo 行为 | `services/mihomo/` | 本文件 |
 | 修改部署 | `Dockerfile`, `docker-compose.yml`, docs | `build-and-deployment.md` |
-| 添加前端功能 | `webs/src/views/`, `webs/src/api/` | `development.md` |
+| 添加前端功能 | `webs/src/views/`, `webs/src/api/` | [代码归属](code-standards.zh-CN.md#代码归属与依赖方向) |
 | 修改主题 | `webs/src/themes/`, components | `frontend-theme-guidelines.md` |
 
 ---
@@ -25,196 +25,22 @@ SublinkPro 中常见开发模式和频繁任务的分步指南。
 
 ### 典型流程
 
-完整的后端功能通常涉及这些层：
+先按[代码归属规范](code-standards.zh-CN.md#代码归属与依赖方向)追踪功能入口。只改动当前行为所需的层。
 
-1. **模型** (`models/`) - 如果需要持久化
-2. **服务** (`services/`) - 业务逻辑
-3. **API** (`api/`) - HTTP 处理器
-4. **路由** (`routers/`) - 路由注册
-5. **前端** (`webs/src/api/` + `webs/src/views/`) - 如果需要 UI
+1. 找到功能现有的路由、处理器、任务或其他入口。
+2. 业务规则放在对应服务中，查询和持久化更新交给模型。
+3. 入口只处理自身职责。HTTP 处理器转换请求与响应，定时任务负责何时执行并报告结果。
+4. 契约变化时同步更新受影响的前端请求、界面和文档。
 
-### 分步示例：添加"标签"功能
+### 规则集刷新示例
 
-#### 步骤 1：定义模型
-
-**文件**：`models/tag.go`
-
-```go
-package models
-
-import "gorm.io/gorm"
-
-type Tag struct {
-    ID          uint   `gorm:"primaryKey"`
-    Name        string `gorm:"uniqueIndex;not null"`
-    Color       string
-    Description string
-    CreatedAt   time.Time
-    UpdatedAt   time.Time
-}
-
-func (Tag) TableName() string {
-    return "tags"
-}
-```
-
-**在 `models/db_migrate.go` 中添加迁移**：
-
-```go
-func RunMigrations(db *gorm.DB) error {
-    return db.AutoMigrate(
-        // ... 现有模型
-        &Tag{},
-    )
-}
-```
-
-#### 步骤 2：创建服务
-
-**文件**：`services/tag_service.go`
-
-```go
-package services
-
-import (
-    "sublinkPro/models"
-    "gorm.io/gorm"
-)
-
-type TagService struct {
-    db *gorm.DB
-}
-
-func NewTagService(db *gorm.DB) *TagService {
-    return &TagService{db: db}
-}
-
-func (s *TagService) ListTags() ([]models.Tag, error) {
-    var tags []models.Tag
-    err := s.db.Find(&tags).Error
-    return tags, err
-}
-
-func (s *TagService) CreateTag(tag *models.Tag) error {
-    return s.db.Create(tag).Error
-}
-
-// ... 更多方法
-```
-
-#### 步骤 3：创建 API 处理器
-
-**文件**：`api/tag.go`
-
-```go
-package api
-
-import (
-    "net/http"
-    "sublinkPro/services"
-    "github.com/gin-gonic/gin"
-)
-
-type TagAPI struct {
-    tagService *services.TagService
-}
-
-func NewTagAPI(tagService *services.TagService) *TagAPI {
-    return &TagAPI{tagService: tagService}
-}
-
-func (a *TagAPI) ListTags(c *gin.Context) {
-    tags, err := a.tagService.ListTags()
-    if err != nil {
-        c.JSON(http.StatusInternalServerError, gin.H{
-            "code": 500,
-            "msg":  "获取标签列表失败",
-        })
-        return
-    }
-    
-    c.JSON(http.StatusOK, gin.H{
-        "code": 200,
-        "data": tags,
-    })
-}
-
-// ... 更多处理器
-```
-
-#### 步骤 4：注册路由
-
-**文件**：`routers/router.go`
-
-```go
-func SetupRouter(/* ... 依赖 */) *gin.Engine {
-    // ... 现有设置
-    
-    tagAPI := api.NewTagAPI(tagService)
-    
-    apiV1 := r.Group("/api/v1")
-    {
-        // 受保护的路由
-        apiV1.Use(middlewares.AuthToken())
-        {
-            apiV1.GET("/tags", tagAPI.ListTags)
-            apiV1.POST("/tags", tagAPI.CreateTag)
-            // ... 更多路由
-        }
-    }
-    
-    return r
-}
-```
-
-#### 步骤 5：添加前端支持（可选）
-
-**文件**：`webs/src/api/tags.js`
-
-```javascript
-import request from './request';
-
-export const getTags = () => {
-  return request.get('/api/v1/tags');
-};
-
-export const createTag = (data) => {
-  return request.post('/api/v1/tags', data);
-};
-```
-
-**文件**：`webs/src/views/tags/index.jsx`
-
-```jsx
-import { getTags } from '@/api/tags';
-
-export default function TagsView() {
-  // ... 实现
-}
-```
-
-#### 步骤 6：跨层同步
-
-当添加带前端的后端功能时：
-
-1. ✅ 将 API 端点文档添加到 `skills/sublinkpro/reference/api.md`
-2. ✅ 如果添加了用户可见文本，更新 i18n
-3. ✅ 为业务逻辑添加测试
-4. ✅ 如果重要，在 `docs/user/features/` 中记录
+- [路由注册](../../routers/rule_provider.go)将刷新请求交给对应的 [HTTP 处理器](../../api/rule_provider.go)。
+- 批量刷新处理器和[定时任务](../../services/scheduler/rule_provider_task.go)都调用[所属服务](../../services/ruleproviders/rule_providers.go)中的 `ruleproviders.RefreshAll`。两个入口共用的刷新规则在服务中修改。自动刷新的执行时机由调度器负责。
+- [规则集模型](../../models/rule_provider.go)负责持久化，包括保存刷新结果。[前端请求模块](../../webs/src/api/ruleProviders.js)和[规则集页面](../../webs/src/views/rule-providers/index.jsx)按 HTTP 契约调用。
 
 ### 验证
 
-```bash
-# 后端
-gofmt -w models/tag.go services/tag_service.go api/tag.go
-golangci-lint run
-go test ./...
-
-# 前端（如果添加）
-cd webs
-yarn run lint
-yarn run build
-```
+在[服务测试](../../services/ruleproviders/rule_providers_test.go)中覆盖变更后的刷新行为。验证每个受影响的入口并执行[提交前自查和本地验证](development-workflow.zh-CN.md#3-本地验证)。
 
 ---
 
