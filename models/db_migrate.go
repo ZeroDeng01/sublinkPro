@@ -265,6 +265,15 @@ func SnapshotModels() []any {
 	return append(models, &SubcriptionNode{}, &database.Migration{})
 }
 
+func migrateNodeDialerModes(db *gorm.DB) error {
+	// AutoMigrate fills a newly added column with inherit. A populated name
+	// on such a row is the prior setting and must continue to act as a default.
+	const hasName = "TRIM(COALESCE(dialer_proxy_name, '')) <> ''"
+	return db.Model(&Node{}).
+		Where("dialer_proxy_mode IS NULL OR dialer_proxy_mode = '' OR (dialer_proxy_mode = ? AND "+hasName+")", NodeDialerInherit).
+		UpdateColumn("dialer_proxy_mode", gorm.Expr("CASE WHEN "+hasName+" THEN ? ELSE ? END", NodeDialerShared, NodeDialerInherit)).Error
+}
+
 // RunMigrations 执行所有数据库迁移
 // 此函数必须在 database.Init() 之后调用
 func RunMigrations() error {
@@ -1245,6 +1254,11 @@ DIRECT = direct
 		return upgradeMieruNodeLinks(db)
 	}); err != nil {
 		utils.Error("执行迁移 0038_migrate_mieru_node_links 失败: %v", err)
+	}
+	if err := database.RunCustomMigration("0039_backfill_node_dialer_modes", func() error {
+		return migrateNodeDialerModes(db)
+	}); err != nil {
+		return fmt.Errorf("迁移节点前置代理用途失败: %w", err)
 	}
 
 	// 0023_normalize_subscription_share_timestamps - 清理分享表中的零时间/无效时间占位

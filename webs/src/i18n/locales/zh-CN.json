@@ -370,6 +370,8 @@
         "skipTls": "忽略证书验证",
         "skipTlsDescription": "跳过 TLS 证书检查",
         "skipTlsAlert": "会降低安全性，仅在信任订阅源且证书有问题时启用",
+        "testDialer": "默认测速前置",
+        "testDialerHelp": "用于继承该设置的机场节点。订阅仍按各自的链式规则和节点默认前置输出。",
         "updateAfterDetect": "更新后检测",
         "updateAfterDetectDescription": "订阅更新完成后，立即按所选策略执行该机场节点检测",
         "detectProfile": "检测策略",
@@ -1117,6 +1119,8 @@
         "test": "测试连接",
         "save": "保存 AI 设置"
       },
+      "checkFailed": "节点 {{node}} 使用前置 {{dialer}} 检测失败",
+      "failureCount": "{{count}} 个节点经前置检测失败",
       "testResult": {
         "title": "连接测试结果",
         "testing": "正在连接 AI 服务并发送测试请求...",
@@ -2060,6 +2064,28 @@
     }
   },
   "nodes": {
+    "dialer": {
+      "source": "前置代理来源",
+      "inherit": "继承机场默认",
+      "specified": "指定前置",
+      "off": "不使用节点前置",
+      "usage": "前置代理用途",
+      "keep": "保持原用途",
+      "shared": "测速，并作为订阅默认前置",
+      "testOnly": "仅用于本系统检测",
+      "invalid": "前置代理配置无效。",
+      "self": "节点不能将自己设为前置。",
+      "targetUnavailable": "所选前置节点已失效，请重新选择。",
+      "nodeOnly": "请选择一个已保存的前置节点。",
+      "nodeOrGroup": "选择要用于测速的节点，或输入订阅策略组名称。链式规则优先于订阅默认值。",
+      "direct": "直连被测节点",
+      "selectedPath": "{{name}}（节点指定）",
+      "inheritedPath": "{{name}}（机场默认）",
+      "unavailable": "节点 #{{id}} 已失效，请重新选择",
+      "testResult": "系统检测 · {{path}}",
+      "exportResult": "订阅默认前置 · {{path}}（链式规则优先）",
+      "loading": "正在读取前置节点…"
+    },
     "common": {
       "unknownNode": "未知节点"
     },
@@ -2631,7 +2657,7 @@
         "fieldLabel": "前置代理节点",
         "placeholder": "选择或输入代理节点名称/策略组名称，留空则清空前置代理",
         "helper": "提示：前置代理节点用于链式代理，流量将先经过此节点再转发。留空将清除前置代理设置。",
-        "warning": "前置代理仅 Clash-Meta 内核可用",
+        "warning": "保持原用途时，已设为仅系统检测的节点继续保持仅系统检测。",
         "confirm": "确认修改"
       }
     },
@@ -3005,6 +3031,7 @@
       "emptyRules": "暂无链式代理规则",
       "emptyRulesDescription": "链式代理可以为节点配置入口代理，实现流量中转",
       "addRule": "添加规则",
+      "previewExportDialers": "预览导出前置",
       "previewFullChain": "预览整体链路",
       "backToList": "返回列表",
       "saveRule": "保存规则",
@@ -3123,6 +3150,11 @@
         "table": {
           "node": "节点",
           "matchedRule": "匹配规则",
+          "exportDialer": "导出前置",
+          "exportSource": {
+            "rule": "链式代理规则",
+            "node": "节点默认"
+          },
           "entryProxy": "入口代理"
         }
       }

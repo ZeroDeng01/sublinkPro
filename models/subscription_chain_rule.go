@@ -487,60 +487,23 @@ func (r *SubscriptionChainRule) getFirstMatchingNodeName(nodes []Node, condition
 
 // ========== 辅助函数 ==========
 
-// ApplyChainRulesToNode 为单个节点应用链式代理规则
-// 返回值：(dialer-proxy 名称, 自定义代理组列表)
-// 优先级：链式代理规则 > 节点自身的 DialerProxyName 设置
-// 注意：此函数为兼容性保留，新代码应使用 ApplyChainRulesToNodeV2
-func ApplyChainRulesToNode(node Node, rules []SubscriptionChainRule, allNodes []Node, nodeNameMap map[int]string) (string, []CustomProxyGroup) {
-	result := ApplyChainRulesToNodeV2(node, rules, allNodes, nodeNameMap)
-	if result == nil {
-		return "", nil
-	}
-	return result.FinalDialer, result.CustomGroups
-}
-
-// ApplyChainRulesToNodeV2 为单个节点应用链式代理规则（支持多级链）
-// 返回值：完整链路解析结果（包含所有中间节点及其 dialer-proxy 设置）
-// 优先级：链式代理规则 > 节点自身的 DialerProxyName 设置
-func ApplyChainRulesToNodeV2(node Node, rules []SubscriptionChainRule, allNodes []Node, nodeNameMap map[int]string) *ChainLinkResult {
-	utils.Debug("[ChainRule] ApplyChainRulesToNodeV2: 节点 #%d (%s), 规则数=%d", node.ID, node.Name, len(rules))
-
-	// 按顺序匹配规则（链式代理规则优先级最高）
-	for _, rule := range rules {
-		if !rule.Enabled {
-			utils.Debug("[ChainRule] 规则 '%s' 未启用，跳过", rule.Name)
+// MatchSubscriptionChainRule finds the first enabled rule that resolves to a usable chain.
+func MatchSubscriptionChainRule(node Node, rules []SubscriptionChainRule, allNodes []Node, nodeNameMap map[int]string) (*ChainLinkResult, *SubscriptionChainRule) {
+	for i := range rules {
+		rule := &rules[i]
+		if !rule.Enabled || !rule.MatchTargetCondition(node) {
 			continue
 		}
-
-		utils.Debug("[ChainRule] 检查规则 '%s' 是否匹配节点 #%d", rule.Name, node.ID)
-
-		if rule.MatchTargetCondition(node) {
-			utils.Debug("[ChainRule] 规则 '%s' 匹配成功，开始解析链路", rule.Name)
-			chainResult, err := rule.ResolveChainLinks(allNodes, nodeNameMap)
-			if err != nil {
-				utils.Warn("规则 %s 解析失败: %v", rule.Name, err)
-				continue
-			}
-			if chainResult != nil && chainResult.FinalDialer != "" {
-				utils.Debug("[ChainRule] 返回链路: %d 级, FinalDialer=%s (覆盖节点原 DialerProxyName='%s')",
-					len(chainResult.Links), chainResult.FinalDialer, node.DialerProxyName)
-				return chainResult
-			}
-		} else {
-			utils.Debug("[ChainRule] 规则 '%s' 不匹配节点 #%d", rule.Name, node.ID)
+		result, err := rule.ResolveChainLinks(allNodes, nodeNameMap)
+		if err != nil {
+			utils.Warn("规则 %s 解析失败: %v", rule.Name, err)
+			continue
+		}
+		if result != nil && result.FinalDialer != "" {
+			return result, rule
 		}
 	}
-
-	// 如果没有规则匹配，使用节点自身的 DialerProxyName
-	if node.DialerProxyName != "" {
-		utils.Debug("[ChainRule] 没有规则匹配，使用节点自身 DialerProxyName='%s'", node.DialerProxyName)
-		return &ChainLinkResult{
-			FinalDialer: node.DialerProxyName,
-		}
-	}
-
-	utils.Debug("[ChainRule] 没有规则匹配节点 #%d，无 dialer-proxy", node.ID)
-	return nil
+	return nil, nil
 }
 
 // CollectCustomProxyGroups 收集所有规则中的自定义代理组

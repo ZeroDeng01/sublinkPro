@@ -184,15 +184,16 @@ export default function ChainProxyDialog({ open, onClose, subscription }) {
     setEditingRule(null);
   };
 
-  const handlePreview = async () => {
+  const handlePreview = async (view) => {
+    setPreviewData({ exportDialers: view === 'export-dialers' });
     setPreviewOpen(true);
     setPreviewLoading(true);
     try {
-      const res = await previewChainLinks(subscription.ID);
-      setPreviewData(res?.data || null);
+      const res = await previewChainLinks(subscription.ID, view);
+      setPreviewData({ ...res?.data, exportDialers: view === 'export-dialers' });
     } catch (err) {
       console.error('Failed to preview chain links:', err);
-      setPreviewData(null);
+      setPreviewData({ exportDialers: view === 'export-dialers' });
     } finally {
       setPreviewLoading(false);
     }
@@ -523,13 +524,25 @@ export default function ChainProxyDialog({ open, onClose, subscription }) {
           )}
         </DialogContent>
 
-        <DialogActions sx={{ px: isMobile ? 2 : 3, py: 1.5, bgcolor: mutedPanelSurface, borderTop: '1px solid', borderColor: panelBorder }}>
+        <DialogActions
+          sx={{
+            flexWrap: 'wrap',
+            px: isMobile ? 2 : 3,
+            py: 1.5,
+            bgcolor: mutedPanelSurface,
+            borderTop: '1px solid',
+            borderColor: panelBorder
+          }}
+        >
           {!editMode ? (
             <>
               <Button onClick={onClose}>{t('common.close')}</Button>
+              <Button variant="outlined" color="info" onClick={() => handlePreview('export-dialers')}>
+                {t('subscriptions.chain.previewExportDialers')}
+              </Button>
               {rules.length > 0 && (
                 <>
-                  <Button variant="outlined" color="info" startIcon={<VisibilityIcon />} onClick={handlePreview}>
+                  <Button variant="outlined" color="info" startIcon={<VisibilityIcon />} onClick={() => handlePreview()}>
                     {t('subscriptions.chain.previewFullChain')}
                   </Button>
                   <Button variant="contained" startIcon={<AddIcon />} onClick={handleAdd}>

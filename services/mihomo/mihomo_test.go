@@ -76,7 +76,7 @@ func TestSpeedTestEOFReleasesConnections(t *testing.T) {
 	}))
 	t.Cleanup(proxy.Close)
 	for range 3 {
-		_, _, downloaded, _, _, err := MihomoSpeedTest(proxy.URL+"#test", server.URL, time.Second, false, "", false, "", "average", 100, "", "")
+		_, _, downloaded, _, _, err := MihomoSpeedTest(proxy.URL+"#test", server.URL, time.Second, false, "", false, "", "average", 100, CheckDialer{})
 		if err != nil || downloaded != 16*1024 {
 			t.Fatalf("downloaded %d bytes: %v", downloaded, err)
 		}

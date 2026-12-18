@@ -153,6 +153,13 @@ func TestMasqueOutputAndValidation(t *testing.T) {
 	_, privateKey, publicKey := testutil.GenerateECDSAKey(t)
 	link := EncodeMasqueURL(Masque{Server: "test.example", Port: 443, PrivateKey: privateKey, PublicKey: publicKey,
 		IPv4: "192.0.2.2", DialerProxy: "link-dialer"})
+	withoutDialer, err := LinkToProxy(Urls{Url: link, OmitDialerProxy: true}, OutputConfig{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if withoutDialer.Dialer_proxy != "" {
+		t.Fatalf("embedded dialer was retained: %q", withoutDialer.Dialer_proxy)
+	}
 	for _, mode := range []string{"h2", "h3", masqueL4} {
 		t.Run(mode, func(t *testing.T) {
 			for _, enableUDP := range []bool{false, true} {

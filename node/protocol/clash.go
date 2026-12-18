@@ -259,6 +259,7 @@ type Config struct {
 type Urls struct {
 	Url             string
 	DialerProxyName string
+	OmitDialerProxy bool // Explicitly suppress a dialer embedded in a protocol link.
 	ClashExtra      string
 }
 
@@ -384,6 +385,9 @@ func LinkToProxy(link Urls, config OutputConfig) (Proxy, error) {
 	}
 	if err := ApplyClashExtra(&proxy, link.ClashExtra); err != nil {
 		return Proxy{}, err
+	}
+	if link.OmitDialerProxy {
+		proxy.Dialer_proxy = ""
 	}
 	return proxy, nil
 }

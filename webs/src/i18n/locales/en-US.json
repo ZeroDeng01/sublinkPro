@@ -370,6 +370,8 @@
         "skipTls": "Ignore certificate verification",
         "skipTlsDescription": "Skip TLS certificate checks",
         "skipTlsAlert": "This reduces security. Enable only for trusted subscription sources with certificate issues.",
+        "testDialer": "Default check dialer",
+        "testDialerHelp": "Used for checks on this airport’s nodes that inherit the setting. Subscriptions use their chain rules and node defaults.",
         "updateAfterDetect": "Check after update",
         "updateAfterDetectDescription": "Run the selected check strategy for this airport's nodes immediately after subscription update completes",
         "detectProfile": "Check strategy",
@@ -1117,6 +1119,8 @@
         "test": "Test connection",
         "save": "Save AI settings"
       },
+      "checkFailed": "{{node}} failed its check through {{dialer}}",
+      "failureCount": "{{count}} nodes failed checks through dialers",
       "testResult": {
         "title": "Connection Test Result",
         "testing": "Connecting to the AI service and sending a test request...",
@@ -2060,6 +2064,28 @@
     }
   },
   "nodes": {
+    "dialer": {
+      "source": "Dialer source",
+      "inherit": "Inherit airport default",
+      "specified": "Specify a dialer",
+      "off": "Use no node dialer",
+      "usage": "Dialer usage",
+      "keep": "Keep existing usage",
+      "shared": "Use for checks and as the subscription default",
+      "testOnly": "Use only for system checks",
+      "invalid": "The dialer configuration is invalid.",
+      "self": "A node cannot use itself as its dialer.",
+      "targetUnavailable": "The selected dialer is unavailable. Select another node.",
+      "nodeOnly": "Select a saved dialer node.",
+      "nodeOrGroup": "Select a node for checks or enter a subscription group name. Chain rules take precedence over the subscription default.",
+      "direct": "Direct to the node under test",
+      "selectedPath": "{{name}} (node setting)",
+      "inheritedPath": "{{name}} (airport default)",
+      "unavailable": "Node #{{id}} is unavailable. Select another node.",
+      "testResult": "System checks · {{path}}",
+      "exportResult": "Subscription default · {{path}} (chain rules take precedence)",
+      "loading": "Loading dialer node…"
+    },
     "common": {
       "unknownNode": "Unknown node"
     },
@@ -2631,7 +2657,7 @@
         "fieldLabel": "Dialer proxy node",
         "placeholder": "Select or enter a proxy node or policy group name; leave blank to clear dialer proxy",
         "helper": "Tip: dialer proxy is used for chain proxy, sending traffic through this node before forwarding. Leave blank to clear dialer proxy settings.",
-        "warning": "Dialer proxy is only available with Clash-Meta core",
+        "warning": "Keeping the existing usage preserves settings that are limited to system checks.",
         "confirm": "Confirm change"
       }
     },
@@ -3005,6 +3031,7 @@
       "emptyRules": "No chain proxy rules yet",
       "emptyRulesDescription": "Chain proxy can configure entry proxies for nodes to relay traffic.",
       "addRule": "Add rule",
+      "previewExportDialers": "Preview exported dialers",
       "previewFullChain": "Preview full chain",
       "backToList": "Back to list",
       "saveRule": "Save rule",
@@ -3123,6 +3150,11 @@
         "table": {
           "node": "Node",
           "matchedRule": "Matched rule",
+          "exportDialer": "Exported dialer",
+          "exportSource": {
+            "rule": "Chain rule",
+            "node": "Node default"
+          },
           "entryProxy": "Entry proxy"
         }
       }

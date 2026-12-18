@@ -832,6 +832,7 @@ func (sub *Subcription) GetSub(clientType string) error {
 		}
 	}
 
+	PrepareSubscriptionDialers(sub.Nodes)
 	// 调用共用的过滤方法
 	sub.Nodes = sub.ApplyFilters(sub.Nodes)
 
@@ -1599,8 +1600,20 @@ func (sub *Subcription) ApplyNodeFilterScripts(nodes []Node, scripts []ScriptWit
 		return nodes
 	}
 
-	result := nodes
-	nodesJSON, err := json.Marshal(nodesForFilterScript(result))
+	var result []Node
+	applied := false
+	type dialerSetting struct {
+		mode string
+		id   int
+		name string
+	}
+	settingsByID := make(map[int]dialerSetting)
+	for _, node := range nodes {
+		if node.ID != 0 && (node.OmitsSubscriptionDialer() || node.DialerProxyNodeID != 0) {
+			settingsByID[node.ID] = dialerSetting{mode: node.DialerProxyMode, id: node.DialerProxyNodeID, name: node.DialerProxyName}
+		}
+	}
+	nodesJSON, err := json.Marshal(nodesForFilterScript(nodes))
 	if err != nil {
 		utils.Error("序列化节点失败: %v", err)
 		return nodes
@@ -1622,7 +1635,23 @@ func (sub *Subcription) ApplyNodeFilterScripts(nodes []Node, scripts []ScriptWit
 			continue
 		}
 		result = newNodes
+		applied = true
 		nodesJSON = resJSON
+	}
+	if !applied {
+		return nodes
+	}
+	for i := range result {
+		node := &result[i]
+		// Only saved nodes carry their original dialer settings through a script.
+		node.DialerProxyMode, node.DialerProxyNodeID = "", 0
+		if original, ok := settingsByID[node.ID]; ok {
+			node.DialerProxyMode = original.mode
+			if original.name == node.DialerProxyName {
+				node.DialerProxyNodeID = original.id
+			}
+		}
+		node.DialerProxyName = node.SubscriptionDialerName()
 	}
 
 	return result
@@ -1632,6 +1661,8 @@ func nodesForFilterScript(nodes []Node) []Node {
 	result := make([]Node, 0, len(nodes))
 	for _, node := range nodes {
 		node.Name = node.EffectiveName()
+		node.DialerProxyMode = ""
+		node.DialerProxyNodeID = 0
 		// 脚本收到的是运行时副本，Name 已切换为实际出站名称；设为 remark 避免后续渲染再次回退到 LinkName。
 		node.NameMode = NodeNameModeRemark
 		node.EffectiveNameValue = node.Name

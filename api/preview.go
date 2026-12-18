@@ -191,6 +191,11 @@ func previewFormSubscription(req PreviewRequest) (*models.PreviewResult, error) 
 	// 使用与 GetSub 相同的混合排序逻辑构建节点列表
 	allNodes := buildNodesWithMixedSort(req)
 	totalCount := len(allNodes)
+	models.PrepareSubscriptionDialers(allNodes)
+	for i := range allNodes {
+		allNodes[i].DialerProxyMode = ""
+		allNodes[i].DialerProxyNodeID = 0
+	}
 
 	// 应用脚本处理（filterNode 脚本）
 	if len(req.Scripts) > 0 && len(allNodes) > 0 {

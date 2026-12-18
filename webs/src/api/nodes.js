@@ -152,11 +152,11 @@ export function batchUpdateNodeGroup(ids, group) {
 }
 
 // 批量更新节点前置代理
-export function batchUpdateNodeDialerProxy(ids, dialerProxyName) {
+export function batchUpdateNodeDialerProxy(ids, options) {
   return request({
     url: '/v1/nodes/batch-update-dialer-proxy',
     method: 'post',
-    data: { ids, dialerProxyName }
+    data: { ids, ...options }
   });
 }
 

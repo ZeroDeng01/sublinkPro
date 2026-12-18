@@ -143,6 +143,7 @@ const createAirportFormState = (overrides = {}) => ({
   group: '',
   downloadWithProxy: false,
   proxyLink: '',
+  testDialerNodeId: 0,
   userAgent: '',
   requestHeaders: [],
   fetchUsageInfo: false,
@@ -533,6 +534,7 @@ export default function AirportList() {
       group: airport.group || '',
       downloadWithProxy: airport.downloadWithProxy || false,
       proxyLink: airport.proxyLink || '',
+      testDialerNodeId: airport.testDialerNodeId || 0,
       userAgent: airport.userAgent || '',
       requestHeaders: normalizeRequestHeadersForForm(airport.requestHeaders),
       fetchUsageInfo: airport.fetchUsageInfo || false,
@@ -557,7 +559,7 @@ export default function AirportList() {
     setIsEdit(true);
     setAirportForm(editForm);
     setAirportFormSnapshot(editForm);
-    if (airport.downloadWithProxy) {
+    if (airport.downloadWithProxy || airport.testDialerNodeId) {
       fetchProxyNodes();
     }
     setFormOpen(true);

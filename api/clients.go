@@ -422,60 +422,6 @@ func buildClientNodeNamePlan(sub models.Subcription) models.NodeNamePlan {
 	return models.BuildNodeNamePlan(sub.Nodes, sub.NodeNamePreprocess, sub.NodeNameRule, protocol.GetProtocolFromLink)
 }
 
-// buildClashNodeNameMap 预先计算每个节点最终可引用的代理名称。
-// 后续节点链接重命名、代理组和 dialer-proxy 都复用这张表，保证引用名称一致。
-func buildClashNodeNameMap(sub models.Subcription) map[int]string {
-	return buildClientNodeNamePlan(sub).NodeNameMap
-}
-
-func addDialerProxyNameAlias(aliasToFinal map[string]string, conflicts map[string]bool, alias, finalName string) {
-	alias = strings.TrimSpace(alias)
-	finalName = strings.TrimSpace(finalName)
-	if alias == "" || finalName == "" || conflicts[alias] {
-		return
-	}
-	if existing, exists := aliasToFinal[alias]; exists && existing != finalName {
-		delete(aliasToFinal, alias)
-		conflicts[alias] = true
-		return
-	}
-	aliasToFinal[alias] = finalName
-}
-
-func buildDialerProxyNameMap(nodes []models.Node, nodeNameMap map[int]string) map[string]string {
-	aliasToFinal := make(map[string]string)
-	conflicts := make(map[string]bool)
-	for _, n := range nodes {
-		finalName := nodeNameMap[n.ID]
-		addDialerProxyNameAlias(aliasToFinal, conflicts, finalName, finalName)
-		addDialerProxyNameAlias(aliasToFinal, conflicts, n.EffectiveName(), finalName)
-		addDialerProxyNameAlias(aliasToFinal, conflicts, n.Name, finalName)
-		addDialerProxyNameAlias(aliasToFinal, conflicts, n.LinkName, finalName)
-	}
-	return aliasToFinal
-}
-
-func normalizeDialerProxyName(name string, dialerProxyNameMap map[string]string) string {
-	trimmedName := strings.TrimSpace(name)
-	if trimmedName == "" {
-		return ""
-	}
-	if finalName, ok := dialerProxyNameMap[trimmedName]; ok {
-		return finalName
-	}
-	return trimmedName
-}
-
-func resolveClashDialerProxy(node models.Node, finalNodeName string, chainNodeDialerMap map[string]string, targetNodeDialerMap map[int]string, dialerProxyNameMap map[string]string) string {
-	dialerProxy := strings.TrimSpace(node.DialerProxyName)
-	if chainDialer, exists := chainNodeDialerMap[finalNodeName]; exists {
-		dialerProxy = chainDialer
-	} else if targetDialer, exists := targetNodeDialerMap[node.ID]; exists {
-		dialerProxy = targetDialer
-	}
-	return normalizeDialerProxyName(dialerProxy, dialerProxyNameMap)
-}
-
 func prepareRendererResponse(c *gin.Context, prepared preparedClientResponse) (resolvedPreparedResponse, bool) {
 	resolved := applyPreparedResponseMode(prepared)
 	sub := resolved.Subscription
@@ -806,46 +752,9 @@ func buildPreparedMihomoYAML(c *gin.Context, prepared preparedClientResponse) (m
 	// 构建节点ID到最终名称的映射（用于链式代理规则解析）
 	nodeNamePlan := buildClientNodeNamePlan(sub)
 	nodeNameMap := nodeNamePlan.NodeNameMap
-	dialerProxyNameMap := buildDialerProxyNameMap(sub.Nodes, nodeNameMap)
-
-	// 收集自定义代理组
+	dialerPlan := buildClashDialerPlan(sub.Nodes, chainRules, nodeNameMap)
 	customGroups := models.CollectCustomProxyGroups(chainRules, sub.Nodes, nodeNameMap)
 
-	// ========== 第一阶段：预先收集所有链路的中间节点 dialer-proxy 映射 ==========
-	// key: 节点名称, value: 该节点应设置的 dialer-proxy
-	chainNodeDialerMap := make(map[string]string)
-	// 同时记录每个目标节点应使用的 FinalDialer
-	targetNodeDialerMap := make(map[int]string)
-
-	if len(chainRules) > 0 {
-		for _, v := range sub.Nodes {
-			// 检查该节点是否匹配任何链式规则
-			chainResult := models.ApplyChainRulesToNodeV2(v, chainRules, sub.Nodes, nodeNameMap)
-			if chainResult != nil && chainResult.FinalDialer != "" {
-				// 记录目标节点的 dialer-proxy
-				targetNodeDialerMap[v.ID] = chainResult.FinalDialer
-				// 收集链路中间节点的 dialer-proxy 映射
-				for _, link := range chainResult.Links {
-					// 只处理非代理组类型的中间节点（代理组类型的 dialer-proxy 由组本身处理）
-					if !link.IsGroup && link.DialerProxy != "" {
-						// 如果同一节点在多个规则中作为中间节点，使用最先匹配的
-						if _, exists := chainNodeDialerMap[link.ProxyName]; !exists {
-							chainNodeDialerMap[link.ProxyName] = link.DialerProxy
-						}
-					}
-				}
-				// 收集中间节点自定义代理组内节点的 dialer-proxy 映射
-				for memberName, dialerProxy := range chainResult.GroupMemberDialerMap {
-					if _, exists := chainNodeDialerMap[memberName]; !exists {
-						chainNodeDialerMap[memberName] = dialerProxy
-					}
-				}
-			}
-		}
-		utils.Debug("[ChainProxy] 收集完成: 目标节点=%d, 中间节点=%d", len(targetNodeDialerMap), len(chainNodeDialerMap))
-	}
-
-	// ========== 第二阶段：遍历节点生成配置 ==========
 	preserveClashExtra := prepared.ClientType == "clash" || prepared.ClientType == "mihomo"
 	for idx, v := range sub.Nodes {
 		// 计算 dialer-proxy（链式代理规则）
@@ -853,7 +762,8 @@ func buildPreparedMihomoYAML(c *gin.Context, prepared preparedClientResponse) (m
 		finalNodeName := nodeNamePlan.NodeNameAt(idx, v.ID)
 		// 使用最终名称重写链接，确保 proxy.name 与代理组、dialer-proxy 引用一致。
 		nodeLink := utils.RenameNodeLink(v.Link, finalNodeName)
-		dialerProxy := resolveClashDialerProxy(v, finalNodeName, chainNodeDialerMap, targetNodeDialerMap, dialerProxyNameMap)
+		dialerProxy := dialerPlan.resolve(v, finalNodeName).name
+		omitDialer := dialerProxy == "" && v.OmitsSubscriptionDialer()
 
 		links := models.SplitNodeOutputLinks(v.Link)
 		switch {
@@ -870,6 +780,7 @@ func buildPreparedMihomoYAML(c *gin.Context, prepared preparedClientResponse) (m
 				urls = append(urls, protocol.Urls{
 					Url:             renamedLink,
 					DialerProxyName: dialerProxy,
+					OmitDialerProxy: omitDialer,
 				})
 			}
 			continue
@@ -888,6 +799,7 @@ func buildPreparedMihomoYAML(c *gin.Context, prepared preparedClientResponse) (m
 				urls = append(urls, protocol.Urls{
 					Url:             link,
 					DialerProxyName: dialerProxy,
+					OmitDialerProxy: omitDialer,
 				})
 			}
 		// 默认
@@ -899,6 +811,7 @@ func buildPreparedMihomoYAML(c *gin.Context, prepared preparedClientResponse) (m
 			urls = append(urls, protocol.Urls{
 				Url:             nodeLink,
 				DialerProxyName: dialerProxy,
+				OmitDialerProxy: omitDialer,
 				ClashExtra:      clashExtra,
 			})
 		}

@@ -423,8 +423,18 @@ export default function NodeDetailsPanel({
             label={t('nodes.details.labels.source')}
             value={node.Source === 'manual' ? t('nodes.details.values.manualAdd') : node.Source}
           />
-          {node.DialerProxyName && (
-            <DetailItem icon={<LinkIcon fontSize="small" />} label={t('nodes.details.labels.dialerProxy')} value={node.DialerProxyName} />
+          {(node.DialerProxyName || node.DialerProxyMode === 'test_only' || (node.DialerProxyMode === 'inherit' && node.SourceID > 0)) && (
+            <DetailItem
+              icon={<LinkIcon fontSize="small" />}
+              label={t('nodes.details.labels.dialerProxy')}
+              value={
+                node.DialerProxyMode === 'test_only'
+                  ? `${t('nodes.dialer.testOnly')} · #${node.DialerProxyNodeID}`
+                  : node.DialerProxyMode === 'inherit'
+                    ? t('nodes.dialer.inherit')
+                    : node.DialerProxyName
+              }
+            />
           )}
 
           {node.Tags && (

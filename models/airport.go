@@ -80,9 +80,10 @@ type Airport struct {
 	Group             string                `json:"group"`                                  // 导入节点的默认分组
 	DownloadWithProxy bool                  `gorm:"default:false" json:"downloadWithProxy"` // 是否使用代理下载
 	ProxyLink         string                `gorm:"type:text" json:"proxyLink"`             // 代理节点链接
-	UserAgent         string                `json:"userAgent"`                              // 自定义User-Agent
-	RequestHeaders    AirportRequestHeaders `gorm:"type:text" json:"requestHeaders"`        // 自定义请求头
-	NodeCount         int                   `gorm:"-" json:"nodeCount"`                     // 节点数量（非数据库字段）
+	TestDialerNodeID  int                   `gorm:"not null;default:0" json:"testDialerNodeId"`
+	UserAgent         string                `json:"userAgent"`                       // 自定义User-Agent
+	RequestHeaders    AirportRequestHeaders `gorm:"type:text" json:"requestHeaders"` // 自定义请求头
+	NodeCount         int                   `gorm:"-" json:"nodeCount"`              // 节点数量（非数据库字段）
 	// 用量信息相关字段
 	FetchUsageInfo               bool   `gorm:"default:false" json:"fetchUsageInfo"`               // 是否获取用量信息
 	UsageUpload                  int64  `gorm:"default:0" json:"usageUpload"`                      // 已上传流量（字节）
@@ -154,7 +155,7 @@ func (a *Airport) Add() error {
 }
 
 // Update 更新机场 (Write-Through)
-func (a *Airport) Update(priority *int32) error {
+func (a *Airport) Update(priority *int32, testDialerNodeID *int) error {
 	a.normalizeCountryFillSettings()
 	fields := []string{
 		"Name", "URL", "CronExpr", "Enabled", "LastRunTime", "NextRunTime",
@@ -168,6 +169,10 @@ func (a *Airport) Update(priority *int32) error {
 	if priority != nil {
 		a.Priority = *priority
 		fields = append(fields, "Priority")
+	}
+	if testDialerNodeID != nil {
+		a.TestDialerNodeID = *testDialerNodeID
+		fields = append(fields, "TestDialerNodeID")
 	}
 	err := database.DB.Model(a).Select(fields).Updates(a).Error
 	if err != nil {
@@ -353,6 +358,17 @@ func GetAirportByID(id int) (*Airport, error) {
 	}
 	airportCache.Set(airport.ID, airport)
 	return &airport, nil
+}
+
+// AirportTestDialerIDs returns a snapshot for a detection run.
+func AirportTestDialerIDs() map[int]int {
+	ids := make(map[int]int)
+	for _, airport := range airportCache.GetAll() {
+		if airport.TestDialerNodeID > 0 {
+			ids[airport.ID] = airport.TestDialerNodeID
+		}
+	}
+	return ids
 }
 
 // IncrementSuccessCount 增加成功次数

@@ -191,6 +191,12 @@ Notes:
 - If “fetch usage information” is enabled, the system reuses the same custom Header values when refreshing airport usage.
 - `User-Agent` is managed as a separate field. Custom Header does not allow another `User-Agent` entry.
 
+### Set a default check dialer
+
+In the airport editor’s advanced settings, select **Default check dialer**. Existing and newly imported nodes from that airport can inherit this setting. Edit an individual node to choose another dialer or select **Use no node dialer**. Clearing the airport setting removes the inherited dialer for the next run.
+
+The default covers latency and download checks, along with IP and unlock checks enabled for the run. **Use proxy download** controls upstream fetching. [Chain rules and node subscription defaults](chain-proxy.md#node-dialers-and-subscription-export) control the user subscription. A missing configured dialer causes the check to report an error.
+
 ### Configure scheduled updates
 
 Two scheduled update methods are supported:

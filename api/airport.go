@@ -208,6 +208,13 @@ func AirportAdd(c *gin.Context) {
 		AutoFillCountry:              req.AutoFillCountry,
 		BackfillExistingCountry:      req.BackfillExistingCountry,
 	}
+	if req.TestDialerNodeID != nil {
+		if err := models.ValidateDialerNodeID(*req.TestDialerNodeID); err != nil {
+			failDialerConfig(c, err)
+			return
+		}
+		airport.TestDialerNodeID = *req.TestDialerNodeID
+	}
 	if req.Priority != nil {
 		airport.Priority = *req.Priority
 	}
@@ -311,7 +318,13 @@ func AirportUpdate(c *gin.Context) {
 	existing.AutoFillCountry = req.AutoFillCountry
 	existing.BackfillExistingCountry = req.BackfillExistingCountry
 
-	if err := existing.Update(req.Priority); err != nil {
+	if req.TestDialerNodeID != nil && *req.TestDialerNodeID != existing.TestDialerNodeID {
+		if err := models.ValidateDialerNodeID(*req.TestDialerNodeID); err != nil {
+			failDialerConfig(c, err)
+			return
+		}
+	}
+	if err := existing.Update(req.Priority, req.TestDialerNodeID); err != nil {
 		utils.FailWithMsg(c, "更新失败: "+err.Error())
 		return
 	}

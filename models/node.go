@@ -37,6 +37,8 @@ type Node struct {
 	LinkCountry        string //节点所属国家、落地IP国家
 	LandingIP          string //落地IP地址
 	DialerProxyName    string
+	DialerProxyMode    string `gorm:"size:16;not null;default:inherit" json:",omitempty"`
+	DialerProxyNodeID  int    `gorm:"not null;default:0" json:",omitempty"`
 	Source             string `gorm:"default:'manual'"`
 	SourceID           int
 	SourceSort         int `gorm:"default:0"` // 上游订阅中的顺序（从1开始；0表示未初始化）
@@ -481,6 +483,9 @@ func UpdateNodeFields(id int, updates map[string]any) error {
 // Add 添加节点
 func (node *Node) Add() error {
 	node.NormalizeNameModeDefaults()
+	if node.DialerProxyMode == "" {
+		node.DialerProxyMode = defaultNodeDialerMode(node.DialerProxyName, node.DialerProxyNodeID)
+	}
 	if err := EnsureNodeNameAvailable(node.Name, node.ID); err != nil {
 		return err
 	}
@@ -496,15 +501,19 @@ func (node *Node) Add() error {
 }
 
 // Update 更新节点
-func (node *Node) Update() error {
+func (node *Node) Update(writeDialer bool) error {
 	node.NormalizeNameModeDefaults()
 	if err := EnsureNodeNameAvailable(node.Name, node.ID); err != nil {
 		return err
 	}
 	node.syncLinkHash()
 	node.UpdatedAt = time.Now()
+	fields := []string{"Name", "NameMode", "Link", "ClashExtra", "LinkHash", "Group", "LinkName", "LinkAddress", "LinkHost", "LinkPort", "LinkCountry", "Protocol", "ContentHash", "UpdatedAt"}
+	if writeDialer {
+		fields = append(fields, "DialerProxyName", "DialerProxyMode", "DialerProxyNodeID")
+	}
 	// Write-Through: 先写数据库
-	err := database.DB.Model(node).Select("Name", "NameMode", "Link", "ClashExtra", "LinkHash", "DialerProxyName", "Group", "LinkName", "LinkAddress", "LinkHost", "LinkPort", "LinkCountry", "Protocol", "ContentHash", "UpdatedAt").Updates(node).Error
+	err := database.DB.Model(node).Select(fields).Updates(node).Error
 	if err != nil {
 		return err
 	}
@@ -515,7 +524,11 @@ func (node *Node) Update() error {
 		cachedNode.Link = node.Link
 		cachedNode.ClashExtra = node.ClashExtra
 		cachedNode.LinkHash = node.LinkHash
-		cachedNode.DialerProxyName = node.DialerProxyName
+		if writeDialer {
+			cachedNode.DialerProxyName = node.DialerProxyName
+			cachedNode.DialerProxyMode = node.DialerProxyMode
+			cachedNode.DialerProxyNodeID = node.DialerProxyNodeID
+		}
 		cachedNode.Group = node.Group
 		cachedNode.LinkName = node.LinkName
 		cachedNode.LinkAddress = node.LinkAddress
@@ -1601,31 +1614,6 @@ func BatchUpdateGroup(ids []int, group string) error {
 	for _, id := range ids {
 		if n, ok := nodeCache.Get(id); ok {
 			n.Group = group
-			nodeCache.Set(id, n)
-		}
-	}
-	return nil
-}
-
-// BatchUpdateDialerProxy 批量更新节点前置代理 - 使用事务保证原子性
-func BatchUpdateDialerProxy(ids []int, dialerProxyName string) error {
-	if len(ids) == 0 {
-		return nil
-	}
-
-	// 使用事务更新
-	err := database.WithTransaction(func(tx *gorm.DB) error {
-		return tx.Model(&Node{}).Where("id IN ?", ids).Update("dialer_proxy_name", dialerProxyName).Error
-	})
-
-	if err != nil {
-		return err
-	}
-
-	// 事务成功后更新缓存
-	for _, id := range ids {
-		if n, ok := nodeCache.Get(id); ok {
-			n.DialerProxyName = dialerProxyName
 			nodeCache.Set(id, n)
 		}
 	}

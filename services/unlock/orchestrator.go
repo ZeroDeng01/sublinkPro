@@ -10,8 +10,8 @@ import (
 	"github.com/metacubex/mihomo/constant"
 )
 
-func CheckUnlock(nodeLink string, timeout time.Duration, landingCountry string, providers []string) models.UnlockSummary {
-	proxyAdapter, err := mihomo.GetMihomoAdapter(nodeLink)
+func CheckUnlock(nodeLink string, timeout time.Duration, landingCountry string, providers []string, dialer mihomo.CheckDialer) models.UnlockSummary {
+	proxyAdapter, err := mihomo.GetMihomoAdapterForCheck(nodeLink, dialer)
 	if err != nil {
 		return models.UnlockSummary{Providers: buildUnlockErrorResults(providers, err.Error())}
 	}

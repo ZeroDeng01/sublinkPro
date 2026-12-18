@@ -193,12 +193,16 @@ func RunSpeedTestWithConfig(nodes []models.Node, trigger models.TaskTrigger, pro
 
 	// 节点结果存储（用于阶段二）
 	type nodeResult struct {
-		node    models.Node
-		latency int
-		err     error
-		unlock  models.UnlockSummary
+		node             models.Node
+		latency          int
+		err              error
+		unlock           models.UnlockSummary
+		dialer           mihomo.CheckDialer
+		invalidDialer    bool
+		failedWithDialer bool
 	}
 	nodeResults := make([]nodeResult, len(nodes))
+	airportDialers := models.AirportTestDialerIDs()
 
 	// 批量收集：测速结果列表（任务完成后批量写入数据库）
 	speedTestResults := make([]models.SpeedTestResult, 0, len(nodes))
@@ -270,29 +274,17 @@ func RunSpeedTestWithConfig(nodes []models.Node, trigger models.TaskTrigger, pro
 			detectIPInLatency := detectCountry && speedTestMode == "tcp"
 			detectQualityInLatency := detectQuality && speedTestMode == "tcp"
 
-			// 准备 dialer 参数（如果节点配置了前置代理）
-			dialerName := ""
-			dialerLink := ""
-			if n.DialerProxyName != "" {
-				// 查找 dialer 节点（按名称或 LinkName）
-				if dialerNode, found := models.GetNodeByName(n.DialerProxyName); found && dialerNode != nil {
-					dialerName = dialerNode.EffectiveName()
-					dialerLink = dialerNode.Link
-				}
+			dialer, dialerErr := resolveTestDialer(n, airportDialers[n.SourceID])
+			var latency int
+			var landingIP string
+			var qualityInfo *mihomo.QualityCheckResult
+			err := dialerErr
+			if err == nil {
+				latency, landingIP, qualityInfo, err = mihomo.MihomoDelayTest(
+					n.Link, latencyTestUrl, speedTestTimeout, includeHandshake,
+					detectIPInLatency, landingIPUrl, detectQualityInLatency, qualityCheckURL, dialer,
+				)
 			}
-
-			latency, landingIP, qualityInfo, err := mihomo.MihomoDelayTest(
-				n.Link,
-				latencyTestUrl,
-				speedTestTimeout,
-				includeHandshake,
-				detectIPInLatency,
-				landingIPUrl,
-				detectQualityInLatency,
-				qualityCheckURL,
-				dialerName,
-				dialerLink,
-			)
 
 			// TCP模式下先更新落地IP和国家，供解锁检测使用
 			if detectIPInLatency && landingIP != "" {
@@ -305,14 +297,14 @@ func RunSpeedTestWithConfig(nodes []models.Node, trigger models.TaskTrigger, pro
 			}
 
 			// 在结果锁外检测解锁。延迟测试失败的节点仍可能访问部分平台。
-			if unlockSem != nil {
+			if unlockSem != nil && dialerErr == nil {
 				select {
 				case unlockSem <- struct{}{}:
 				case <-ctx.Done():
 					return
 				}
 				if ctx.Err() == nil {
-					summary := unlock.CheckUnlock(n.Link, speedTestTimeout, n.LinkCountry, unlockProviders)
+					summary := unlock.CheckUnlock(n.Link, speedTestTimeout, n.LinkCountry, unlockProviders, dialer)
 					n.UnlockSummary = models.BuildUnlockSummaryJSON(summary)
 					n.UnlockCheckAt = summary.UpdatedAt
 				}
@@ -327,7 +319,11 @@ func RunSpeedTestWithConfig(nodes []models.Node, trigger models.TaskTrigger, pro
 				return
 			}
 
-			nodeResults[idx] = nodeResult{node: n, latency: latency, err: err}
+			failedWithDialer := err != nil && (dialerErr != nil || dialer.Name != "")
+			nodeResults[idx] = nodeResult{
+				node: n, latency: latency, err: err, dialer: dialer,
+				invalidDialer: dialerErr != nil, failedWithDialer: failedWithDialer,
+			}
 			currentCompleted := int(completedCount) + 1
 			completedCount++
 
@@ -347,7 +343,7 @@ func RunSpeedTestWithConfig(nodes []models.Node, trigger models.TaskTrigger, pro
 			// TCP模式下收集结果（稍后批量写入）
 			if speedTestMode == "tcp" {
 				preserveSpeed := config.PreserveSpeedResult
-				if detectQualityInLatency {
+				if detectQualityInLatency && dialerErr == nil {
 					applyNodeQualityInfo(&n, qualityInfo)
 				}
 				if err != nil {
@@ -359,6 +355,9 @@ func RunSpeedTestWithConfig(nodes []models.Node, trigger models.TaskTrigger, pro
 					}
 					n.DelayTime = -1
 					n.DelayStatus = constants.StatusTimeout
+					if dialerErr != nil {
+						n.DelayStatus = constants.StatusError
+					}
 				} else {
 					successCount++
 					utils.Debug("节点 [%s] 延迟测试成功: %d ms", n.Name, latency)
@@ -429,11 +428,16 @@ func RunSpeedTestWithConfig(nodes []models.Node, trigger models.TaskTrigger, pro
 			}
 			// 格式化节点显示项（包含分组和来源信息，方便手机端查看）
 			currentItemDisplay := formatNodeDisplayItem(n.Name, n.Group, n.Source)
-			_ = tm.UpdateProgress(taskID, progressCurrent, currentItemDisplay, map[string]any{
-				"status":  resultStatus,
-				"phase":   "latency",
-				"latency": latency,
-			})
+			resultData := map[string]any{"status": resultStatus, "phase": "latency", "latency": latency}
+			if dialerErr != nil {
+				resultData["error"] = dialerErr.Error()
+			} else if failedWithDialer {
+				resultData["error"] = "使用检测前置 " + dialer.Name + " 测量延迟失败"
+			}
+			if failedWithDialer {
+				resultData["dialerFailure"] = map[string]string{"node": n.EffectiveName(), "dialer": dialer.Name}
+			}
+			_ = tm.UpdateProgress(taskID, progressCurrent, currentItemDisplay, resultData)
 
 			// 同时更新任务的 Total（如果是 mihomo 模式）
 			if speedTestMode != "tcp" && idx == 0 {
@@ -488,10 +492,10 @@ func RunSpeedTestWithConfig(nodes []models.Node, trigger models.TaskTrigger, pro
 				mu.Lock()
 				failCount++
 				completedCount++
-				if detectQuality {
+				if detectQuality && !nr.invalidDialer {
 					resetNodeQualityInfo(&nr.node)
 				}
-				if detectUnlock {
+				if detectUnlock && !nr.invalidDialer {
 					nr.node.UnlockSummary = models.BuildUnlockSummaryJSON(nr.unlock)
 					nr.node.UnlockCheckAt = nr.unlock.UpdatedAt
 				}
@@ -499,6 +503,9 @@ func RunSpeedTestWithConfig(nodes []models.Node, trigger models.TaskTrigger, pro
 				nr.node.SpeedStatus = constants.StatusError // 因延迟失败无法测速
 				nr.node.DelayTime = -1
 				nr.node.DelayStatus = constants.StatusTimeout
+				if nr.invalidDialer {
+					nr.node.DelayStatus = constants.StatusError
+				}
 				nr.node.LatencyCheckAt = time.Now().Format("2006-01-02 15:04:05")
 				// 收集结果到批量更新列表（不再立即写数据库）
 				speedTestResults = append(speedTestResults, models.SpeedTestResult{
@@ -551,17 +558,6 @@ func RunSpeedTestWithConfig(nodes []models.Node, trigger models.TaskTrigger, pro
 				}
 
 				// 速度测试（延迟已在阶段一获取，同时可选检测落地IP）
-				// 准备 dialer 参数（如果节点配置了前置代理）
-				dialerName := ""
-				dialerLink := ""
-				if result.node.DialerProxyName != "" {
-					// 查找 dialer 节点（按名称或 LinkName）
-					if dialerNode, found := models.GetNodeByName(result.node.DialerProxyName); found && dialerNode != nil {
-						dialerName = dialerNode.EffectiveName()
-						dialerLink = dialerNode.Link
-					}
-				}
-
 				speed, _, bytesDownloaded, landingIP, qualityInfo, err := mihomo.MihomoSpeedTest(
 					result.node.Link,
 					speedTestUrl,
@@ -572,8 +568,7 @@ func RunSpeedTestWithConfig(nodes []models.Node, trigger models.TaskTrigger, pro
 					qualityCheckURL,
 					speedRecordMode,
 					peakSampleInterval,
-					dialerName,
-					dialerLink,
+					result.dialer,
 				)
 
 				mu.Lock()
@@ -634,6 +629,7 @@ func RunSpeedTestWithConfig(nodes []models.Node, trigger models.TaskTrigger, pro
 
 				if err != nil {
 					atomic.AddInt32(&failCount, 1)
+					result.failedWithDialer = result.dialer.Name != ""
 					if detectQuality {
 						resetNodeQualityInfo(&result.node)
 					}
@@ -647,6 +643,9 @@ func RunSpeedTestWithConfig(nodes []models.Node, trigger models.TaskTrigger, pro
 						"speed":   -1,
 						"latency": result.latency,
 						"error":   err.Error(),
+					}
+					if result.failedWithDialer {
+						resultData["dialerFailure"] = map[string]string{"node": result.node.EffectiveName(), "dialer": result.dialer.Name}
 					}
 				} else {
 					atomic.AddInt32(&successCount, 1)
@@ -696,7 +695,7 @@ func RunSpeedTestWithConfig(nodes []models.Node, trigger models.TaskTrigger, pro
 				}
 
 				if detectUnlock {
-					unlockSummary := unlock.CheckUnlock(result.node.Link, speedTestTimeout, result.node.LinkCountry, unlockProviders)
+					unlockSummary := unlock.CheckUnlock(result.node.Link, speedTestTimeout, result.node.LinkCountry, unlockProviders, result.dialer)
 					result.unlock = unlockSummary
 					result.node.UnlockSummary = models.BuildUnlockSummaryJSON(unlockSummary)
 					result.node.UnlockCheckAt = unlockSummary.UpdatedAt
@@ -838,6 +837,19 @@ func RunSpeedTestWithConfig(nodes []models.Node, trigger models.TaskTrigger, pro
 			"fail":    failCount,
 			"total":   totalNodes,
 			"traffic": trafficData,
+		}
+		var dialerFailureCount int
+		for _, result := range nodeResults {
+			if !result.failedWithDialer {
+				continue
+			}
+			dialerFailureCount++
+			if dialerFailureCount == 1 {
+				resultData["dialerFailure"] = map[string]string{"node": result.node.EffectiveName(), "dialer": result.dialer.Name}
+			}
+		}
+		if dialerFailureCount > 0 {
+			resultData["dialerFailureCount"] = dialerFailureCount
 		}
 		if detectUnlock {
 			unlockSummaries := make([]models.UnlockSummary, 0, len(speedTestResults))

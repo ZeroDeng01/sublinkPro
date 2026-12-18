@@ -179,6 +179,9 @@ const TaskProgressItem = ({ task, currentTime, onStopTask, isStopping }) => {
     return unlockText;
   }, [task.result, task.taskType, t]);
 
+  const dialerFailure = task.taskType === 'speed_test' && (task.result?.dialerFailure || task.result?.data?.dialerFailure);
+  const dialerFailureCount = task.result?.dialerFailureCount;
+
   return (
     <Box
       sx={{
@@ -420,6 +423,12 @@ const TaskProgressItem = ({ task, currentTime, onStopTask, isStopping }) => {
                     }}
                   >
                     {resultDisplay}
+                  </Typography>
+                )}
+                {dialerFailure && (
+                  <Typography variant="caption" component="div" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
+                    {dialerFailureCount > 1 && `${t('nodes.dialer.failureCount', { count: dialerFailureCount })} · `}
+                    {t('nodes.dialer.checkFailed', { node: dialerFailure.node, dialer: dialerFailure.dialer || t('common.none') })}
                   </Typography>
                 )}
               </Box>

@@ -13,7 +13,7 @@ import useResolvedColorScheme from 'hooks/useResolvedColorScheme';
 import { useTranslation } from 'react-i18next';
 
 // project imports
-import SearchableNodeSelect from 'components/SearchableNodeSelect';
+import NodeDialerFields from './NodeDialerFields';
 import { getNodeDialogPaperSx, getNodeFieldControlSx, getNodeThemeTokens } from '../nodeTheme';
 
 /**
@@ -34,6 +34,11 @@ export default function BatchDialerProxyDialog({
   const { isDark } = useResolvedColorScheme();
   const tokens = getNodeThemeTokens(theme, isDark);
   const fieldControlSx = getNodeFieldControlSx(tokens);
+  const { dialerProxyMode, dialerProxyNodeId, dialerProxyName } = value;
+  const valid =
+    dialerProxyMode === 'off' ||
+    dialerProxyMode === 'inherit' ||
+    Boolean(dialerProxyNodeId || (dialerProxyMode !== 'test_only' && dialerProxyName?.trim()));
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth PaperProps={{ sx: getNodeDialogPaperSx(theme, tokens) }}>
@@ -46,21 +51,12 @@ export default function BatchDialerProxyDialog({
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
           {t('nodes.batch.dialerProxyDialog.description', { count: selectedCount })}
         </Typography>
-        <SearchableNodeSelect
+        <NodeDialerFields
+          value={value}
+          onChange={(changes) => setValue({ ...value, ...changes })}
           nodes={proxyNodeOptions}
           loading={loadingProxyNodes}
-          value={value}
-          onChange={(newValue) => {
-            const name = typeof newValue === 'string' ? newValue : newValue?.Name || '';
-            setValue(name);
-          }}
-          displayField="Name"
-          valueField="Name"
-          label={t('nodes.batch.dialerProxyDialog.fieldLabel')}
-          placeholder={t('nodes.batch.dialerProxyDialog.placeholder')}
-          helperText={t('nodes.batch.dialerProxyDialog.helper')}
-          freeSolo={true}
-          limit={50}
+          batch
           sx={fieldControlSx}
         />
         <Alert severity="warning" sx={{ mt: 1, borderColor: tokens.softBorder, bgcolor: tokens.nestedPanelSurface }}>
@@ -69,7 +65,7 @@ export default function BatchDialerProxyDialog({
       </DialogContent>
       <DialogActions sx={{ bgcolor: tokens.mutedPanelSurface, borderTop: '1px solid', borderColor: tokens.panelBorder }}>
         <Button onClick={onClose}>{t('common.cancel')}</Button>
-        <Button variant="contained" onClick={onSubmit}>
+        <Button variant="contained" onClick={onSubmit} disabled={!valid}>
           {t('nodes.batch.dialerProxyDialog.confirm')}
         </Button>
       </DialogActions>
@@ -80,7 +76,7 @@ export default function BatchDialerProxyDialog({
 BatchDialerProxyDialog.propTypes = {
   open: PropTypes.bool.isRequired,
   selectedCount: PropTypes.number.isRequired,
-  value: PropTypes.string.isRequired,
+  value: PropTypes.object.isRequired,
   setValue: PropTypes.func.isRequired,
   proxyNodeOptions: PropTypes.array.isRequired,
   loadingProxyNodes: PropTypes.bool.isRequired,

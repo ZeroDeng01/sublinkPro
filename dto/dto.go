@@ -39,6 +39,7 @@ type AirportRequest struct {
 	Group                        string                 `json:"group"`
 	DownloadWithProxy            bool                   `json:"downloadWithProxy"`
 	ProxyLink                    string                 `json:"proxyLink"`
+	TestDialerNodeID             *int                   `json:"testDialerNodeId"`
 	UserAgent                    string                 `json:"userAgent"`
 	RequestHeaders               []AirportRequestHeader `json:"requestHeaders"`
 	FetchUsageInfo               bool                   `json:"fetchUsageInfo"`               // 是否获取用量信息

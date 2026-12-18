@@ -2,6 +2,7 @@ package api
 
 import (
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 	"sublink/database"
@@ -217,6 +218,37 @@ func parsePagination(c *gin.Context) (int, int) {
 	return page, pageSize
 }
 
+func nodeDialerForm(c *gin.Context) (models.NodeDialerUpdate, error) {
+	var update models.NodeDialerUpdate
+	if value, exists := c.GetPostForm("dialerProxyMode"); exists {
+		update.Mode = &value
+	}
+	if value, exists := c.GetPostForm("dialerProxyName"); exists {
+		update.Name = &value
+	}
+	if value, exists := c.GetPostForm("dialerProxyNodeId"); exists {
+		id, err := strconv.Atoi(value)
+		if err != nil || id < 0 {
+			return update, fmt.Errorf("无效的前置代理节点 ID")
+		}
+		update.NodeID = &id
+	}
+	return update, nil
+}
+
+func failDialerConfig(c *gin.Context, err error) {
+	key := "nodes.dialer.invalid"
+	switch {
+	case errors.Is(err, models.ErrDialerNeedsNode):
+		key = "nodes.dialer.nodeOnly"
+	case errors.Is(err, models.ErrDialerSelf):
+		key = "nodes.dialer.self"
+	case errors.Is(err, models.ErrDialerNodeUnavailable):
+		key = "nodes.dialer.targetUnavailable"
+	}
+	utils.FailWithI18n(c, err.Error(), key, nil)
+}
+
 func NodeUpdadte(c *gin.Context) {
 	var Node models.Node
 	name := c.PostForm("name")
@@ -227,7 +259,6 @@ func NodeUpdadte(c *gin.Context) {
 	if !hasNameMode {
 		nameMode, hasNameMode = c.GetPostForm("NameMode")
 	}
-	dialerProxyName := c.PostForm("dialerProxyName")
 	group := c.PostForm("group")
 	if link == "" {
 		utils.FailWithMsg(c, "节点链接不能为空")
@@ -240,6 +271,14 @@ func NodeUpdadte(c *gin.Context) {
 	err := Node.Find()
 	if err != nil {
 		utils.FailWithMsg(c, err.Error())
+		return
+	}
+	dialerUpdate, err := nodeDialerForm(c)
+	if err == nil {
+		err = dialerUpdate.Apply(&Node)
+	}
+	if err != nil {
+		failDialerConfig(c, err)
 		return
 	}
 	storedLink := Node.Link
@@ -290,7 +329,6 @@ func NodeUpdadte(c *gin.Context) {
 		// 链接发生变化后，旧链接对应的未建模 Clash 字段不再可靠，必须丢弃以避免错配。
 		Node.ClashExtra = ""
 	}
-	Node.DialerProxyName = dialerProxyName
 	Node.Group = group
 	Node.Protocol = protocol.GetProtocolFromLink(link)
 
@@ -331,7 +369,7 @@ func NodeUpdadte(c *gin.Context) {
 		}
 	}
 
-	err = Node.Update()
+	err = Node.Update(dialerUpdate.Present())
 	if err != nil {
 		if failNodeNameConflict(c, err) {
 			return
@@ -474,10 +512,17 @@ func NodeAdd(c *gin.Context) {
 		nameModeInput = c.PostForm("NameMode")
 	}
 	nameMode := models.NormalizeNodeNameMode(nameModeInput)
-	dialerProxyName := c.PostForm("dialerProxyName")
 	group := c.PostForm("group")
 	if link == "" {
 		utils.FailWithMsg(c, "link  不能为空")
+		return
+	}
+	dialerUpdate, err := nodeDialerForm(c)
+	if err == nil {
+		err = dialerUpdate.Apply(&Node)
+	}
+	if err != nil {
+		failDialerConfig(c, err)
 		return
 	}
 	userProvidedName := strings.TrimSpace(name) != ""
@@ -524,7 +569,7 @@ func NodeAdd(c *gin.Context) {
 				n.LinkHost = proxy.Server
 				n.LinkPort = strconv.Itoa(proxy.Port.Int())
 				n.LinkAddress = proxy.Server + ":" + n.LinkPort
-				n.DialerProxyName = dialerProxyName
+				n.DialerProxyName, n.DialerProxyMode, n.DialerProxyNodeID = Node.DialerProxyName, Node.DialerProxyMode, Node.DialerProxyNodeID
 				n.Group = group
 				n.Protocol = protocol.GetProtocolFromLink(proxyLink)
 
@@ -590,7 +635,6 @@ func NodeAdd(c *gin.Context) {
 	Node.LinkPort = identity.Port
 
 	Node.Link = link
-	Node.DialerProxyName = dialerProxyName
 	Node.Group = group
 	Node.Protocol = protocol.GetProtocolFromLink(link)
 
@@ -756,8 +800,8 @@ func NodeBatchUpdateGroup(c *gin.Context) {
 // NodeBatchUpdateDialerProxy 批量更新节点前置代理
 func NodeBatchUpdateDialerProxy(c *gin.Context) {
 	var req struct {
-		IDs             []int  `json:"ids"`
-		DialerProxyName string `json:"dialerProxyName"`
+		IDs []int `json:"ids"`
+		models.NodeDialerUpdate
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		utils.FailWithMsg(c, "参数错误")
@@ -767,9 +811,15 @@ func NodeBatchUpdateDialerProxy(c *gin.Context) {
 		utils.FailWithMsg(c, "请选择要修改的节点")
 		return
 	}
-	err := models.BatchUpdateDialerProxy(req.IDs, req.DialerProxyName)
+	err := models.BatchUpdateDialerProxy(req.IDs, req.NodeDialerUpdate)
 	if err != nil {
-		utils.FailWithMsg(c, "批量更新前置代理失败")
+		if errors.Is(err, models.ErrDialerNeedsNode) || errors.Is(err, models.ErrDialerSelf) ||
+			errors.Is(err, models.ErrDialerNodeUnavailable) || errors.Is(err, models.ErrDialerInvalidMode) {
+			failDialerConfig(c, err)
+		} else {
+			utils.Error("批量更新前置代理失败: %v", err)
+			utils.FailWithI18n(c, "批量更新前置代理失败", "nodes.page.messages.batchDialerProxyFailed", nil)
+		}
 		return
 	}
 	utils.OkWithMsg(c, "批量更新前置代理成功")

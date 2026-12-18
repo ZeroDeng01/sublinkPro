@@ -47,6 +47,7 @@ import {
   batchUpdateNodeCountry,
   getProtocolUIMeta
 } from 'api/nodes';
+import { getAirport } from 'api/airports';
 import { getNodeCheckMeta } from 'api/nodeCheck';
 import { getTags, batchSetNodeTags, batchRemoveNodeTags } from 'api/tags';
 
@@ -163,6 +164,7 @@ export default function NodeList() {
   const [nodeDialogOpen, setNodeDialogOpen] = useState(false);
   const [isEditNode, setIsEditNode] = useState(false);
   const [currentNode, setCurrentNode] = useState(null);
+  const [dialerAirport, setDialerAirport] = useState(null);
   const [nodeForm, setNodeForm] = useState({
     name: '',
     nameMode: 'link',
@@ -276,7 +278,7 @@ export default function NodeList() {
 
   // 批量修改前置代理
   const [batchDialerProxyDialogOpen, setBatchDialerProxyDialogOpen] = useState(false);
-  const [batchDialerProxyValue, setBatchDialerProxyValue] = useState('');
+  const [batchDialerProxyValue, setBatchDialerProxyValue] = useState({});
 
   // 批量修改来源
   const [batchSourceDialogOpen, setBatchSourceDialogOpen] = useState(false);
@@ -371,7 +373,7 @@ export default function NodeList() {
     [t]
   );
 
-  // 获取代理节点选项（用于订阅下载代理选择）
+  // 获取节点前置代理的选项。
   const fetchProxyNodes = useCallback(async () => {
     if (proxyNodeOptions.length > 0) return; // 已加载过则不重复加载
     setLoadingProxyNodes(true);
@@ -384,6 +386,28 @@ export default function NodeList() {
       setLoadingProxyNodes(false);
     }
   }, [proxyNodeOptions.length]);
+
+  const hasConfiguredDialer = Boolean(currentNode?.DialerProxyName || currentNode?.DialerProxyNodeID || dialerAirport?.testDialerNodeId);
+  useEffect(() => {
+    if (nodeDialogOpen && hasConfiguredDialer) fetchProxyNodes();
+  }, [nodeDialogOpen, hasConfiguredDialer, fetchProxyNodes]);
+
+  useEffect(() => {
+    if (!nodeDialogOpen) return;
+    const airportId = currentNode?.SourceID;
+    if (!airportId) return;
+    let active = true;
+    getAirport(airportId)
+      .then((response) => {
+        if (active) setDialerAirport(response.data);
+      })
+      .catch(() => {
+        if (active) setDialerAirport(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [nodeDialogOpen, currentNode?.SourceID]);
 
   // 初始化加载
   useEffect(() => {
@@ -693,6 +717,7 @@ export default function NodeList() {
   const handleEditNode = (node) => {
     setIsEditNode(true);
     setCurrentNode(node);
+    setDialerAirport(null);
     // 解析节点的标签，将字符串转换为标签对象数组
     let nodeTags = [];
     if (node.Tags) {
@@ -709,6 +734,8 @@ export default function NodeList() {
       nameMode: node.NameMode || 'link',
       link: node.Link?.split(',').join('\n') || '',
       dialerProxyName: node.DialerProxyName || '',
+      dialerProxyNodeId: node.DialerProxyNodeID || 0,
+      dialerProxyMode: node.DialerProxyMode || '',
       group: node.Group || '',
       mergeMode: '1',
       tags: nodeTags
@@ -840,7 +867,7 @@ export default function NodeList() {
       showMessage(t('nodes.page.messages.selectModifyRequired'), 'warning');
       return;
     }
-    setBatchDialerProxyValue('');
+    setBatchDialerProxyValue({});
     fetchProxyNodes();
     setBatchDialerProxyDialogOpen(true);
   };
@@ -848,7 +875,8 @@ export default function NodeList() {
   const handleSubmitBatchDialerProxy = async () => {
     try {
       const ids = selectedNodes.map((node) => node.ID);
-      await batchUpdateNodeDialerProxy(ids, batchDialerProxyValue);
+      const { dialerProxyMode, dialerProxyName = '', dialerProxyNodeId = 0 } = batchDialerProxyValue;
+      await batchUpdateNodeDialerProxy(ids, { dialerProxyMode: dialerProxyMode || undefined, dialerProxyName, dialerProxyNodeId });
       showMessage(t('nodes.page.messages.batchDialerProxySuccess', { count: selectedNodes.length }));
       setSelectedNodes([]);
       setBatchDialerProxyDialogOpen(false);
@@ -993,6 +1021,21 @@ export default function NodeList() {
 
     // 提取标签名称
     const tagNames = (nodeForm.tags || []).map((t) => t.name || t).join(',');
+    const dialer = nodeForm.dialerChanged
+      ? {
+          dialerProxyName: nodeForm.dialerProxyName.trim(),
+          dialerProxyNodeId: nodeForm.dialerProxyNodeId || 0,
+          dialerProxyMode: nodeForm.dialerProxyMode
+        }
+      : {};
+    if (dialer.dialerProxyMode === 'test_only' && !dialer.dialerProxyNodeId) {
+      showMessage(t('nodes.dialer.nodeOnly'), 'warning');
+      return;
+    }
+    if (['shared', 'group'].includes(dialer.dialerProxyMode) && !dialer.dialerProxyNodeId && !dialer.dialerProxyName) {
+      showMessage(t('nodes.dialer.nodeOrGroup'), 'warning');
+      return;
+    }
 
     try {
       if (isEditNode) {
@@ -1003,7 +1046,7 @@ export default function NodeList() {
           link: processedLink,
           name: nodeForm.name.trim(),
           nameMode: nodeForm.nameMode || 'link',
-          dialerProxyName: nodeForm.dialerProxyName.trim(),
+          ...dialer,
           group: nodeForm.group.trim(),
           tags: tagNames
         });
@@ -1018,7 +1061,7 @@ export default function NodeList() {
             const res = await addNodes({
               link,
               name: '',
-              dialerProxyName: nodeForm.dialerProxyName.trim(),
+              ...dialer,
               group: nodeForm.group.trim(),
               tags: tagNames
             });
@@ -1368,6 +1411,8 @@ export default function NodeList() {
         onClose={() => setNodeDialogOpen(false)}
         onSubmit={handleSubmitNode}
         onFetchProxyNodes={fetchProxyNodes}
+        airport={currentNode?.SourceID ? dialerAirport || { id: currentNode.SourceID } : null}
+        nodeId={currentNode?.ID}
       />
 
       {/* 测速设置对话框 */}

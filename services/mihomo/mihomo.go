@@ -76,26 +76,20 @@ func (p *dialerProxy) Close() error {
 	return p.closeErr
 }
 
-// GetMihomoAdapter creates a Mihomo Proxy Adapter from a node link
+// GetMihomoAdapter creates a proxy adapter from a node link.
 func GetMihomoAdapter(nodeLink string) (constant.Proxy, error) {
-	return getMihomoAdapterWithContext(nodeLink, nil, "")
+	return GetMihomoAdapterForCheck(nodeLink, CheckDialer{})
 }
 
-// GetMihomoAdapterWithDialer creates a Mihomo Proxy Adapter with dialer proxy support
-// dialerName: name of the dialer proxy to use (matches node.EffectiveName())
-// dialerLink: link of the dialer proxy node
-func GetMihomoAdapterWithDialer(nodeLink, dialerName, dialerLink string) (constant.Proxy, error) {
-	return getMihomoAdapterWithContext(nodeLink, &dialerInfo{Name: dialerName, Link: dialerLink}, dialerName)
+// CheckDialer is the resolved front proxy for a system check. OmitEmbedded
+// omits the built-in dialer of the node being checked when direct mode is selected.
+type CheckDialer struct {
+	Name         string
+	Link         string
+	OmitEmbedded bool
 }
 
-// dialerInfo holds dialer proxy information
-type dialerInfo struct {
-	Name string
-	Link string
-}
-
-// getMihomoAdapterWithContext creates a Mihomo Proxy Adapter with optional dialer context
-func getMihomoAdapterWithContext(nodeLink string, dialer *dialerInfo, dialerProxyName string) (constant.Proxy, error) {
+func GetMihomoAdapterForCheck(nodeLink string, dialer CheckDialer) (constant.Proxy, error) {
 	// 1. Parse node link to Proxy struct
 	// We use a default OutputConfig as we only need the proxy connection info
 	outputConfig := protocol.OutputConfig{
@@ -112,7 +106,7 @@ func getMihomoAdapterWithContext(nodeLink string, dialer *dialerInfo, dialerProx
 
 	// We need to handle the case where ParseNodeLink might be better, but LinkToProxy expects Urls struct
 	// LinkToProxy handles various protocols
-	proxyStruct, err := protocol.LinkToProxy(protocol.Urls{Url: nodeLink}, outputConfig)
+	proxyStruct, err := protocol.LinkToProxy(protocol.Urls{Url: nodeLink, OmitDialerProxy: dialer.OmitEmbedded}, outputConfig)
 	if err != nil {
 		return nil, fmt.Errorf("convert link to proxy error: %v", err)
 	}
@@ -132,7 +126,7 @@ func getMihomoAdapterWithContext(nodeLink string, dialer *dialerInfo, dialerProx
 
 	// 3. Build proxy map with dialer support if provided
 	var proxyAdapter constant.Proxy
-	if dialer != nil && dialer.Name != "" && dialer.Link != "" {
+	if dialer.Name != "" && dialer.Link != "" {
 		// Parse dialer node to build proxy map
 		dialerProxyStruct, err := protocol.LinkToProxy(protocol.Urls{Url: dialer.Link}, outputConfig)
 		if err != nil {
@@ -167,10 +161,7 @@ func getMihomoAdapterWithContext(nodeLink string, dialer *dialerInfo, dialerProx
 		// Create mock tunnel with dialer in proxy map
 		mockTunnel := &mockTunnel{proxies: proxies}
 
-		// Add dialer-proxy field to test node if dialerProxyName specified
-		if dialerProxyName != "" {
-			proxyMap["dialer-proxy"] = dialerProxyName
-		}
+		proxyMap["dialer-proxy"] = dialer.Name
 
 		// Parse test node with tunnel context
 		proxyAdapter, err = adapter.ParseProxy(proxyMap, adapter.WithTunnelForAPI(mockTunnel))
@@ -229,8 +220,6 @@ func MihomoDelayWithAdapter(proxyAdapter constant.Proxy, testUrl string, timeout
 // landingIPUrl: IP查询服务URL，空则使用默认值 https://api.ipify.org
 // detectQuality: 是否检测 IP 质量
 // qualityURL: 质量查询服务 URL，空则使用默认值 https://my.123169.xyz/v1/info
-// dialerName: 前置代理节点名称（对应 node.EffectiveName()）
-// dialerLink: 前置代理节点链接
 // 返回: latency(ms), landingIP(若未检测或失败则为空), quality(若未检测或失败则为nil), error
 func MihomoDelayTest(
 	nodeLink string,
@@ -241,8 +230,7 @@ func MihomoDelayTest(
 	landingIPUrl string,
 	detectQuality bool,
 	qualityURL string,
-	dialerName string,
-	dialerLink string,
+	dialer CheckDialer,
 ) (latency int, landingIP string, quality *QualityCheckResult, err error) {
 	// Recover from any panics
 	defer func() {
@@ -259,12 +247,7 @@ func MihomoDelayTest(
 	}
 
 	// 创建 adapter（支持 dialer）
-	var proxyAdapter constant.Proxy
-	if dialerName != "" && dialerLink != "" {
-		proxyAdapter, err = GetMihomoAdapterWithDialer(nodeLink, dialerName, dialerLink)
-	} else {
-		proxyAdapter, err = GetMihomoAdapter(nodeLink)
-	}
+	proxyAdapter, err := GetMihomoAdapterForCheck(nodeLink, dialer)
 	if err != nil {
 		return 0, "", nil, err
 	}
@@ -296,8 +279,6 @@ func MihomoDelayTest(
 // qualityURL: 质量查询服务 URL，空则使用默认值 https://my.123169.xyz/v1/info
 // speedRecordMode: 速度记录模式 "average"=平均速度, "peak"=峰值速度
 // peakSampleInterval: 峰值采样间隔（毫秒），仅在peak模式下生效，范围50-200
-// dialerName: 前置代理节点名称（对应 node.EffectiveName()）
-// dialerLink: 前置代理节点链接
 // 返回: speed(MB/s), latency(ms), bytesDownloaded, landingIP(若未检测或失败则为空), quality(若未检测或失败则为nil), error
 func MihomoSpeedTest(
 	nodeLink string,
@@ -309,8 +290,7 @@ func MihomoSpeedTest(
 	qualityURL string,
 	speedRecordMode string,
 	peakSampleInterval int,
-	dialerName string,
-	dialerLink string,
+	dialer CheckDialer,
 ) (speed float64, latency int, bytesDownloaded int64, landingIP string, quality *QualityCheckResult, err error) {
 	// Recover from any panics and return error with zero values
 	defer func() {
@@ -335,12 +315,7 @@ func MihomoSpeedTest(
 	}
 
 	// 创建 adapter（支持 dialer）
-	var proxyAdapter constant.Proxy
-	if dialerName != "" && dialerLink != "" {
-		proxyAdapter, err = GetMihomoAdapterWithDialer(nodeLink, dialerName, dialerLink)
-	} else {
-		proxyAdapter, err = GetMihomoAdapter(nodeLink)
-	}
+	proxyAdapter, err := GetMihomoAdapterForCheck(nodeLink, dialer)
 	if err != nil {
 		return 0, 0, 0, "", nil, err
 	}

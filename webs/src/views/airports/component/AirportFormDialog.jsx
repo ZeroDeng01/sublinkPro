@@ -520,6 +520,21 @@ export default function AirportFormDialog({
 
               <Divider sx={{ my: 0.5, borderColor: panelBorder }} />
 
+              <SearchableNodeSelect
+                nodes={proxyNodeOptions}
+                loading={loadingProxyNodes}
+                value={
+                  proxyNodeOptions.find((node) => node.ID === airportForm.testDialerNodeId) ||
+                  (airportForm.testDialerNodeId ? { ID: airportForm.testDialerNodeId, Name: `#${airportForm.testDialerNodeId}` } : null)
+                }
+                valueField="ID"
+                label={t('airports.form.advanced.testDialer')}
+                helperText={t('airports.form.advanced.testDialerHelp')}
+                onChange={(node) => setAirportForm({ ...airportForm, testDialerNodeId: node?.ID || 0 })}
+                onFocus={onFetchProxyNodes}
+                size="small"
+              />
+
               <Box>
                 <Box sx={controlRowSx}>
                   <Box>
@@ -740,6 +755,7 @@ AirportFormDialog.propTypes = {
     group: PropTypes.string,
     downloadWithProxy: PropTypes.bool,
     proxyLink: PropTypes.string,
+    testDialerNodeId: PropTypes.number,
     userAgent: PropTypes.string,
     requestHeaders: PropTypes.arrayOf(
       PropTypes.shape({

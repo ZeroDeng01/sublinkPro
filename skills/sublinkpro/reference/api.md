@@ -152,7 +152,7 @@ Demo mode restricts node mutations, IP detail lookups, and clearing the IP cache
 ### Add Node
 **POST** `/nodes/add` — **form**
 - **Required:** `link` (proxy URI, WireGuard config text, or Clash YAML containing `proxies:`)
-- Optional: `name`, `nameMode` (`link` = use upstream name, `remark` = use custom `name`; `custom` is accepted as an alias of `remark`), `dialerProxyName`, `group`
+- Optional: `name`, `nameMode` (`link` = use upstream name, `remark` = use custom `name`; `custom` is accepted as an alias of `remark`), `dialerProxyName`, `dialerProxyMode`, `dialerProxyNodeId`, `group`
 - Mieru accepts standard `mieru://` and simple `mierus://` share links. One share link adds one node. Clash/mihomo subscription export skips nodes whose bindings cannot be expressed as one server, one transport and one port or contiguous port range. Clash/mihomo YAML imports generate simple links.
 - Sudoku accepts official `sudoku://` short links and Clash/mihomo YAML `type: sudoku` entries. The protocol filter value is `sudoku`. `/c?client=clash` and `/c?client=mihomo` export these nodes as YAML. The native v2ray and Surge outputs skip them.
 - MASQUE accepts compatible `masque://` links and Mihomo YAML `type: masque` entries. The protocol filter value is `masque`. Use `client=clash` or `client=mihomo` for YAML and `client=uri` for node links. These outputs carry the client private key. The native v2ray and Surge outputs skip MASQUE.
@@ -160,7 +160,9 @@ Demo mode restricts node mutations, IP detail lookups, and clearing the IP cache
 ### Update Node
 **POST** `/nodes/update` — **form**
 - Located by `oldlink` (and/or `oldname`), NOT by id.
-- Fields: `oldname`, `oldlink`, `link` (required, the new/confirmed link), `name`, `nameMode`, `dialerProxyName`, `group`, `tags`
+- Fields: `oldname`, `oldlink`, `link` (required, the new/confirmed link), `name`, `nameMode`, `dialerProxyName`, `dialerProxyMode`, `dialerProxyNodeId`, `group`, `tags`
+
+The dialer mode may be `shared` for checks and the subscription default, `test_only` for checks only, `group` for a subscription policy group, `inherit` for the airport check default, or `off` to clear the node’s default and skip inheritance. Use `dialerProxyNodeId` for a saved node, such as `dialerProxyMode=test_only` and `dialerProxyNodeId=17`. Use `dialerProxyName` for a policy-group name or legacy name. Omit the dialer fields to retain the existing setup. Database upgrade assigns `shared` to nodes with a saved dialer name and `inherit` to nodes without a dialer. New nodes without a dialer use `inherit`. A valid subscription chain rule takes priority over the node default. With `test_only` and no rule, Clash/Mihomo output omits the target node’s `dialer-proxy`.
 
 ### Delete Node
 **DELETE** `/nodes/delete` (query: `?id=123`)
@@ -170,7 +172,7 @@ Demo mode restricts node mutations, IP detail lookups, and clearing the IP cache
 
 ### Batch Update Group / Dialer-Proxy / Source / Country (all JSON)
 - **POST** `/nodes/batch-update-group` — `{"ids":[...], "group":"US"}`
-- **POST** `/nodes/batch-update-dialer-proxy` — `{"ids":[...], "dialerProxyName":"..."}`
+- **POST** `/nodes/batch-update-dialer-proxy` — `{"ids":[1,2], "dialerProxyMode":"test_only", "dialerProxyNodeId":17}`. Omit the mode to keep each node’s existing usage when changing its dialer.
 - **POST** `/nodes/batch-update-source` — `{"ids":[...], "source":"..."}`
 - **POST** `/nodes/batch-update-country` — `{"ids":[...], "country":"US"}` manually assigns the same country code to selected nodes. Empty `country` clears the country marker.
 - **POST** `/nodes/batch-fill-country` — **JSON** `{"airportId":123, "onlyEmpty":true}` fills node countries from enabled country rules by matching each node name. `airportId` is optional; when omitted, it scans all nodes. This is rule-based filling of empty/missing country values, not landing-IP detection. Use `/nodes/batch-update-country` when you already know the exact country code to set.
@@ -295,7 +297,7 @@ Pass this rule as `NodeNameRule` in the existing subscription add, update, or pr
 - **DELETE** `/subcription/{id}/chain-rules/{ruleId}`
 - **PUT** `/subcription/{id}/chain-rules/{ruleId}/toggle`
 - **GET** `/subcription/{id}/chain-options`
-- **GET** `/subcription/{id}/chain-rules/preview`
+- **GET** `/subcription/{id}/chain-rules/preview` — full chain graph and node matches in the existing `none` script context. Pass `?view=export-dialers` for the Clash/Mihomo node and chain settings before protocol link parsing and `subMod` scripts, including `exportDialer` and `exportSource` (`rule`, `node`, or `none`). In either view, `entryProxy` is the first hop.
 
 ---
 
@@ -633,8 +635,8 @@ List and detail responses include `priority`, a signed 32-bit integer. Lists are
 
 - **GET** `/airports` (query: `?page=1&pageSize=20`) — list. Each item includes `nodeStats.hasTestedNodes`: whether any current node has a latency/speed check timestamp or terminal status (`success`, `timeout`, `error`), including failed checks. `delayPassCount` / `speedPassCount` remain latency/download pass counts; `0 / 0` does not imply untested. This is current-node evidence, not task progress or run completion; removed nodes no longer contribute.
 - **GET** `/airports/{id}` — one
-- **POST** `/airports` — **JSON** create. Key fields (see `dto.AirportRequest`): `name`(required), `url`(required, valid URL), `cronExpr`(required), `priority`, `enabled`, `group`, `downloadWithProxy`, `proxyLink`, `userAgent`, `fetchUsageInfo`, `skipTLSVerify`, plus filter/rename/dedup fields (`nodeNameWhitelist`, `nodeNameBlacklist`, `protocolWhitelist`, `protocolBlacklist`, `nodeNamePreprocess`, `deduplicationRule`, `nodeNameUniquify`, ...), and country-fill fields (`autoFillCountry`, `backfillExistingCountry`).
-- **PUT** `/airports/{id}` — **JSON** update (same schema)
+- **POST** `/airports` — **JSON** create. Key fields (see `dto.AirportRequest`): `name`(required), `url`(required, valid URL), `cronExpr`(required), `priority`, `enabled`, `group`, `downloadWithProxy`, `proxyLink`, `testDialerNodeId`, `userAgent`, `fetchUsageInfo`, `skipTLSVerify`, plus filter/rename/dedup fields (`nodeNameWhitelist`, `nodeNameBlacklist`, `protocolWhitelist`, `protocolBlacklist`, `nodeNamePreprocess`, `deduplicationRule`, `nodeNameUniquify`, ...), and country-fill fields (`autoFillCountry`, `backfillExistingCountry`).
+- **PUT** `/airports/{id}` — **JSON** update (same schema). `testDialerNodeId` sets the default for inherited node checks. Omit it to retain the setting or send `0` to clear it. It does not set a subscription dialer.
 - **POST** `/airports/batch-update` — **JSON** `{ids:[...], applyGroup, group, applySchedule, cronExpr}`
 - **DELETE** `/airports/{id}` (query: `?deleteNodes=false`)
 - **POST** `/airports/pull-all` — pull all enabled airports now

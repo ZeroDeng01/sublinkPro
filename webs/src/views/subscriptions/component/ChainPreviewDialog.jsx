@@ -485,7 +485,7 @@ RuleChainFlow.propTypes = {
   theme: PropTypes.object.isRequired
 };
 
-function NodeMatchTable({ matchSummary, isMobile }) {
+function NodeMatchTable({ matchSummary, isMobile, exportDialers = false }) {
   const { t } = useTranslation();
   const theme = useTheme();
   const { isDark } = useResolvedColorScheme();
@@ -543,11 +543,19 @@ function NodeMatchTable({ matchSummary, isMobile }) {
               <TableCell sx={{ bgcolor: tableHeaderSurface, color: secondaryText }}>
                 {t('subscriptions.chain.preview.table.entryProxy')}
               </TableCell>
+              {exportDialers && (
+                <TableCell sx={{ bgcolor: tableHeaderSurface, color: secondaryText }}>
+                  {t('subscriptions.chain.preview.table.exportDialer')}
+                </TableCell>
+              )}
             </TableRow>
           </TableHead>
           <TableBody>
-            {matchSummary?.map((node) => (
-              <TableRow key={node.nodeId} sx={{ opacity: node.unmatched ? 0.56 : 1 }}>
+            {matchSummary?.map((node, index) => (
+              <TableRow
+                key={exportDialers ? `${node.nodeId}-${index}` : node.nodeId}
+                sx={{ opacity: node.unmatched && !node.exportDialer ? 0.56 : 1 }}
+              >
                 <TableCell>
                   <Stack direction="row" alignItems="center" spacing={0.5}>
                     <Typography variant="caption">{getCountryFlag(node.linkCountry)}</Typography>
@@ -577,6 +585,16 @@ function NodeMatchTable({ matchSummary, isMobile }) {
                     </Typography>
                   )}
                 </TableCell>
+                {exportDialers && (
+                  <TableCell>
+                    <Typography variant="body2">{node.exportDialer || t('common.none')}</Typography>
+                    {node.exportDialer && (
+                      <Typography variant="caption" color="text.secondary">
+                        {t(`subscriptions.chain.preview.table.exportSource.${node.exportSource}`)}
+                      </Typography>
+                    )}
+                  </TableCell>
+                )}
               </TableRow>
             ))}
           </TableBody>
@@ -588,7 +606,8 @@ function NodeMatchTable({ matchSummary, isMobile }) {
 
 NodeMatchTable.propTypes = {
   matchSummary: PropTypes.array,
-  isMobile: PropTypes.bool.isRequired
+  isMobile: PropTypes.bool.isRequired,
+  exportDialers: PropTypes.bool
 };
 
 export default function ChainPreviewDialog({ open, onClose, loading, data }) {
@@ -641,7 +660,7 @@ export default function ChainPreviewDialog({ open, onClose, loading, data }) {
             <RouteIcon sx={{ color: 'primary.main' }} />
             <Box>
               <Typography variant={isMobile ? 'subtitle1' : 'h6'} fontWeight={700}>
-                {t('subscriptions.chain.preview.title')}
+                {t(data?.exportDialers ? 'subscriptions.chain.previewExportDialers' : 'subscriptions.chain.preview.title')}
               </Typography>
               {data?.subscriptionName && (
                 <Typography variant="caption" sx={{ color: secondaryText }}>
@@ -660,6 +679,10 @@ export default function ChainPreviewDialog({ open, onClose, loading, data }) {
         {loading ? (
           <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 200 }}>
             <CircularProgress />
+          </Box>
+        ) : data?.exportDialers ? (
+          <Box sx={{ pt: 2 }}>
+            <NodeMatchTable matchSummary={matchSummary} isMobile={isMobile} exportDialers />
           </Box>
         ) : rules.length === 0 ? (
           <Box sx={{ textAlign: 'center', py: 6, px: 2 }}>
@@ -736,6 +759,7 @@ ChainPreviewDialog.propTypes = {
   loading: PropTypes.bool,
   data: PropTypes.shape({
     subscriptionName: PropTypes.string,
+    exportDialers: PropTypes.bool,
     totalNodes: PropTypes.number,
     rules: PropTypes.array,
     matchSummary: PropTypes.array

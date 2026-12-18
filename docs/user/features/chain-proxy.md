@@ -78,6 +78,21 @@ Both **intermediate nodes** and **target nodes** support dynamic condition based
 > [!NOTE]
 > Chain proxy rules are **saved per subscription and applied during subscription generation**. They are not global runtime proxy rules. Template proxy groups come from the Clash template associated with the subscription. Final generated nodes implement the chain through Clash `dialer-proxy`.
 
+### Node dialers and subscription export
+
+After choosing a dialer in the node editor, select **Use for checks and as the subscription default** or **Use only for system checks**. Both apply the selected node to system checks. A named policy group is a subscription default. System checks for that node use the airport default if configured, or connect directly.
+
+| Node dialer usage | A subscription rule supplies a dialer | No effective subscription rule |
+|:---|:---|:---|
+| Use for checks and as the subscription default | Use the rule’s dialer | Use the node’s dialer |
+| Use only for system checks | Use the rule’s dialer | Omit `dialer-proxy` |
+
+In **Chain Proxy**, open **Preview exported dialers** to see which node default or chain rule supplies the Clash/Mihomo dialer. The preview covers node and chain settings before protocol link parsing and `subMod` scripts. **Preview full chain** shows the rule graph. The dialer node itself remains eligible for independent subscription selection. Airport default check dialers apply to system checks only.
+
+Unlock checks and speed tests resolve their dialer from the same node settings and airport defaults. During upgrade, a saved dialer keeps its value and becomes the default for checks and subscription export. Nodes without a dialer inherit the airport setting.
+
+When a node filter script reconstructs an existing node, keep its `ID` to retain its dialer settings.
+
 ### Common examples
 
 | Goal | Intermediate node condition | Target node condition |

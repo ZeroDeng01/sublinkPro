@@ -484,8 +484,23 @@ func PreviewChainLinks(c *gin.Context) {
 		return
 	}
 
-	if err := sub.GetSub("none"); err != nil {
+	// The full-chain preview retains its original script context. The export
+	// view opts into Clash filtering and final names, just like the YAML renderer.
+	exportDialers := c.Query("view") == "export-dialers"
+	clientType := "none"
+	if exportDialers {
+		clientType = "clash"
+	}
+	if err := sub.GetSub(clientType); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "获取订阅节点失败: " + err.Error()})
+		return
+	}
+	if exportDialers {
+		c.JSON(http.StatusOK, gin.H{"data": gin.H{
+			"subscriptionName": sub.Name,
+			"totalNodes":       len(sub.Nodes),
+			"matchSummary":     buildExportDialerMatches(sub, models.GetEnabledChainRulesBySubscriptionID(subID)),
+		}})
 		return
 	}
 
@@ -723,4 +738,38 @@ func buildNodeMatchSummary(nodes []models.Node, rules []models.SubscriptionChain
 	}
 
 	return summary
+}
+
+// ExportDialerMatch is returned only by the Clash/Mihomo export preview.
+type ExportDialerMatch struct {
+	NodeMatchSummary
+	ExportDialer string `json:"exportDialer"`
+	ExportSource string `json:"exportSource"`
+}
+
+func buildExportDialerMatches(sub models.Subcription, rules []models.SubscriptionChainRule) []ExportDialerMatch {
+	names := buildClientNodeNamePlan(sub)
+	dialers := buildClashDialerPlan(sub.Nodes, rules, names.NodeNameMap)
+	rows := make([]ExportDialerMatch, 0, len(sub.Nodes))
+	for i, node := range sub.Nodes {
+		name := names.NodeNameAt(i, node.ID)
+		dialer := dialers.resolve(node, name)
+		row := ExportDialerMatch{
+			NodeMatchSummary: NodeMatchSummary{
+				NodeID: node.ID, NodeName: name, LinkCountry: node.LinkCountry, Unmatched: dialer.rule == nil,
+			},
+			ExportDialer: dialer.name,
+			ExportSource: "none",
+		}
+		if dialer.rule != nil {
+			row.MatchedRule = dialer.rule.Name
+			row.MatchedRuleID = dialer.rule.ID
+			row.EntryProxy = dialer.entry
+			row.ExportSource = "rule"
+		} else if dialer.name != "" {
+			row.ExportSource = "node"
+		}
+		rows = append(rows, row)
+	}
+	return rows
 }
