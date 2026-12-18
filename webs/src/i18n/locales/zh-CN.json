@@ -1119,8 +1119,6 @@
         "test": "测试连接",
         "save": "保存 AI 设置"
       },
-      "checkFailed": "节点 {{node}} 使用前置 {{dialer}} 检测失败",
-      "failureCount": "{{count}} 个节点经前置检测失败",
       "testResult": {
         "title": "连接测试结果",
         "testing": "正在连接 AI 服务并发送测试请求...",
@@ -2083,6 +2081,8 @@
       "inheritedPath": "{{name}}（机场默认）",
       "unavailable": "节点 #{{id}} 已失效，请重新选择",
       "testResult": "系统检测 · {{path}}",
+      "checkFailed": "节点 {{node}} 使用前置 {{dialer}} 检测失败",
+      "failureCount": "{{count}} 个节点经前置检测失败",
       "exportResult": "订阅默认前置 · {{path}}（链式规则优先）",
       "loading": "正在读取前置节点…"
     },

@@ -1119,8 +1119,6 @@
         "test": "Test connection",
         "save": "Save AI settings"
       },
-      "checkFailed": "{{node}} failed its check through {{dialer}}",
-      "failureCount": "{{count}} nodes failed checks through dialers",
       "testResult": {
         "title": "Connection Test Result",
         "testing": "Connecting to the AI service and sending a test request...",
@@ -2083,6 +2081,8 @@
       "inheritedPath": "{{name}} (airport default)",
       "unavailable": "Node #{{id}} is unavailable. Select another node.",
       "testResult": "System checks · {{path}}",
+      "checkFailed": "{{node}} failed its check through {{dialer}}",
+      "failureCount": "{{count}} nodes failed checks through dialers",
       "exportResult": "Subscription default · {{path}} (chain rules take precedence)",
       "loading": "Loading dialer node…"
     },
