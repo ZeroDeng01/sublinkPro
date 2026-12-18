@@ -123,13 +123,17 @@ SublinkPro now supports unified database connection configuration through `dsn`,
 - `postgres://`
 - `postgresql://`
 
-If `dsn` is empty, the system falls back to SQLite and uses `db_path/sublink.db` as the database file.
+If no DSN is configured, SublinkPro opens `db_path/sublink.db` and enables SQLite write-ahead logging (WAL). On upgrade, it opens the same file. Use a writable local filesystem for the database and its `-wal` and `-shm` files.
 
 ### SQLite example
 
 ```yaml
 dsn: sqlite:///app/db/sublink.db
 ```
+
+With an explicit SQLite DSN, SQLite uses the database's current journal mode unless the DSN sets one. To enable WAL explicitly, use `sqlite:///app/db/sublink.db?_pragma=journal_mode%28WAL%29` with your database path.
+
+WAL persists across restarts. To retain or restore `DELETE` mode, stop SublinkPro and any other processes using the file, then restart SublinkPro with the same path and `_pragma=journal_mode%28DELETE%29` in its explicit DSN.
 
 ### MySQL example
 

@@ -98,7 +98,9 @@ func IsPostgres() bool {
 
 func defaultSQLiteDSN(dbPath string) string {
 	dbFile := filepath.Join(dbPath, defaultSQLiteFilename)
-	return "sqlite://" + dbFile
+	return mergeQueryParams("sqlite://"+dbFile, map[string]string{
+		"_pragma": "journal_mode(WAL)",
+	})
 }
 
 // OpenMigrationSourceSQLite 打开上传的源 SQLite 数据库，供跨库迁移读取旧数据使用。
@@ -172,7 +174,6 @@ func buildSQLiteConnectionInfo(rawDSN string) (*dbConnectionInfo, error) {
 	}
 	driverDSN = mergeQueryParams(driverDSN, map[string]string{
 		"_busy_timeout": "5000",
-		"_journal_mode": "WAL",
 		"_synchronous":  "NORMAL",
 		"_cache_size":   "-64000",
 		"_foreign_keys": "ON",

@@ -32,7 +32,7 @@ services:
       - SUBLINK_PORT=8000
 
       # 数据库 DSN（可选）
-      # 留空时默认使用 SQLite，并在 /app/db/sublink.db 创建数据库文件
+      # 留空时打开本地卷中的 /app/db/sublink.db，并启用 SQLite WAL 模式
       # MySQL 示例:
       # - SUBLINK_DSN=mysql://user:pass@tcp(mysql:3306)/sublink?charset=utf8mb4&parseTime=True&loc=Local
       # PostgreSQL 示例:

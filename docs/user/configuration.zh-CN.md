@@ -123,13 +123,17 @@ SublinkPro 现在支持通过 `dsn` 统一配置数据库连接，支持以下�
 - `postgres://`
 - `postgresql://`
 
-如果 `dsn` 为空，系统会自动退回到 SQLite，并使用 `db_path/sublink.db` 作为数据库文件。
+未配置 DSN 时，SublinkPro 会打开 `db_path/sublink.db`，并启用 SQLite 预写日志（WAL）。升级时继续使用同一个文件。请将数据库放在可写的本地文件系统上，以便 SQLite 创建 `-wal` 和 `-shm` 文件。
 
 ### SQLite 示例
 
 ```yaml
 dsn: sqlite:///app/db/sublink.db
 ```
+
+使用显式 SQLite DSN 时，如果 DSN 未指定日志模式，SQLite 会沿用数据库当前的模式。要显式启用 WAL，可用 `sqlite:///app/db/sublink.db?_pragma=journal_mode%28WAL%29` 并替换为实际数据库路径。
+
+WAL 模式在重启后仍会保留。要保留或切回 `DELETE` 模式，请停止 SublinkPro 和其他正在使用该文件的进程，再用原数据库路径和包含 `_pragma=journal_mode%28DELETE%29` 的显式 DSN 启动 SublinkPro。
 
 ### MySQL 示例
 

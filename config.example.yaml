@@ -16,7 +16,7 @@ port: 8000
 
 # 数据库 DSN
 # 支持 sqlite/mysql/postgres
-# 留空时默认使用 SQLite，并在 db_path/sublink.db 创建数据库文件
+# 留空时打开本地 db_path/sublink.db，并启用 SQLite WAL 模式
 # 环境变量: SUBLINK_DSN
 # 示例:
 # dsn: sqlite:///app/db/sublink.db
