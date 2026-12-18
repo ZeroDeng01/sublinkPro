@@ -344,6 +344,8 @@
         "title": "Custom request headers",
         "description": "Add extra headers by row. Blank rows are not submitted. Configure User-Agent with the dedicated field above.",
         "add": "Add header",
+        "enableHwid": "Enable X-HWID",
+        "hwidDescription": "Generate a device ID for this airport or enter one your provider has authorized. The first registration may use a device slot.",
         "key": "Header Key",
         "value": "Header Value",
         "keyPlaceholder": "Example: X-Custom-Token",
@@ -353,7 +355,8 @@
         "empty": "No extra request headers are configured. Add them if needed.",
         "errors": {
           "missingKey": "Enter a request header key",
-          "userAgentDedicated": "Set User-Agent with the dedicated field above"
+          "userAgentDedicated": "Set User-Agent with the dedicated field above",
+          "duplicateHwid": "Keep only one X-HWID request header."
         }
       },
       "proxyDownload": {

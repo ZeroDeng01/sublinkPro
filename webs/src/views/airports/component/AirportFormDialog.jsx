@@ -39,7 +39,7 @@ import { withAlpha } from 'utils/colorUtils';
 import AirportDeduplicationConfig from './AirportDeduplicationConfig';
 import AirportDialogSection from './AirportDialogSection';
 
-import { USER_AGENT_OPTIONS } from '../utils';
+import { getAirportHwidHeaderState, USER_AGENT_OPTIONS, withGeneratedAirportHwid } from '../utils';
 
 const createEmptyRequestHeader = () => ({ key: '', value: '' });
 
@@ -101,6 +101,7 @@ export default function AirportFormDialog({
 
   const requestHeaders = Array.isArray(airportForm.requestHeaders) ? airportForm.requestHeaders : [];
   const hasRequestHeaderRows = requestHeaders.length > 0;
+  const { insertionIndex: hwidInsertionIndex, duplicate: hasDuplicateHwid } = getAirportHwidHeaderState(requestHeaders);
   const updateAfterDetectProfileId = airportForm.updateAfterDetectProfileId || '';
   const hasUpdateAfterDetectProfiles = Array.isArray(nodeCheckProfiles) && nodeCheckProfiles.length > 0;
 
@@ -353,6 +354,27 @@ export default function AirportFormDialog({
                       {t('airports.form.requestHeaders.add')}
                     </Button>
                   </Stack>
+
+                  <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ xs: 'flex-start', sm: 'center' }}>
+                    <Typography variant="caption" sx={{ color: secondaryText, flex: 1, minWidth: 0 }}>
+                      {t('airports.form.requestHeaders.hwidDescription')}
+                    </Typography>
+                    <Button
+                      variant="outlined"
+                      size="small"
+                      disabled={hwidInsertionIndex === null}
+                      onClick={() => updateRequestHeaders(withGeneratedAirportHwid)}
+                      sx={addRequestHeaderButtonSx}
+                    >
+                      {t('airports.form.requestHeaders.enableHwid')}
+                    </Button>
+                  </Stack>
+
+                  {hasDuplicateHwid && (
+                    <Typography variant="caption" color="error" role="alert">
+                      {t('airports.form.requestHeaders.errors.duplicateHwid')}
+                    </Typography>
+                  )}
 
                   {hasRequestHeaderRows ? (
                     <Stack spacing={1}>

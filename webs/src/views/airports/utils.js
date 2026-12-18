@@ -14,6 +14,31 @@ export const parseAirportPriority = (value) => {
   return priority >= -2147483648 && priority <= 2147483647 ? priority : null;
 };
 
+const isHwidHeader = (header) => header.key.trim().toLowerCase() === 'x-hwid';
+
+export const getAirportHwidHeaderState = (requestHeaders) => {
+  const hwidIndex = requestHeaders.findIndex(isHwidHeader);
+  if (hwidIndex === -1) {
+    const blankIndex = requestHeaders.findIndex(({ key, value }) => !key.trim() && !value.trim());
+    return { insertionIndex: blankIndex === -1 ? requestHeaders.length : blankIndex, duplicate: false };
+  }
+
+  const duplicate = requestHeaders.slice(hwidIndex + 1).some(isHwidHeader);
+  const configured = Boolean(requestHeaders[hwidIndex].value.trim());
+  return { insertionIndex: duplicate || configured ? null : hwidIndex, duplicate };
+};
+
+export const withGeneratedAirportHwid = (requestHeaders) => {
+  const { insertionIndex } = getAirportHwidHeaderState(requestHeaders);
+  if (insertionIndex === null) return requestHeaders;
+
+  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
+  const value = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  const headers = [...requestHeaders];
+  headers[insertionIndex] = { key: 'X-HWID', value };
+  return headers;
+};
+
 // Cron 表达式验证
 export const validateCronExpression = (cron) => {
   if (!cron) return false;

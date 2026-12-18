@@ -1,6 +1,51 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { getAirportTestState, parseAirportPriority } from './utils.js';
+import { getAirportHwidHeaderState, getAirportTestState, parseAirportPriority, withGeneratedAirportHwid } from './utils.js';
+
+test('enabling X-HWID fills a blank header row and preserves other headers', () => {
+  const blank = { key: '', value: '' };
+  const custom = { key: 'X-Provider', value: 'custom' };
+  const requestHeaders = [blank, custom];
+  const generated = withGeneratedAirportHwid(requestHeaders);
+
+  assert.equal(generated.length, 2);
+  assert.equal(generated[0].key, 'X-HWID');
+  assert.match(generated[0].value, /^[0-9a-f]{32}$/);
+  assert.equal(generated[1], custom);
+  assert.deepEqual(requestHeaders, [{ key: '', value: '' }, custom]);
+  assert.equal(withGeneratedAirportHwid(generated), generated);
+});
+
+test('enabling X-HWID appends a new header when all rows are in use', () => {
+  const custom = { key: 'X-Provider', value: 'custom' };
+  const generated = withGeneratedAirportHwid([custom]);
+  const anotherAirport = withGeneratedAirportHwid([]);
+
+  assert.equal(generated.length, 2);
+  assert.equal(generated[0], custom);
+  assert.match(generated[1].value, /^[0-9a-f]{32}$/);
+  assert.notEqual(generated[1].value, anotherAirport[0].value);
+});
+
+test('enabling X-HWID fills an existing empty HWID before a blank row', () => {
+  const blank = { key: '', value: '' };
+  const generated = withGeneratedAirportHwid([blank, { key: ' x-hwid ', value: ' ' }]);
+
+  assert.equal(generated.length, 2);
+  assert.equal(generated[0], blank);
+  assert.equal(generated[1].key, 'X-HWID');
+  assert.match(generated[1].value, /^[0-9a-f]{32}$/);
+});
+
+test('enabling X-HWID preserves a manually configured value and flags duplicate headers', () => {
+  const existing = [{ key: 'x-HwId', value: 'provider-assigned' }];
+  const duplicate = [...existing, { key: ' X-HWID ', value: '' }];
+
+  assert.deepEqual(getAirportHwidHeaderState(existing), { insertionIndex: null, duplicate: false });
+  assert.equal(withGeneratedAirportHwid(existing), existing);
+  assert.deepEqual(getAirportHwidHeaderState(duplicate), { insertionIndex: null, duplicate: true });
+  assert.equal(withGeneratedAirportHwid(duplicate), duplicate);
+});
 
 test('airport sort priority accepts signed integers and uses zero for a blank field', () => {
   assert.equal(parseAirportPriority(''), 0);

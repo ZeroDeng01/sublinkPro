@@ -344,6 +344,8 @@
         "title": "自定义请求头",
         "description": "可按行添加额外请求头，空白行不会提交，User-Agent 请使用上方专用字段",
         "add": "添加请求头",
+        "enableHwid": "一键启用 X-HWID",
+        "hwidDescription": "为此机场生成固定设备标识，也可填入上游授权的标识。首次绑定可能占用一个设备名额。",
         "key": "Header Key",
         "value": "Header Value",
         "keyPlaceholder": "例如：X-Custom-Token",
@@ -353,7 +355,8 @@
         "empty": "当前未设置额外请求头，可按需添加。",
         "errors": {
           "missingKey": "请输入请求头键名",
-          "userAgentDedicated": "User-Agent 请使用上方专用字段设置"
+          "userAgentDedicated": "User-Agent 请使用上方专用字段设置",
+          "duplicateHwid": "检测到多条 X-HWID 请求头，请只保留一条。"
         }
       },
       "proxyDownload": {

@@ -191,6 +191,8 @@ Notes:
 - If “fetch usage information” is enabled, the system reuses the same custom Header values when refreshing airport usage.
 - `User-Agent` is managed as a separate field. Custom Header does not allow another `User-Agent` entry.
 
+If your provider requires a device ID, select **Enable X-HWID** under **Request Settings → Custom request headers**. The button generates a fixed ID for this airport. You can also enter an ID authorized by your provider in the resulting header. Save the airport and use **Pull now** to verify the setup. Manual pulls, scheduled updates, and enabled usage checks reuse the same ID. The first registration may use a device slot with your provider. Delete the `X-HWID` row and save to stop sending the ID.
+
 ### Set a default check dialer
 
 In the airport editor’s advanced settings, select **Default check dialer**. Existing and newly imported nodes from that airport can inherit this setting. Edit an individual node to choose another dialer or select **Use no node dialer**. Clearing the airport setting removes the inherited dialer for the next run.
