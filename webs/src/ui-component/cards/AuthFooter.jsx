@@ -1,5 +1,6 @@
 import { Link as RouterLink } from 'react-router-dom';
 // project imports
+import TelegramCommunityLink from 'components/TelegramCommunityLink';
 import useConfig from 'hooks/useConfig';
 
 // material-ui
@@ -13,7 +14,7 @@ export default function AuthFooter() {
   const { version } = useConfig();
 
   return (
-    <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
+    <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}>
       <Typography variant="caption">
         &copy; All rights reserved{' '}
         <Typography
@@ -25,7 +26,7 @@ export default function AuthFooter() {
           SublinkPro {version || 'dev'}
         </Typography>
       </Typography>
-      <Stack direction="row" sx={{ gap: 1.5, alignItems: 'center', justifyContent: 'space-between' }}>
+      <Stack direction="row" sx={{ gap: 1.5, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
         <Link
           component={RouterLink}
           to="https://github.com/ZeroDeng01/sublinkPro"
@@ -46,6 +47,7 @@ export default function AuthFooter() {
         >
           License
         </Link>
+        <TelegramCommunityLink />
       </Stack>
     </Stack>
   );

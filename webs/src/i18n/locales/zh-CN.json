@@ -4028,7 +4028,8 @@
   },
   "footer": {
     "feedback": "问题反馈",
-    "license": "开源协议"
+    "license": "开源协议",
+    "telegramCommunity": "Telegram 交流群"
   },
   "notifications": {
     "title": "通知",

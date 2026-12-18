@@ -239,6 +239,7 @@ If this project helps you, you are welcome to:
 - 🐛 Open an [Issue](https://github.com/ZeroDeng01/sublinkPro/issues) for bugs or suggestions
 - 🔧 Submit a Pull Request
 - 📖 Improve the docs and tutorials
+- 💬 Join the official Telegram group [@SublinkPro](https://t.me/SublinkPro)
 
 See the [contribution guide](CONTRIBUTING.md), [security policy](SECURITY.md), and [MIT license](LICENSE).
 

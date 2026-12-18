@@ -7,6 +7,7 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 
 // project imports
+import TelegramCommunityLink from 'components/TelegramCommunityLink';
 import useConfig from 'hooks/useConfig';
 
 export default function Footer() {
@@ -27,7 +28,7 @@ export default function Footer() {
           SublinkPro {version || 'dev'}
         </Typography>
       </Typography>
-      <Stack direction="row" sx={{ gap: 1.5, alignItems: 'center', justifyContent: 'space-between' }}>
+      <Stack direction="row" sx={{ gap: 1.5, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
         <Link
           component={RouterLink}
           to="https://github.com/ZeroDeng01/sublinkPro"
@@ -58,6 +59,7 @@ export default function Footer() {
         >
           {t('footer.feedback')}
         </Link>
+        <TelegramCommunityLink />
       </Stack>
     </Stack>
   );

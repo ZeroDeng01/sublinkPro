@@ -239,6 +239,7 @@ URI 各部分只解码一次，重新导出链接时也会保留其原始含义�
 - 🐛 提交 [Issue](https://github.com/ZeroDeng01/sublinkPro/issues) 反馈问题或建议
 - 🔧 提交 Pull Request 贡献代码
 - 📖 完善文档和使用教程
+- 💬 加入 Telegram 官方交流群 [@SublinkPro](https://t.me/SublinkPro)
 
 参阅[贡献指南](CONTRIBUTING.zh-CN.md)、[安全政策](SECURITY.zh-CN.md)和 [MIT 许可](LICENSE)。
 
