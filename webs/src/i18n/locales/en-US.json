@@ -2324,7 +2324,10 @@
         "updatedAt": "Updated at"
       },
       "values": {
-        "manualAdd": "Manual add"
+        "manualAdd": "Manual add",
+        "unnamedDialer": "Unnamed dialer node (#{{id}})",
+        "dialerUnavailable": "Dialer node unavailable (#{{id}})",
+        "dialerLookupFailed": "Could not load dialer node (#{{id}})"
       },
       "rawProtocolInfo": "Raw protocol information",
       "viewIpDetails": "Click to view IP details",

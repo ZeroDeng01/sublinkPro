@@ -82,6 +82,8 @@ Both **intermediate nodes** and **target nodes** support dynamic condition based
 
 After choosing a dialer in the node editor, select **Use for checks and as the subscription default** or **Use only for system checks**. Both apply the selected node to system checks. A named policy group is a subscription default. System checks for that node use the airport default if configured, or connect directly.
 
+For a dialer used only for system checks, node details show the current dialer node name with its usage below.
+
 | Node dialer usage | A subscription rule supplies a dialer | No effective subscription rule |
 |:---|:---|:---|
 | Use for checks and as the subscription default | Use the rule’s dialer | Use the node’s dialer |

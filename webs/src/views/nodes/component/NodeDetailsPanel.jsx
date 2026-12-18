@@ -1,5 +1,6 @@
 import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
+import useSWR from 'swr';
 
 // material-ui
 import { useTheme, alpha } from '@mui/material/styles';
@@ -53,6 +54,8 @@ import {
   getSpeedDisplay
 } from '../utils';
 import { resolveProtocolPresentationFromLink } from 'utils/protocolPresentation';
+import { getNodeSelectorByIds } from 'api/nodes';
+import { getTestDialerDisplay } from './testDialerDisplay';
 
 // components
 import {
@@ -176,6 +179,13 @@ export default function NodeDetailsPanel({
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
   const { isDark } = useResolvedColorScheme();
   const tokens = getNodeThemeTokens(theme, isDark);
+  const isTestOnlyDialer = node?.DialerProxyMode === 'test_only';
+  const dialerNodeId = isTestOnlyDialer ? node.DialerProxyNodeID : 0;
+  const { data: dialerResponse, error: dialerError } = useSWR(
+    open && dialerNodeId > 0 ? ['node-selector-by-id', dialerNodeId] : null,
+    ([, id]) => getNodeSelectorByIds({ 'ids[]': [id] }),
+    { revalidateOnFocus: false, shouldRetryOnError: false }
+  );
 
   if (!node) return null;
 
@@ -423,17 +433,18 @@ export default function NodeDetailsPanel({
             label={t('nodes.details.labels.source')}
             value={node.Source === 'manual' ? t('nodes.details.values.manualAdd') : node.Source}
           />
-          {(node.DialerProxyName || node.DialerProxyMode === 'test_only' || (node.DialerProxyMode === 'inherit' && node.SourceID > 0)) && (
+          {(node.DialerProxyName || isTestOnlyDialer || (node.DialerProxyMode === 'inherit' && node.SourceID > 0)) && (
             <DetailItem
               icon={<LinkIcon fontSize="small" />}
               label={t('nodes.details.labels.dialerProxy')}
               value={
-                node.DialerProxyMode === 'test_only'
-                  ? `${t('nodes.dialer.testOnly')} · #${node.DialerProxyNodeID}`
+                isTestOnlyDialer
+                  ? getTestDialerDisplay(dialerNodeId, dialerResponse?.data, dialerError, t)
                   : node.DialerProxyMode === 'inherit'
                     ? t('nodes.dialer.inherit')
                     : node.DialerProxyName
               }
+              secondary={isTestOnlyDialer ? t('nodes.dialer.testOnly') : undefined}
             />
           )}
 

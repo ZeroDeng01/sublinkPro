@@ -2324,7 +2324,10 @@
         "updatedAt": "更新时间"
       },
       "values": {
-        "manualAdd": "手动添加"
+        "manualAdd": "手动添加",
+        "unnamedDialer": "未命名前置节点（#{{id}}）",
+        "dialerUnavailable": "前置节点已失效（#{{id}}）",
+        "dialerLookupFailed": "暂时无法读取前置节点（#{{id}}）"
       },
       "rawProtocolInfo": "原始协议信息",
       "viewIpDetails": "点击查看 IP 详细信息",
