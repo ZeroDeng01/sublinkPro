@@ -527,6 +527,38 @@ func TestVlessXHTTPExtraAcceptsOlderFieldNames(t *testing.T) {
 	}
 }
 
+func TestVlessXHTTPExtraIntegerOptionsStayIntegers(t *testing.T) {
+	const extra = `{"scMaxEachPostBytes":1000000,"scMinPostsIntervalMs":30,"xPaddingBytes":"100-1000","xmux":{"maxConcurrency":"16-32","maxConnections":"0","hKeepAlivePeriod":-1}}`
+	link := "vless://12345678-1234-1234-1234-123456789abc@node.example.com:443?encryption=none&security=tls&type=xhttp&sni=edge.example.com&host=edge.example.com&path=%2Fupload&mode=auto&extra=" + url.QueryEscape(extra) + "#example-xhttp"
+
+	proxy, err := LinkToProxy(Urls{Url: link}, OutputConfig{})
+	if err != nil {
+		t.Fatalf("LinkToProxy 失败: %v", err)
+	}
+	if got, ok := proxy.XHTTP_opts["sc-max-each-post-bytes"].(int64); !ok || got != 1000000 {
+		t.Errorf("sc-max-each-post-bytes = %#v, want int64(1000000)", proxy.XHTTP_opts["sc-max-each-post-bytes"])
+	}
+	if got, ok := proxy.XHTTP_opts["sc-min-posts-interval-ms"].(int64); !ok || got != 30 {
+		t.Errorf("sc-min-posts-interval-ms = %#v, want int64(30)", proxy.XHTTP_opts["sc-min-posts-interval-ms"])
+	}
+
+	rendered, err := yaml.Marshal(proxy)
+	if err != nil {
+		t.Fatalf("yaml.Marshal 失败: %v", err)
+	}
+	yamlText := string(rendered)
+	assertContains(t, "IntegerOption", yamlText, "sc-max-each-post-bytes: 1000000")
+	if strings.Contains(strings.ToLower(yamlText), "e+06") {
+		t.Errorf("xhttp-opts should not render whole numbers in exponent form:\n%s", yamlText)
+	}
+}
+
+func TestVlessXHTTPExtraRejectsTrailingData(t *testing.T) {
+	if opts := parseVLESSXHTTPExtra(`{"scMaxEachPostBytes":1000000} trailing`); opts != nil {
+		t.Fatalf("parseVLESSXHTTPExtra should reject trailing data, got %#v", opts)
+	}
+}
+
 func TestConvertProxyToVlessPreservesTopLevelECH(t *testing.T) {
 	proxy := Proxy{
 		Name:       "ECH节点",
