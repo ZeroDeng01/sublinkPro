@@ -2,15 +2,9 @@ package mcp
 
 import (
 	"context"
-	"crypto/hmac"
-	"crypto/rand"
-	"crypto/sha256"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"regexp"
-	"strconv"
-	"strings"
 	"time"
 
 	"github.com/google/jsonschema-go/jsonschema"
@@ -19,14 +13,11 @@ import (
 	"gorm.io/gorm"
 )
 
-const toolPageSize = 50
-
 var (
 	toolNamePattern = regexp.MustCompile(`^[a-z][a-z0-9]*(_[a-z0-9]+)+$`)
 	errArgument     = errors.New("invalid arguments")
 	errDenied       = errors.New("permission denied")
 	errConflict     = errors.New("conflicting state")
-	cursorKey       = []byte(rand.Text())
 )
 
 type requirement struct {
@@ -206,7 +197,7 @@ func (s *Server) authorizeTools(next sdk.MethodHandler) sdk.MethodHandler {
 		}
 		switch req := req.(type) {
 		case *sdk.ListToolsRequest:
-			return s.listTools(state.identity, req)
+			return s.listTools(state.permissions, req)
 		case *sdk.CallToolRequest:
 			if req.Params == nil {
 				return nil, &jsonrpc.Error{Code: jsonrpc.CodeInvalidParams, Message: "Missing tool parameters"}
@@ -255,36 +246,18 @@ func (s *Server) authorizeTools(next sdk.MethodHandler) sdk.MethodHandler {
 	}
 }
 
-func (s *Server) listTools(actor identity, req *sdk.ListToolsRequest) (*sdk.ListToolsResult, error) {
+func (s *Server) listTools(permissions Permissions, req *sdk.ListToolsRequest) (*sdk.ListToolsResult, error) {
+	if req.Params != nil && req.Params.Cursor != "" {
+		return nil, &jsonrpc.Error{Code: jsonrpc.CodeInvalidParams, Message: "Invalid tool cursor"}
+	}
+	// Discovery returns the fixed tool catalog in one response. Some clients
+	// repeat the first request when they receive a continuation cursor.
 	tools := make([]*sdk.Tool, 0, len(s.names))
 	for _, name := range s.names {
 		entry := s.tools[name]
-		if entry.allowed(actor.permissions) {
+		if entry.allowed(permissions) {
 			tools = append(tools, entry.tool)
 		}
 	}
-	start := 0
-	if req.Params != nil && req.Params.Cursor != "" {
-		rawOffset, _, _ := strings.Cut(req.Params.Cursor, ".")
-		offset, err := strconv.Atoi(rawOffset)
-		if err != nil || offset < toolPageSize || offset >= len(tools) || !hmac.Equal([]byte(req.Params.Cursor), []byte(pageCursor(actor, offset))) {
-			return nil, &jsonrpc.Error{Code: jsonrpc.CodeInvalidParams, Message: "Invalid tool cursor"}
-		}
-		start = offset
-	}
-	end := min(start+toolPageSize, len(tools))
-	result := &sdk.ListToolsResult{Tools: tools[start:end]}
-	if end < len(tools) {
-		result.NextCursor = pageCursor(actor, end)
-	}
-	return result, nil
-}
-
-func pageCursor(actor identity, offset int) string {
-	position := strconv.Itoa(offset)
-	mac := hmac.New(sha256.New, cursorKey)
-	permissions, _ := json.Marshal(actor.permissions)
-	mac.Write([]byte(position + ":" + actor.id + ":"))
-	mac.Write(permissions)
-	return position + "." + base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+	return &sdk.ListToolsResult{Tools: tools}, nil
 }

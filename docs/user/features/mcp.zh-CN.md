@@ -90,7 +90,7 @@ Claude Code 的 `.mcp.json`
 }
 ```
 
-未带密钥的请求会收到 HTTP 401。GoLand 收到 429 时，查看响应的 `Retry-After` 和 `X-Sublink-MCP-Rate-Limit`。支持该响应头的版本会用 `authentication` 标记认证失败限流，用 `transport` 标记请求限流。遇到认证限流时检查密钥。在新版仍收到没有该响应头的 429 时检查反向代理的限流规则。GoLand 自身连接 MCP 地址需要代理时，在 **设置 → 外观与行为 → 系统设置 → HTTP 代理** 中配置。
+SublinkPro 会通过一次 `tools/list` 返回当前凭证允许使用的全部工具，以兼容 GoLand 等的工具发现。未带密钥的请求会收到 HTTP 401。收到 429 时，查看响应的 `Retry-After` 和 `X-Sublink-MCP-Rate-Limit`。支持该响应头的版本会用 `authentication` 标记认证失败限流，用 `transport` 标记请求限流。遇到认证限流时检查密钥。在新版仍收到没有该响应头的 429 时检查反向代理的限流规则。GoLand 自身连接 MCP 地址需要代理时，在 **设置 → 外观与行为 → 系统设置 → HTTP 代理** 中配置。
 
 [JetBrains Streamable HTTP 示例](https://www.jetbrains.com/help/ai-assistant/codex-agent.html) · [GoLand HTTP 代理](https://www.jetbrains.com/help/go/settings-http-proxy.html)
 

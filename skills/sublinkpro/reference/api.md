@@ -1032,7 +1032,7 @@ Database migration and WebDAV restoration import bound and revoked devices toget
 
 MCP clients send Streamable HTTP requests to `POST /api/mcp` with an MCP key in `Authorization: Bearer` or `X-API-Key`, or an OAuth access token in `Authorization: Bearer` over HTTPS. Each request accepts one authentication source. A matching localhost or private-IP HTTP endpoint accepts keys from local sources. Missing, invalid and expired credentials get HTTP 401. The HTTPS challenge includes protected resource metadata for OAuth. `tools/list` shows permitted tools and `tools/call` checks the same module and access level.
 
-The tool call quota returns a structured `RATE_LIMITED` tool result. Initialization and tool discovery use the transport budget. An HTTP 429 from SublinkPro includes `Retry-After` and `X-Sublink-MCP-Rate-Limit` with the value `authentication`, `transport`, or `oauth`.
+`tools/list` returns the complete authorized catalog in one response without a continuation cursor. The tool call quota returns a structured `RATE_LIMITED` tool result. Initialization and tool discovery use the transport budget. An HTTP 429 from SublinkPro includes `Retry-After` and `X-Sublink-MCP-Rate-Limit` with the value `authentication`, `transport`, or `oauth`.
 
 Administrator Web management uses `/api/v1/mcp`. Send the Web session in the Authorization header.
 

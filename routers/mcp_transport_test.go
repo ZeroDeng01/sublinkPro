@@ -2,6 +2,7 @@ package routers
 
 import (
 	"bytes"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -12,6 +13,65 @@ import (
 )
 
 const transportInitialize = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}`
+
+func TestMCPDiscoversAllAllowedToolsInOneResponse(t *testing.T) {
+	router, _, webToken := setupMCP(t)
+	enableMCP(t, router, webToken, testOrigin)
+	var settings struct {
+		Modules []struct {
+			Name     string `json:"name"`
+			Explicit bool   `json:"explicit"`
+		} `json:"modules"`
+	}
+	if err := json.Unmarshal(webMCP(t, router, http.MethodGet, "/settings", webToken, nil, http.StatusOK), &settings); err != nil {
+		t.Fatal(err)
+	}
+	permissions := make(map[string]string)
+	for _, module := range settings.Modules {
+		if !module.Explicit {
+			permissions[module.Name] = "read"
+		}
+	}
+	_, key := createMCPKey(t, router, webToken, permissions)
+	auth := map[string]string{"Authorization": "Bearer " + key}
+	if res := mcpRequest(t, router, http.MethodPost, "/api/mcp", transportInitialize, auth); res.Code != http.StatusOK {
+		t.Fatalf("MCP initialize returned %d: %s", res.Code, res.Body)
+	}
+	auth["MCP-Protocol-Version"] = "2025-11-25"
+	initialized := `{"jsonrpc":"2.0","method":"notifications/initialized"}`
+	if res := mcpRequest(t, router, http.MethodPost, "/api/mcp", initialized, auth); res.Code != http.StatusAccepted {
+		t.Fatalf("MCP initialized notification returned %d: %s", res.Code, res.Body)
+	}
+
+	// GoLand starts discovery with no params and expects a complete catalog.
+	list := `{"jsonrpc":"2.0","id":2,"method":"tools/list"}`
+	res := mcpRequest(t, router, http.MethodPost, "/api/mcp", list, auth)
+	if res.Code != http.StatusOK {
+		t.Fatalf("MCP tool discovery returned %d: %s", res.Code, res.Body)
+	}
+	var payload struct {
+		Result struct {
+			Tools []struct {
+				Name string `json:"name"`
+			} `json:"tools"`
+			NextCursor *string `json:"nextCursor"`
+		} `json:"result"`
+	}
+	if err := json.Unmarshal(res.Body.Bytes(), &payload); err != nil {
+		t.Fatal(err)
+	}
+	if len(payload.Result.Tools) <= 50 || payload.Result.NextCursor != nil {
+		t.Fatalf("expected more than 50 tools in one response without a continuation cursor, got %d", len(payload.Result.Tools))
+	}
+	names := make(map[string]bool, len(payload.Result.Tools))
+	for _, item := range payload.Result.Tools {
+		names[item.Name] = true
+	}
+	if !names["nodes_list"] || !names["webhooks_list"] || names["nodes_update"] || names["nodes_export_link"] {
+		t.Fatal("discovery did not respect the key's ordinary read-only permissions")
+	}
+	t.Logf("discovered %d tools in one %d-byte response", len(payload.Result.Tools), res.Body.Len())
+}
 
 func TestMCPAuthenticationChallengeAvailableDuringDiscovery(t *testing.T) {
 	router, _, webToken := setupMCP(t)

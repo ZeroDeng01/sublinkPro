@@ -90,7 +90,7 @@ In GoLand, open **Settings → Tools → AI Assistant → Model Context Protocol
 }
 ```
 
-An unauthenticated request receives HTTP 401. If GoLand gets HTTP 429, check `Retry-After` and `X-Sublink-MCP-Rate-Limit` in the response. On builds that send this header, `authentication` indicates the failed-credential limit and `transport` indicates the request limit. Check the key for authentication limits and check the reverse proxy's rate limit rules if a current build returns 429 without the header. When GoLand itself needs a proxy to reach the MCP address, configure **Settings → Appearance & Behavior → System Settings → HTTP Proxy**.
+SublinkPro returns every tool available to the credential in one `tools/list` response so GoLand can finish discovery. An unauthenticated request receives HTTP 401. If GoLand gets HTTP 429, check `Retry-After` and `X-Sublink-MCP-Rate-Limit` in the response. On builds that send this header, `authentication` indicates the failed-credential limit and `transport` indicates the request limit. Check the key for authentication limits and check the reverse proxy's rate limit rules if a current build returns 429 without the header. When GoLand itself needs a proxy to reach the MCP address, configure **Settings → Appearance & Behavior → System Settings → HTTP Proxy**.
 
 [JetBrains Streamable HTTP example](https://www.jetbrains.com/help/ai-assistant/codex-agent.html) · [GoLand HTTP Proxy](https://www.jetbrains.com/help/go/settings-http-proxy.html)
 
