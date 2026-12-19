@@ -997,6 +997,7 @@ func (node *Node) List() ([]Node, error) {
 
 type NodeFilter struct {
 	Search          string   // 搜索关键词（匹配节点名称或链接）
+	SearchNamesOnly bool     // Restrict matches to public names for callers without link access.
 	Group           string   // 分组过滤
 	Source          string   // 来源过滤
 	Protocol        string   // 协议类型过滤（如 vmess, vless, trojan 等）
@@ -1123,7 +1124,7 @@ func (node *Node) ListWithFilters(filter NodeFilter) ([]Node, error) {
 		unlockRules = []UnlockFilterRule{{Provider: filter.UnlockProvider, Status: filter.UnlockStatus, Keyword: filter.UnlockKeyword}}
 	}
 	unlockRuleMode := NormalizeUnlockRuleMode(filter.UnlockRuleMode)
-	needsUnlockSummary := searchLower != "" || len(unlockRules) > 0
+	needsUnlockSummary := (searchLower != "" && !filter.SearchNamesOnly) || len(unlockRules) > 0
 
 	// 使用缓存的 Filter 方法
 	nodes := nodeCache.Filter(func(n Node) bool {
@@ -1140,8 +1141,9 @@ func (node *Node) ListWithFilters(filter NodeFilter) ([]Node, error) {
 			nameLower := strings.ToLower(n.EffectiveName())
 			remarkLower := strings.ToLower(n.Name)
 			linkNameLower := strings.ToLower(n.LinkName)
-			linkLower := strings.ToLower(n.Link)
-			if !strings.Contains(nameLower, searchLower) && !strings.Contains(remarkLower, searchLower) && !strings.Contains(linkNameLower, searchLower) && !strings.Contains(linkLower, searchLower) && !MatchUnlockSummary(unlockSummary, "", "", searchLower) {
+			matchesName := strings.Contains(nameLower, searchLower) || strings.Contains(remarkLower, searchLower) || strings.Contains(linkNameLower, searchLower)
+			matchesDetails := !filter.SearchNamesOnly && (strings.Contains(strings.ToLower(n.Link), searchLower) || MatchUnlockSummary(unlockSummary, "", "", searchLower))
+			if !matchesName && !matchesDetails {
 				return false
 			}
 		}
@@ -2136,6 +2138,34 @@ func chunkNodeInfoUpdates(updates []NodeInfoUpdate, chunkSize int) [][]NodeInfoU
 		chunks = append(chunks, updates[i:end])
 	}
 	return chunks
+}
+
+type NodeTotals struct {
+	Total          int `json:"total"`
+	Available      int `json:"available"`
+	DelayPassCount int `json:"delayPassCount"`
+	SpeedPassCount int `json:"speedPassCount"`
+}
+
+func GetNodeTotals() (NodeTotals, error) {
+	var node Node
+	nodes, err := node.List()
+	if err != nil {
+		return NodeTotals{}, err
+	}
+	result := NodeTotals{Total: len(nodes)}
+	for _, node := range nodes {
+		if node.DelayStatus == "success" && node.DelayTime > 0 {
+			result.DelayPassCount++
+		}
+		if node.SpeedStatus == "success" && node.Speed > 0 {
+			result.SpeedPassCount++
+		}
+		if node.Speed > 0 && node.DelayTime > 0 {
+			result.Available++
+		}
+	}
+	return result, nil
 }
 
 // GetFastestSpeedNode 获取最快速度节点

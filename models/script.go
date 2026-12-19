@@ -133,3 +133,12 @@ func GetScriptByID(id int) (*Script, error) {
 
 // Ensure sort is used
 var _ = sort.Slice
+
+// GetScriptUsageSubscriptions lists the subscriptions that reference a script.
+func GetScriptUsageSubscriptions(scriptID int) ([]string, error) {
+	names := []string{}
+	err := database.DB.Model(&Subcription{}).
+		Where("id IN (?)", database.DB.Model(&SubcriptionScript{}).Select("subcription_id").Where("script_id = ?", scriptID)).
+		Order("id").Pluck("name", &names).Error
+	return names, err
+}

@@ -3,6 +3,7 @@ package scheduler
 import (
 	"context"
 	"fmt"
+	"github.com/robfig/cron/v3"
 	"sublink/models"
 	"sublink/node"
 	"sublink/services/notifications"
@@ -16,14 +17,34 @@ func ExecuteSubscriptionTask(id int, url string, subName string) {
 
 // ExecuteSubscriptionTaskWithTrigger 执行订阅任务（带触发类型）
 func ExecuteSubscriptionTaskWithTrigger(id int, url string, subName string, trigger models.TaskTrigger) {
-	if err := executeSubscriptionTask(id, url, subName, trigger, true); err != nil {
+	if err := executeSubscriptionTask(id, url, subName, trigger, true, nil); err != nil {
 		utils.Warn("订阅任务失败: %v", err)
 	}
 }
 
+// StartSubscriptionPull starts a manual pull with a task that callers can query.
+func StartSubscriptionPull(airport models.Airport, create func() (*models.Task, context.Context, error)) (string, error) {
+	task, ctx, err := create()
+	if err != nil {
+		return "", err
+	}
+	go func() {
+		if err := executeSubscriptionTask(airport.ID, airport.URL, airport.Name, models.TaskTriggerManual, true,
+			&subscriptionExecution{task: task, ctx: ctx}); err != nil {
+			utils.Warn("手动订阅任务失败: ID=%d, 任务ID=%s", airport.ID, task.ID)
+		}
+	}()
+	return task.ID, nil
+}
+
+type subscriptionExecution struct {
+	task *models.Task
+	ctx  context.Context
+}
+
 // executeSubscriptionTask 提供可等待、可抑制检测联动的前置更新边界。
-func executeSubscriptionTask(id int, url string, subName string, trigger models.TaskTrigger, followups bool) (runErr error) {
-	utils.Info("执行自动获取订阅任务 - ID: %d, Name: %s, URL: %s, Trigger: %s", id, subName, url, trigger)
+func executeSubscriptionTask(id int, url string, subName string, trigger models.TaskTrigger, followups bool, execution *subscriptionExecution) (runErr error) {
+	utils.Info("执行获取订阅任务 - ID: %d, Trigger: %s", id, trigger)
 
 	// 获取最新的机场配置，以便使用最新的代理设置
 	var downloadWithProxy bool
@@ -47,7 +68,14 @@ func executeSubscriptionTask(id int, url string, subName string, trigger models.
 
 	// 创建 TaskManager 任务和报告器
 	tm := getTaskManager()
-	task, ctx, createErr := tm.CreateTask(models.TaskTypeSubUpdate, subName, trigger, 0)
+	var task *models.Task
+	var ctx context.Context
+	var createErr error
+	if execution != nil {
+		task, ctx = execution.task, execution.ctx
+	} else {
+		task, ctx, createErr = tm.CreateTask(models.TaskTypeSubUpdate, subName, trigger, 0)
+	}
 
 	var reporter node.TaskReporter
 	if createErr != nil {
@@ -60,7 +88,7 @@ func executeSubscriptionTask(id int, url string, subName string, trigger models.
 		// 添加全局 panic 保护
 		defer func() {
 			if r := recover(); r != nil {
-				utils.Error("订阅任务执行发生 panic: %v, 任务ID: %s, 订阅名称: %s, URL: %s", r, task.ID, subName, url)
+				utils.Error("订阅任务执行发生 panic, 任务ID: %s, 机场ID: %d", task.ID, id)
 				runErr = fmt.Errorf("任务异常崩溃: %v", r)
 				reporter.ReportFail(runErr.Error())
 			}
@@ -179,4 +207,24 @@ func applySubscriptionUpdateTags(id int) {
 	if len(nodes) > 0 {
 		applyAutoTagRules(nodes, "subscription_update")
 	}
+}
+
+func ValidAirportCron(expr string) bool {
+	parser := cron.NewParser(cron.Minute | cron.Hour | cron.Dom | cron.Month | cron.Dow)
+	_, err := parser.Parse(expr)
+	return err == nil
+}
+
+// BatchConfigureAirports applies changes and synchronizes their cron entries.
+func (sm *SchedulerManager) BatchConfigureAirports(ids []int, params models.AirportBatchUpdateParams) ([]models.Airport, error) {
+	airports, err := models.BatchUpdateAirports(ids, params)
+	if err != nil || !params.ApplySchedule {
+		return airports, err
+	}
+	for _, airport := range airports {
+		if err := sm.UpdateJob(airport.ID, airport.CronExpr, airport.Enabled, airport.URL, airport.Name); err != nil {
+			return airports, err
+		}
+	}
+	return airports, nil
 }

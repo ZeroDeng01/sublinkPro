@@ -45,20 +45,30 @@ func GetTaskManager() *TaskManager {
 // CreateTask 创建新任务
 // 返回任务对象和可取消的 context
 func (tm *TaskManager) CreateTask(taskType models.TaskType, name string, trigger models.TaskTrigger, total int) (*models.Task, context.Context, error) {
+	return tm.createTask(taskType, name, trigger, total, "")
+}
+
+// CreateMCPTask records the initiating grant or key with the task itself.
+func (tm *TaskManager) CreateMCPTask(taskType models.TaskType, name string, trigger models.TaskTrigger, total int, credentialID string) (*models.Task, context.Context, error) {
+	return tm.createTask(taskType, name, trigger, total, credentialID)
+}
+
+func (tm *TaskManager) createTask(taskType models.TaskType, name string, trigger models.TaskTrigger, total int, credentialID string) (*models.Task, context.Context, error) {
 	tm.mutex.Lock()
 	defer tm.mutex.Unlock()
 
 	// 创建任务对象
 	now := time.Now()
 	task := &models.Task{
-		ID:        models.GenerateTaskID(taskType),
-		Type:      taskType,
-		Name:      name,
-		Status:    models.TaskStatusRunning,
-		Trigger:   trigger,
-		Progress:  0,
-		Total:     total,
-		StartedAt: &now,
+		ID:              models.GenerateTaskID(taskType),
+		MCPCredentialID: credentialID,
+		Type:            taskType,
+		Name:            name,
+		Status:          models.TaskStatusRunning,
+		Trigger:         trigger,
+		Progress:        0,
+		Total:           total,
+		StartedAt:       &now,
 	}
 
 	// 保存到数据库
@@ -327,6 +337,21 @@ func (tm *TaskManager) GetRunningTasksInfo() []models.Task {
 		tasks = append(tasks, *t.Task)
 	}
 	return tasks
+}
+
+// TaskInfo resolves a task with its live state when it is running.
+func (tm *TaskManager) TaskInfo(id string) (models.Task, error) {
+	tm.mutex.RLock()
+	running, ok := tm.runningTasks[id]
+	if ok {
+		task := *running.Task
+		tm.mutex.RUnlock()
+		return task, nil
+	}
+	tm.mutex.RUnlock()
+	var task models.Task
+	err := task.GetByID(id)
+	return task, err
 }
 
 // CleanupTask 清理任务（从内存中移除）

@@ -77,6 +77,7 @@ English | [简体中文](README.zh-CN.md)
 | 📜 **Script system** | Node filtering, content post processing, chained scripts | [📖](docs/user/features/script-support.md) |
 | 🔔 **Webhooks** | Supports PushDeer, Bark, DingTalk, ServerChan, and other notification platforms | [📖](docs/user/configuration.md) |
 | 🔐 **Security features** | Token authorization, API Key, IP allow and block lists, access logs | [📖](docs/user/configuration.md) |
+| **MCP access** | Connect AI clients with module-level read and write grants | [Guide](docs/user/features/mcp.md) |
 | 🦾 **AI agent skill** | Drive the whole system in natural language via the REST API — add nodes, build and share subscriptions, manage airports and templates. Portable `SKILL.md` format, works with any compatible AI agent | [📖](skills/sublinkpro/README.md) |
 
 ---

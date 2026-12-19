@@ -48,20 +48,21 @@ const (
 
 // Task 任务模型
 type Task struct {
-	ID          string      `gorm:"primaryKey;size:64" json:"id"`
-	Type        TaskType    `gorm:"size:32;index" json:"type"`
-	Name        string      `gorm:"size:128" json:"name"`
-	Status      TaskStatus  `gorm:"size:20;index" json:"status"`
-	Trigger     TaskTrigger `gorm:"size:20;index" json:"trigger"`
-	Progress    int         `json:"progress"`                    // 当前进度
-	Total       int         `json:"total"`                       // 总数
-	CurrentItem string      `gorm:"size:256" json:"currentItem"` // 当前处理项
-	Message     string      `gorm:"size:512" json:"message"`     // 状态消息
-	Result      string      `gorm:"type:text" json:"result"`     // JSON 格式的结果数据
-	StartedAt   *time.Time  `json:"startedAt"`
-	CompletedAt *time.Time  `json:"completedAt"`
-	CreatedAt   time.Time   `gorm:"autoCreateTime" json:"createdAt"`
-	UpdatedAt   time.Time   `gorm:"autoUpdateTime" json:"updatedAt"`
+	ID              string      `gorm:"primaryKey;size:64" json:"id"`
+	MCPCredentialID string      `gorm:"size:36" json:"-"`
+	Type            TaskType    `gorm:"size:32;index" json:"type"`
+	Name            string      `gorm:"size:128" json:"name"`
+	Status          TaskStatus  `gorm:"size:20;index" json:"status"`
+	Trigger         TaskTrigger `gorm:"size:20;index" json:"trigger"`
+	Progress        int         `json:"progress"`                    // 当前进度
+	Total           int         `json:"total"`                       // 总数
+	CurrentItem     string      `gorm:"size:256" json:"currentItem"` // 当前处理项
+	Message         string      `gorm:"size:512" json:"message"`     // 状态消息
+	Result          string      `gorm:"type:text" json:"result"`     // JSON 格式的结果数据
+	StartedAt       *time.Time  `json:"startedAt"`
+	CompletedAt     *time.Time  `json:"completedAt"`
+	CreatedAt       time.Time   `gorm:"autoCreateTime" json:"createdAt"`
+	UpdatedAt       time.Time   `gorm:"autoUpdateTime" json:"updatedAt"`
 }
 
 // TaskFilter 任务过滤条件
@@ -231,7 +232,7 @@ func ListTasks(filter TaskFilter, page, pageSize int) ([]Task, int64, error) {
 
 	// 分页查询，按创建时间倒序
 	offset := (page - 1) * pageSize
-	if err := query.Order("created_at DESC").Offset(offset).Limit(pageSize).Find(&tasks).Error; err != nil {
+	if err := query.Order("created_at DESC, id DESC").Offset(offset).Limit(pageSize).Find(&tasks).Error; err != nil {
 		return nil, 0, err
 	}
 

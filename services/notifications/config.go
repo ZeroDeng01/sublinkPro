@@ -1,6 +1,7 @@
 package notifications
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -178,4 +179,29 @@ func saveEventKeys(settingKey string, channel Channel, keys []string) error {
 		return err
 	}
 	return models.SetSetting(settingKey, string(value))
+}
+
+// TestWebhook sends the fixed test event and records its successful delivery.
+func TestWebhook(ctx context.Context, config *WebhookConfig) error {
+	payload := Payload{
+		Event:        "test.webhook",
+		EventName:    "Webhook 测试",
+		Category:     "system",
+		CategoryName: "系统测试",
+		Severity:     "info",
+		Title:        "Sublink Pro Webhook 测试",
+		Message:      "这是一条Sublink Pro测试消息，用于验证 Webhook 配置是否正确。",
+		Data: map[string]any{
+			"test": true,
+		},
+	}
+
+	if err := sendWebhook(ctx, config, payload); err != nil {
+		return err
+	}
+	return models.RecordWebhookTest(config.ID, time.Now())
+}
+
+func UpdateWebhookPreferences(id uint, name string, enabled bool, eventKeys []string) error {
+	return models.UpdateWebhookPreferences(id, strings.TrimSpace(name), enabled, encodeWebhookEventKeys(eventKeys))
 }

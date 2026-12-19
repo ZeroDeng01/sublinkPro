@@ -60,26 +60,10 @@ func TestSubStoreSettings(c *gin.Context) {
 		utils.FailWithI18n(c, "Sub-Store 设置无效: "+err.Error(), "settings.subStore.api.invalidSettings", map[string]any{"message": err.Error()})
 		return
 	}
-	target := "loon"
-	if len(cfg.AllowedTargets) > 0 {
-		target = cfg.AllowedTargets[0]
-	} else {
-		// Use a probe target even when no conversion targets are enabled for shares.
-		cfg.AllowedTargets = []string{target}
-	}
-	client, err := substore.NewClient(cfg)
-	if err != nil {
-		utils.FailWithI18n(c, "Sub-Store 未配置: "+err.Error(), "settings.subStore.api.notConfigured", map[string]any{"message": err.Error()})
-		return
-	}
-	converted, err := client.Convert(c.Request.Context(), "proxies:\n  - {name: substore-test, type: ss, server: 127.0.0.1, port: 8388, cipher: aes-128-gcm, password: pass}\n", target)
+	converted, err := substore.TestConnection(c.Request.Context(), cfg)
 	if err != nil {
 		utils.FailWithI18n(c, "Sub-Store 连接测试失败: "+err.Error(), "settings.subStore.api.testFailed", map[string]any{"message": err.Error()})
 		return
 	}
-	utils.OkDetailedI18n(c, "Sub-Store 连接测试成功", gin.H{
-		"target":      target,
-		"contentType": converted.ContentType,
-		"resultBytes": len(converted.Body),
-	}, "settings.subStore.api.testSucceeded", map[string]any{"target": target, "bytes": len(converted.Body)})
+	utils.OkDetailedI18n(c, "Sub-Store 连接测试成功", converted, "settings.subStore.api.testSucceeded", map[string]any{"target": converted.Target, "bytes": converted.ResultBytes})
 }

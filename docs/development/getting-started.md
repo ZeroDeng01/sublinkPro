@@ -93,7 +93,7 @@ cd sublinkPro
 
 ### 2. Backend development
 
-Go **1.27.3** or newer is recommended, matching the repository, Docker, and CI.
+Go **1.27.5** or newer is recommended, matching the repository, Docker, and CI.
 
 ```bash
 go mod download

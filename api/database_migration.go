@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"sublink/config"
 	"sublink/models"
 	"sublink/services"
 	"sublink/utils"
@@ -38,7 +37,7 @@ func ImportDatabaseMigration(c *gin.Context) {
 	}
 
 	fileExt := strings.ToLower(filepath.Ext(uploadedFile.Filename))
-	tempFile, err := createDatabaseMigrationUploadFile(fileExt)
+	tempFile, err := services.CreateDatabaseMigrationUploadFile(fileExt)
 	if err != nil {
 		utils.FailWithMsg(c, "创建迁移临时文件失败")
 		return
@@ -98,12 +97,4 @@ func ImportDatabaseMigration(c *gin.Context) {
 func parseFormBool(raw string) bool {
 	raw = strings.TrimSpace(strings.ToLower(raw))
 	return raw == "1" || raw == "true" || raw == "yes" || raw == "on"
-}
-
-func createDatabaseMigrationUploadFile(fileExt string) (*os.File, error) {
-	tempRoot := filepath.Join(config.GetDBPath(), ".tmp", "database-migration")
-	if err := os.MkdirAll(tempRoot, 0755); err != nil {
-		return nil, err
-	}
-	return os.CreateTemp(tempRoot, "upload-*"+fileExt)
 }

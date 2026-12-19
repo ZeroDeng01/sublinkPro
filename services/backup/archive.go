@@ -337,3 +337,15 @@ func copyArchiveFile(writer io.Writer, filePath string) error {
 	}
 	return closeErr
 }
+
+type archiveContextReader struct {
+	ctx context.Context
+	io.Reader
+}
+
+func (r archiveContextReader) Read(buffer []byte) (int, error) {
+	if err := r.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return r.Reader.Read(buffer)
+}

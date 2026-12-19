@@ -114,7 +114,7 @@ func (c *Client) Upload(ctx context.Context, archive Archive) (RemoteFile, error
 	if archive.Size <= 0 || archive.Size > MaxBackupArchiveBytes {
 		return RemoteFile{}, fmt.Errorf("备份大小必须在 1 字节到 %d 字节之间", MaxBackupArchiveBytes)
 	}
-	if err := validateBackupFilename(archive.Name); err != nil {
+	if err := ValidateBackupFilename(archive.Name); err != nil {
 		return RemoteFile{}, err
 	}
 	if err := c.EnsureDirectory(ctx); err != nil {
@@ -207,7 +207,7 @@ func (c *Client) isDirectChild(href, name string) bool {
 }
 
 func (c *Client) Download(ctx context.Context, filename string, dst io.Writer) (int64, error) {
-	if err := validateBackupFilename(filename); err != nil {
+	if err := ValidateBackupFilename(filename); err != nil {
 		return 0, err
 	}
 	resp, err := c.request(ctx, http.MethodGet, c.fileURL(filename), nil, nil, -1)
@@ -309,7 +309,7 @@ func (c *Client) urlForSegments(segments ...string) string {
 	return clone.String()
 }
 
-func validateBackupFilename(filename string) error {
+func ValidateBackupFilename(filename string) error {
 	if filename == "" || filename != path.Base(filename) || strings.Contains(filename, "\\") || strings.ContainsRune(filename, '\x00') {
 		return errors.New("WebDAV 备份文件名无效")
 	}
@@ -386,7 +386,7 @@ func (response davResponse) remoteFile() (RemoteFile, bool) {
 		return RemoteFile{}, false
 	}
 	name := path.Base(strings.TrimSuffix(parsed.Path, "/"))
-	if err := validateBackupFilename(name); err != nil {
+	if err := ValidateBackupFilename(name); err != nil {
 		return RemoteFile{}, false
 	}
 	for _, propStat := range response.PropStats {

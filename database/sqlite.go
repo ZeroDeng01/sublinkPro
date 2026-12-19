@@ -475,6 +475,7 @@ func newGormConfig() *gorm.Config {
 				SlowThreshold:             time.Second,
 				LogLevel:                  logger.Warn,
 				IgnoreRecordNotFoundError: true,
+				ParameterizedQueries:      true,
 				Colorful:                  true,
 			},
 		),

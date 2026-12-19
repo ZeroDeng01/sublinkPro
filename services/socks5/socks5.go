@@ -469,10 +469,12 @@ func SaveConfig(input Config) (Config, error) {
 	} else if existing, getErr := models.GetSetting(settingPassword); getErr != nil || existing == "" {
 		values[settingPassword] = ""
 	}
+	settings := make([]models.SystemSetting, 0, len(values))
 	for key, value := range values {
-		if err := models.SetSetting(key, value); err != nil {
-			return cfg, err
-		}
+		settings = append(settings, models.SystemSetting{Key: key, Value: value})
+	}
+	if err := models.SetSettings(settings); err != nil {
+		return cfg, err
 	}
 	return LoadConfig()
 }
@@ -974,7 +976,28 @@ type Manager struct {
 
 var defaultManager = &Manager{}
 
+// configurationMu serializes configuration changes with listener lifecycle and store reloads.
+var configurationMu sync.Mutex
+
+func LockConfiguration() func() {
+	configurationMu.Lock()
+	return configurationMu.Unlock
+}
+
 func DefaultManager() *Manager { return defaultManager }
+
+// SaveAndApplyConfig rolls the saved settings back if applying them fails.
+func (m *Manager) SaveAndApplyConfig(cfg, previous Config) (Config, error) {
+	saved, err := SaveConfig(cfg)
+	if err != nil {
+		return saved, err
+	}
+	if err := m.Apply(saved); err != nil {
+		_, restoreErr := SaveConfig(previous)
+		return saved, errors.Join(err, restoreErr)
+	}
+	return saved, nil
+}
 
 func (m *Manager) Apply(cfg Config) error {
 	normalized, err := normalizeGatewayConfig(cfg)

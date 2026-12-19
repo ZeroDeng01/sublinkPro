@@ -253,6 +253,17 @@ func UpdateSystemAISettings(input UserAISettings) error {
 	return SetSetting(SystemAIAPIKeySetting, encrypted)
 }
 
+// SaveSystemAIPreferences updates only settings that do not contain connection credentials.
+func SaveSystemAIPreferences(enabled bool, model, requestType string, temperature float64, maxTokens int) error {
+	return SetSettings([]SystemSetting{
+		{Key: systemAIEnabledKey, Value: strconv.FormatBool(enabled)},
+		{Key: systemAIModelKey, Value: model},
+		{Key: systemAIRequestTypeKey, Value: NormalizeSystemAIRequestType(requestType)},
+		{Key: systemAITemperatureKey, Value: strconv.FormatFloat(temperature, 'f', -1, 64)},
+		{Key: systemAIMaxTokensKey, Value: strconv.Itoa(maxTokens)},
+	})
+}
+
 func (user *User) GetAISettings() (UserAISettings, error) {
 	return GetSystemAISettings()
 }

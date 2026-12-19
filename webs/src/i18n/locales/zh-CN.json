@@ -1,4 +1,101 @@
 {
+  "mcp": {
+    "title": "MCP 接入",
+    "restKeys": "REST API 密钥",
+    "enabled": "启用 MCP",
+    "publicOrigin": "MCP 接入地址",
+    "originHelp": "本机或内网私有 IP 可用 HTTP，公网和 OAuth 使用 HTTPS。只填协议、主机和可选端口。修改地址会撤销现有 OAuth 授权。",
+    "connection": "客户端配置",
+    "copyCodex": "复制 Codex 配置",
+    "copyClaude": "复制 Claude Code 配置",
+    "configHelp": "在客户端环境变量中设置 SUBLINK_MCP_TOKEN。ChatGPT 使用预注册的 OAuth 客户端。",
+    "configHelpLocal": "当前使用内网 HTTP。请创建 MCP 密钥并在客户端设置 SUBLINK_MCP_TOKEN。使用 OAuth 时请配置 HTTPS 接入地址。",
+    "name": "名称",
+    "redirectUri": "精确 HTTPS 回调地址",
+    "expiresAt": "到期时间",
+    "permanent": "永久有效",
+    "expirationHelp": "留空时将在 90 天后到期。",
+    "clientId": "客户端 ID",
+    "clientSecret": "OAuth 客户端密钥",
+    "keyValue": "MCP 密钥",
+    "showOnce": "请立即复制密钥，关闭后无法再次查看。",
+    "empty": "暂无记录。",
+    "inactive": "已失效",
+    "revoke": "撤销",
+    "confirmRevoke": "撤销此凭证或授权？使用它的客户端将无法继续访问。",
+    "create": "创建",
+    "copy": "复制",
+    "retry": "重试",
+    "keys": {
+      "title": "MCP 密钥",
+      "create": "创建 MCP 密钥"
+    },
+    "clients": {
+      "title": "OAuth 客户端",
+      "create": "注册 OAuth 客户端"
+    },
+    "grants": {
+      "title": "OAuth 授权"
+    },
+    "modules": {
+      "sharing": "订阅分享",
+      "sensitive_export": "敏感数据导出",
+      "hosts": "Host 管理",
+      "country_rules": "国家规则",
+      "geoip": "GeoIP 数据库",
+      "node_checks": "检测中心",
+      "tags": "标签管理",
+      "scripts": "脚本管理",
+      "proxy_gateway": "代理网关",
+      "cloudflared": "Cloudflare Tunnel",
+      "telegram": "Telegram 机器人",
+      "webhooks": "Webhook 管理",
+      "ai_assistant": "AI 助手",
+      "substore": "Sub-Store",
+      "backups": "系统备份",
+      "recovery": "数据恢复",
+      "backup_transfer": "远程备份传输",
+      "templates": "模板管理",
+      "airports": "机场",
+      "tasks": "任务中心",
+      "rule_providers": "规则集",
+      "dashboard": "仪表盘",
+      "nodes": "节点",
+      "subscriptions": "订阅",
+      "profile": "个人资料",
+      "settings": "系统设置"
+    },
+    "presets": {
+      "label": "权限预设",
+      "read": "常规模块只读",
+      "write": "常规模块读写",
+      "custom": "自定义权限",
+      "help": "敏感导出、远程备份传输和数据恢复需在权限明细中单独授权。",
+      "showDetails": "查看或调整权限",
+      "hideDetails": "收起权限明细"
+    },
+    "permissions": {
+      "none": "无权限",
+      "read": "只读",
+      "write": "读写"
+    },
+    "errors": {
+      "origin": "请填写类似 http://localhost:3000 或 https://sublink.example.com 的地址，只包含协议、主机和可选端口。",
+      "httpsRequired": "HTTP 仅支持 localhost、回环地址或内网私有 IP。请改用 HTTPS，或填写局域网设备的私有 IP。",
+      "invalidSettings": "请检查 MCP 设置。",
+      "invalidKey": "请填写名称、选择权限并检查有效期设置。",
+      "invalidClient": "请填写名称、精确 HTTPS 回调地址及权限。",
+      "invalidConsent": "授权请求不可用，请重新发起连接。",
+      "invalidPermissions": "请选择客户端权限范围内的权限。",
+      "unavailable": "MCP 暂不可用。"
+    },
+    "consent": {
+      "title": "授权 MCP 接入",
+      "request": "{{name}} 请求访问 SublinkPro。请选择允许访问的模块。",
+      "deny": "拒绝",
+      "allow": "授权"
+    }
+  },
   "auth": {
     "page": {
       "welcome": "欢迎回来",

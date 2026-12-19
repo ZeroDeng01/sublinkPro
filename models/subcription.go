@@ -264,8 +264,8 @@ func (sub *Subcription) AddScripts(scriptIDs []int) error {
 }
 
 // 更新订阅 (Write-Through)
-func (sub *Subcription) Update() error {
-	updates := map[string]any{
+func (sub *Subcription) updateFields() map[string]any {
+	return map[string]any{
 		"name":                     sub.Name,
 		"config":                   sub.Config,
 		"create_date":              sub.CreateDate,
@@ -299,7 +299,10 @@ func (sub *Subcription) Update() error {
 		"unlock_rules":             sub.UnlockRules,
 		"unlock_rule_mode":         sub.UnlockRuleMode,
 	}
-	err := database.DB.Model(&Subcription{}).Where("id = ? or name = ?", sub.ID, sub.Name).Updates(updates).Error
+}
+
+func (sub *Subcription) Update() error {
+	err := database.DB.Model(&Subcription{}).Where("id = ? or name = ?", sub.ID, sub.Name).Updates(sub.updateFields()).Error
 	if err != nil {
 		return err
 	}

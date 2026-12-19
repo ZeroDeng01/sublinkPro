@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -274,6 +275,7 @@ func expandClashProxyProviders(ctx context.Context, client *http.Client, rootSub
 		providerProxies, err := fetchClashProxyProvider(ctx, client, item.Name, providerURL, rootHost, userAgent, requestHeaders)
 		config.Proxies = append(config.Proxies, providerProxies...)
 		if err != nil {
+			err = subscriptionRequestError(err)
 			utils.Warn("proxy-provider【%s】获取或解析失败: %v", item.Name, err)
 			providerErrors = append(providerErrors, fmt.Sprintf("%s: %v", item.Name, err))
 		}
@@ -352,6 +354,15 @@ func orderedClashProviderNames(config *ClashConfig) []string {
 	sort.Strings(remainingNames)
 	providerNames = append(providerNames, remainingNames...)
 	return providerNames
+}
+
+// subscriptionRequestError keeps upstream subscription URLs and their query credentials out of diagnostics.
+func subscriptionRequestError(err error) error {
+	var requestFailure *url.Error
+	if errors.As(err, &requestFailure) {
+		return requestFailure.Err
+	}
+	return err
 }
 
 func fetchClashProxyProvider(ctx context.Context, client *http.Client, providerName string, providerURL string, rootSubscriptionHost string, userAgent string, requestHeaders models.AirportRequestHeaders) ([]protocol.Proxy, error) {
@@ -571,15 +582,16 @@ func LoadClashConfigFromURLWithReporter(ctx context.Context, id int, urlStr stri
 	// 创建请求并设置 User-Agent（使用传入的 context）
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, urlStr, nil)
 	if err != nil {
-		utils.Error("URL %s，创建请求失败:  %v", urlStr, err)
-		return nil, nil, err
+		utils.Error("机场 ID %d 创建订阅请求失败", id)
+		return nil, nil, subscriptionRequestError(err)
 	}
 
 	applyRequestHeaders(req, userAgent, requestHeaders)
 
 	resp, err := client.Do(req)
 	if err != nil {
-		utils.Error("URL %s，获取Clash配置失败:  %v", urlStr, err)
+		err = subscriptionRequestError(err)
+		utils.Error("机场 ID %d 获取订阅失败: %v", id, err)
 		// 检测是否为 TLS 证书相关错误，给出更明确的提示
 		var title, message string
 		if isTLSError(err) {
@@ -635,7 +647,7 @@ func LoadClashConfigFromURLWithReporter(ctx context.Context, id int, urlStr stri
 
 	data, err := io.ReadAll(resp.Body)
 	if err != nil {
-		utils.Error("URL %s，读取Clash配置失败:  %v", urlStr, err)
+		utils.Error("机场 ID %d 读取订阅响应失败: %v", id, err)
 		// 发送读取失败通知
 		notifications.Publish("subscription.sync_failed", notifications.Payload{
 			Title:   "订阅更新失败",
@@ -657,7 +669,7 @@ func LoadClashConfigFromURLWithReporter(ctx context.Context, id int, urlStr stri
 	default:
 	}
 
-	config, errYaml, providerErr := parseClashConfigData(ctx, client, urlStr, data, userAgent, requestHeaders)
+	config, _, providerErr := parseClashConfigData(ctx, client, urlStr, data, userAgent, requestHeaders)
 
 	if len(config.Proxies) == 0 {
 		parseErr := fmt.Errorf("解析失败 or 未找到节点")
@@ -667,7 +679,7 @@ func LoadClashConfigFromURLWithReporter(ctx context.Context, id int, urlStr stri
 			errorMessage = providerErr.Error()
 		}
 
-		utils.Error("URL %s，解析失败或未找到节点 (YAML error: %v, provider error: %v)", urlStr, errYaml, providerErr)
+		utils.Error("机场 ID %d 订阅配置解析失败或未找到节点", id)
 		// 发送解析失败通知
 		notifications.Publish("subscription.sync_failed", notifications.Payload{
 			Title:   "订阅更新失败",

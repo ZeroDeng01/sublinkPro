@@ -55,13 +55,11 @@ func SaveLocalConfig(cfg LocalConfig) error {
 	if err != nil {
 		return err
 	}
-	if err := models.SetSetting(localCronExpr, cfg.CronExpr); err != nil {
-		return err
-	}
-	if err := models.SetSetting(localRetentionCount, strconv.Itoa(cfg.RetentionCount)); err != nil {
-		return err
-	}
-	return models.SetSetting(localScheduleEnabled, strconv.FormatBool(cfg.ScheduleEnabled))
+	return models.SetSettings([]models.SystemSetting{
+		{Key: localCronExpr, Value: cfg.CronExpr},
+		{Key: localRetentionCount, Value: strconv.Itoa(cfg.RetentionCount)},
+		{Key: localScheduleEnabled, Value: strconv.FormatBool(cfg.ScheduleEnabled)},
+	})
 }
 
 func normalizeLocalConfig(cfg LocalConfig) (LocalConfig, error) {
@@ -269,4 +267,17 @@ func OpenLocalBackup(name string) (*os.File, RemoteFile, error) {
 		return nil, RemoteFile{}, err
 	}
 	return file, RemoteFile{Name: name, Size: info.Size(), ModifiedAt: info.ModTime()}, nil
+}
+
+// CopyLocalBackup copies a retained local archive using the same limits as remote restores.
+func CopyLocalBackup(ctx context.Context, name string, dst io.Writer) (int64, error) {
+	file, info, err := OpenLocalBackup(name)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = file.Close() }()
+	if info.Size > MaxBackupArchiveBytes {
+		return 0, fmt.Errorf("本地备份超过 %d 字节限制", MaxBackupArchiveBytes)
+	}
+	return io.Copy(dst, archiveContextReader{ctx: ctx, Reader: io.LimitReader(file, info.Size)})
 }

@@ -2,7 +2,6 @@ package api
 
 import (
 	"strconv"
-	"sublink/database"
 	"sublink/models"
 	"sublink/utils"
 
@@ -63,34 +62,10 @@ func GetScriptUsage(c *gin.Context) {
 		return
 	}
 
-	var subScripts []models.SubcriptionScript
-	if err := database.DB.Where("script_id = ?", scriptID).Find(&subScripts).Error; err != nil {
+	usedBy, err := models.GetScriptUsageSubscriptions(scriptID)
+	if err != nil {
 		utils.FailWithMsg(c, "获取脚本使用情况失败")
 		return
-	}
-
-	if len(subScripts) == 0 {
-		utils.OkWithData(c, gin.H{
-			"subscriptions": []string{},
-			"count":         0,
-		})
-		return
-	}
-
-	subIDs := make([]int, 0, len(subScripts))
-	for _, subScript := range subScripts {
-		subIDs = append(subIDs, subScript.SubcriptionID)
-	}
-
-	var subs []models.Subcription
-	if err := database.DB.Where("id IN ?", subIDs).Find(&subs).Error; err != nil {
-		utils.FailWithMsg(c, "获取脚本使用情况失败")
-		return
-	}
-
-	usedBy := make([]string, 0, len(subs))
-	for _, sub := range subs {
-		usedBy = append(usedBy, sub.Name)
 	}
 
 	utils.OkWithData(c, gin.H{

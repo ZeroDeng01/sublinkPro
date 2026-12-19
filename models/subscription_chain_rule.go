@@ -6,7 +6,10 @@ import (
 	"sublink/cache"
 	"sublink/database"
 	"sublink/utils"
+	"sync"
 	"time"
+
+	"gorm.io/gorm"
 )
 
 // SubscriptionChainRule 订阅链式代理规则
@@ -73,6 +76,7 @@ type ChainLinkResult struct {
 
 // chainRuleCache 链式代理规则缓存
 var chainRuleCache *cache.MapCache[int, SubscriptionChainRule]
+var chainRuleWriteMu sync.Mutex
 
 func init() {
 	chainRuleCache = cache.NewMapCache(func(r SubscriptionChainRule) int { return r.ID })
@@ -103,6 +107,8 @@ func InitChainRuleCache() error {
 
 // Add 添加规则 (Write-Through)
 func (r *SubscriptionChainRule) Add() error {
+	chainRuleWriteMu.Lock()
+	defer chainRuleWriteMu.Unlock()
 	if err := database.DB.Create(r).Error; err != nil {
 		return err
 	}
@@ -110,18 +116,54 @@ func (r *SubscriptionChainRule) Add() error {
 	return nil
 }
 
-// Update 更新规则 (Write-Through)
-func (r *SubscriptionChainRule) Update() error {
-	r.UpdatedAt = time.Now()
-	if err := database.DB.Save(r).Error; err != nil {
+// Append creates a rule after existing rules and preserves an explicit disabled state.
+func (r *SubscriptionChainRule) Append() error {
+	chainRuleWriteMu.Lock()
+	defer chainRuleWriteMu.Unlock()
+	enabled := r.Enabled
+	if err := database.WithTransaction(func(tx *gorm.DB) error {
+		var highest int
+		if err := tx.Model(&SubscriptionChainRule{}).Where("subscription_id = ?", r.SubscriptionID).
+			Select("COALESCE(MAX(sort), -1)").Scan(&highest).Error; err != nil {
+			return err
+		}
+		r.Sort = highest + 1
+		if err := tx.Create(r).Error; err != nil {
+			return err
+		}
+		if !enabled {
+			return tx.Model(r).UpdateColumn("enabled", false).Error
+		}
+		return nil
+	}); err != nil {
 		return err
 	}
+	r.Enabled = enabled
+	chainRuleCache.Set(r.ID, *r)
+	return nil
+}
+
+// Update 更新规则 (Write-Through)
+func (r *SubscriptionChainRule) Update() error {
+	chainRuleWriteMu.Lock()
+	defer chainRuleWriteMu.Unlock()
+	r.UpdatedAt = time.Now()
+	if err := database.DB.Model(r).Select("name", "enabled", "chain_config", "target_config", "updated_at").Updates(r).Error; err != nil {
+		return err
+	}
+	var saved SubscriptionChainRule
+	if err := database.DB.First(&saved, r.ID).Error; err != nil {
+		return err
+	}
+	*r = saved
 	chainRuleCache.Set(r.ID, *r)
 	return nil
 }
 
 // Delete 删除规则 (Write-Through)
 func (r *SubscriptionChainRule) Delete() error {
+	chainRuleWriteMu.Lock()
+	defer chainRuleWriteMu.Unlock()
 	if err := database.DB.Delete(r).Error; err != nil {
 		return err
 	}
@@ -170,11 +212,19 @@ func GetEnabledChainRulesBySubscriptionID(subscriptionID int) []SubscriptionChai
 
 // UpdateChainRulesSort 批量更新规则排序
 func UpdateChainRulesSort(ruleIDs []int) error {
-	for i, id := range ruleIDs {
-		if err := database.DB.Model(&SubscriptionChainRule{}).Where("id = ?", id).Update("sort", i).Error; err != nil {
-			return err
+	chainRuleWriteMu.Lock()
+	defer chainRuleWriteMu.Unlock()
+	if err := database.WithTransaction(func(tx *gorm.DB) error {
+		for i, id := range ruleIDs {
+			if err := tx.Model(&SubscriptionChainRule{}).Where("id = ?", id).Update("sort", i).Error; err != nil {
+				return err
+			}
 		}
-		// 更新缓存
+		return nil
+	}); err != nil {
+		return err
+	}
+	for i, id := range ruleIDs {
 		if cached, ok := chainRuleCache.Get(id); ok {
 			cached.Sort = i
 			chainRuleCache.Set(id, cached)
@@ -185,11 +235,15 @@ func UpdateChainRulesSort(ruleIDs []int) error {
 
 // DeleteChainRulesBySubscriptionID 删除订阅的所有链式代理规则
 func DeleteChainRulesBySubscriptionID(subscriptionID int) error {
-	rules := GetChainRulesBySubscriptionID(subscriptionID)
-	for _, r := range rules {
+	chainRuleWriteMu.Lock()
+	defer chainRuleWriteMu.Unlock()
+	if err := database.DB.Where("subscription_id = ?", subscriptionID).Delete(&SubscriptionChainRule{}).Error; err != nil {
+		return err
+	}
+	for _, r := range GetChainRulesBySubscriptionID(subscriptionID) {
 		chainRuleCache.Delete(r.ID)
 	}
-	return database.DB.Where("subscription_id = ?", subscriptionID).Delete(&SubscriptionChainRule{}).Error
+	return nil
 }
 
 // ========== 规则解析和应用 ==========

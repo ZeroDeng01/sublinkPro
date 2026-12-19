@@ -60,6 +60,7 @@ suffix for Chinese.
 | Speed-test system — two-stage tests, latency/speed, IP quality & unlock checks, tuning | `docs/user/features/speedtest.md` |
 | Unlock checks — streaming & AI availability, Provider architecture, extensions | `docs/user/features/unlock-check.md` |
 | Chain proxy — Dialer-Proxy, condition-based node selection, config flow | `docs/user/features/chain-proxy.md` |
+| MCP transport, client connection and read/write grants | `docs/user/features/mcp.md`, `docs/user/features/mcp.zh-CN.md` |
 | AI template editing, operation sessions, server preview validation, read-only diff review, validation warnings, accept into editor, normal save | `docs/user/features/template-ai.md` |
 | Airport management — import, scheduled updates, traffic monitoring | `docs/user/features/airport.md` |
 | Subscription sharing — multiple links, expiration policies, access stats | `docs/user/features/subscription-share.md` |

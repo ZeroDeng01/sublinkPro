@@ -192,3 +192,27 @@ func contentTypeForTarget(target string) string {
 		return "text/plain; charset=utf-8"
 	}
 }
+
+// ConnectionTest reports the result of converting a small synthetic subscription.
+type ConnectionTest struct {
+	Target      string `json:"target"`
+	ContentType string `json:"contentType"`
+	ResultBytes int    `json:"resultBytes"`
+}
+
+func TestConnection(ctx context.Context, cfg Config) (ConnectionTest, error) {
+	if len(cfg.AllowedTargets) == 0 {
+		cfg.AllowedTargets = []string{"loon"}
+	}
+	target := cfg.AllowedTargets[0]
+	client, err := NewClient(cfg)
+	if err != nil {
+		return ConnectionTest{}, err
+	}
+	const sample = "proxies:\n  - {name: substore-test, type: ss, server: 127.0.0.1, port: 8388, cipher: aes-128-gcm, password: pass}\n"
+	result, err := client.Convert(ctx, sample, target)
+	if err != nil {
+		return ConnectionTest{}, err
+	}
+	return ConnectionTest{Target: target, ContentType: result.ContentType, ResultBytes: len(result.Body)}, nil
+}

@@ -1,4 +1,101 @@
 {
+  "mcp": {
+    "title": "MCP access",
+    "restKeys": "REST API keys",
+    "enabled": "Enable MCP",
+    "publicOrigin": "MCP address",
+    "originHelp": "Localhost and private IP addresses can use HTTP. Public access and OAuth use HTTPS. Enter the scheme, host, and optional port. Changing the address revokes OAuth grants.",
+    "connection": "Client configuration",
+    "copyCodex": "Copy Codex configuration",
+    "copyClaude": "Copy Claude Code configuration",
+    "configHelp": "Set SUBLINK_MCP_TOKEN in your client's environment. ChatGPT uses a registered OAuth client.",
+    "configHelpLocal": "This address uses local HTTP. Create an MCP key and set SUBLINK_MCP_TOKEN in your client's environment. Use an HTTPS address for OAuth.",
+    "name": "Name",
+    "redirectUri": "Exact HTTPS callback",
+    "expiresAt": "Expiry",
+    "permanent": "Never expires",
+    "expirationHelp": "Leave empty to expire in 90 days.",
+    "clientId": "Client ID",
+    "clientSecret": "OAuth client secret",
+    "keyValue": "MCP key",
+    "showOnce": "Copy this secret now. It is shown only once.",
+    "empty": "No entries yet.",
+    "inactive": "Inactive",
+    "revoke": "Revoke",
+    "confirmRevoke": "Revoke this credential or grant? Connected clients will lose access.",
+    "create": "Create",
+    "copy": "Copy",
+    "retry": "Retry",
+    "keys": {
+      "title": "MCP keys",
+      "create": "Create MCP key"
+    },
+    "clients": {
+      "title": "OAuth clients",
+      "create": "Register OAuth client"
+    },
+    "grants": {
+      "title": "OAuth grants"
+    },
+    "modules": {
+      "sharing": "Subscription shares",
+      "sensitive_export": "Sensitive exports",
+      "hosts": "Host mappings",
+      "country_rules": "Country rules",
+      "geoip": "GeoIP database",
+      "node_checks": "Detection center",
+      "tags": "Tags",
+      "scripts": "Scripts",
+      "proxy_gateway": "Proxy gateway",
+      "cloudflared": "Cloudflare Tunnel",
+      "telegram": "Telegram bot",
+      "webhooks": "Webhooks",
+      "ai_assistant": "AI assistant",
+      "substore": "Sub-Store",
+      "backups": "System backup",
+      "recovery": "Data recovery",
+      "backup_transfer": "Remote backup transfer",
+      "templates": "Templates",
+      "airports": "Airports",
+      "tasks": "Task center",
+      "rule_providers": "Rule providers",
+      "dashboard": "Dashboard",
+      "nodes": "Nodes",
+      "subscriptions": "Subscriptions",
+      "profile": "Profile",
+      "settings": "Settings"
+    },
+    "presets": {
+      "label": "Permission preset",
+      "read": "Standard modules · read only",
+      "write": "Standard modules · read and write",
+      "custom": "Custom permissions",
+      "help": "Grant sensitive exports, remote backup transfer, and recovery individually in permission details.",
+      "showDetails": "View or edit permissions",
+      "hideDetails": "Hide permission details"
+    },
+    "permissions": {
+      "none": "No access",
+      "read": "Read only",
+      "write": "Read and write"
+    },
+    "errors": {
+      "origin": "Enter an address such as http://localhost:3000 or https://sublink.example.com with only the scheme, host, and optional port.",
+      "httpsRequired": "HTTP is available for localhost, loopback addresses, and private IP addresses. Use HTTPS or enter the device's private LAN IP address.",
+      "invalidSettings": "Check the MCP settings.",
+      "invalidKey": "Enter a name, select permissions, and choose a valid expiration option.",
+      "invalidClient": "Enter a name, an exact HTTPS callback, and permissions.",
+      "invalidConsent": "The authorization request is unavailable. Start the connection again.",
+      "invalidPermissions": "Select permissions within the client's allowed scope.",
+      "unavailable": "MCP is unavailable."
+    },
+    "consent": {
+      "title": "Authorize MCP access",
+      "request": "{{name}} is requesting permission to use SublinkPro. Choose the modules it can access.",
+      "deny": "Deny",
+      "allow": "Authorize"
+    }
+  },
   "auth": {
     "page": {
       "welcome": "Welcome back",

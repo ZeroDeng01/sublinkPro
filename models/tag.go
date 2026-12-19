@@ -245,6 +245,25 @@ func (r *TagRule) Add() error {
 	return nil
 }
 
+// CreateWithEnabled preserves an explicit false despite the database's true default.
+func (r *TagRule) CreateWithEnabled(enabled bool) error {
+	r.Enabled = enabled
+	if enabled {
+		return r.Add()
+	}
+	if err := database.WithTransaction(func(tx *gorm.DB) error {
+		if err := tx.Create(r).Error; err != nil {
+			return err
+		}
+		return tx.Model(r).UpdateColumn("enabled", false).Error
+	}); err != nil {
+		return err
+	}
+	r.Enabled = false
+	tagRuleCache.Set(r.ID, *r)
+	return nil
+}
+
 // Update 更新规则
 func (r *TagRule) Update() error {
 	r.UpdatedAt = time.Now()

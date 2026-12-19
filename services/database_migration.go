@@ -635,6 +635,41 @@ func ensureDatabaseMigrationTempRoot() (string, error) {
 	return tempRoot, nil
 }
 
+// CreateDatabaseMigrationUploadFile creates a staging file under the configured database directory.
+func CreateDatabaseMigrationUploadFile(fileExt string) (*os.File, error) {
+	tempRoot, err := ensureDatabaseMigrationTempRoot()
+	if err != nil {
+		return nil, err
+	}
+	return os.CreateTemp(tempRoot, "upload-*"+fileExt)
+}
+
+// StartBackupRestore stages an archive from a configured backup store before starting migration.
+func StartBackupRestore(ctx context.Context, source, filename string, options DatabaseMigrationOptions, credentialID string, copyBackup func(context.Context, string, io.Writer) (int64, error)) (string, error) {
+	tempFile, err := CreateDatabaseMigrationUploadFile(".zip")
+	if err != nil {
+		return "", err
+	}
+	tempPath := tempFile.Name()
+	_, copyErr := copyBackup(ctx, filename, tempFile)
+	closeErr := tempFile.Close()
+	if err := errors.Join(copyErr, closeErr); err != nil {
+		_ = os.Remove(tempPath)
+		return "", err
+	}
+	if err := ctx.Err(); err != nil {
+		_ = os.Remove(tempPath)
+		return "", err
+	}
+	task, taskCtx, err := GetTaskManager().createTask(models.TaskTypeDatabaseMigration, source+" 恢复: "+filename, models.TaskTriggerManual, 1, credentialID)
+	if err != nil {
+		_ = os.Remove(tempPath)
+		return "", err
+	}
+	go RunDatabaseMigrationTask(taskCtx, task.ID, tempPath, filename, options)
+	return task.ID, nil
+}
+
 func findBackupDatabaseFile(root string) (string, error) {
 	if _, err := os.Stat(root); err != nil {
 		return "", fmt.Errorf("压缩包中未找到 db 目录")
@@ -720,6 +755,10 @@ func loadPreservedTargetSettings(tx *gorm.DB) (map[string]string, error) {
 }
 
 func clearTargetBusinessData(tx *gorm.DB) error {
+	if err := models.PurgeMCPGrants(tx); err != nil {
+		return fmt.Errorf("撤销 MCP 授权失败: %w", err)
+	}
+
 	modelsInDeleteOrder := []any{
 		&models.IPInfo{},
 		&models.SubLogs{},
@@ -859,7 +898,7 @@ func importSystemSettings(state *databaseMigrationState) error {
 }
 
 func preservedTargetSettingKeys() []string {
-	keys := []string{"jwt_secret", config.LocalAPIEncryptionKeySetting, "cloudflared_enabled", "cloudflared_tunnel_token_encrypted"}
+	keys := []string{"jwt_secret", models.MCPEnabledSetting, models.MCPOriginSetting, models.MCPOAuthEpochSetting, config.LocalAPIEncryptionKeySetting, "cloudflared_enabled", "cloudflared_tunnel_token_encrypted"}
 	keys = append(keys, backupservice.PreservedSettingKeys()...)
 	keys = append(keys, backupservice.LocalPreservedSettingKeys()...)
 	keys = append(keys, backupservice.S3PreservedSettingKeys()...)
