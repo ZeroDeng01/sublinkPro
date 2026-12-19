@@ -264,18 +264,13 @@ func GetAllGroupInfos() []GroupInfo {
 	return infos
 }
 
-// CleanupAirportSortRecords 清理指定机场的所有排序记录（机场删除时调用）
-func CleanupAirportSortRecords(airportID int) {
+func clearAirportSortCache(airportID int) {
 	// 从缓存中找出该机场的所有排序记录并删除
 	all := groupAirportSortCache.GetAll()
 	for _, entry := range all {
 		if entry.AirportID == airportID {
 			groupAirportSortCache.Delete(entry.ID)
 		}
-	}
-	// 从数据库删除
-	if err := database.DB.Where("airport_id = ?", airportID).Delete(&GroupAirportSort{}).Error; err != nil {
-		utils.Warn("清理机场 %d 的排序记录失败: %v", airportID, err)
 	}
 }
 

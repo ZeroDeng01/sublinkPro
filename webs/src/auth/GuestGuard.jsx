@@ -1,5 +1,6 @@
 import PropTypes from 'prop-types';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
+import consentReturnPath from './consentReturnPath';
 
 // project imports
 import { useAuth } from 'contexts/AuthContext';
@@ -13,6 +14,7 @@ import Loader from 'ui-component/Loader';
  */
 export default function GuestGuard({ children }) {
   const { isAuthenticated, isInitialized } = useAuth();
+  const location = useLocation();
 
   // 等待初始化完成
   if (!isInitialized) {
@@ -21,7 +23,7 @@ export default function GuestGuard({ children }) {
 
   // 已登录则跳转到首页
   if (isAuthenticated) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={consentReturnPath(location.state) || '/'} replace />;
   }
 
   return children;

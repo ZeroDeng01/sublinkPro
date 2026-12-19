@@ -1,6 +1,7 @@
 package api
 
 import (
+	"crypto/rand"
 	"fmt"
 	"sublink/config"
 	"sublink/middlewares"
@@ -26,6 +27,7 @@ func GetToken(user *models.User) (string, error) {
 			ExpiresAt: jwt.NewNumericDate(now.AddDate(0, 0, config.GetExpireDays())),
 			IssuedAt:  jwt.NewNumericDate(now),
 			Subject:   user.Username,
+			ID:        rand.Text(),
 		},
 	}
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, c)
@@ -45,6 +47,7 @@ func GetPasskeyToken(user *models.User, passkeyID int) (string, error) {
 			ExpiresAt: jwt.NewNumericDate(now.AddDate(0, 0, config.GetExpireDays())),
 			IssuedAt:  jwt.NewNumericDate(now),
 			Subject:   user.Username,
+			ID:        rand.Text(),
 		},
 	}
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)

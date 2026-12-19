@@ -50,7 +50,7 @@ Build output goes to `webs/dist/`.
 
 ### Prerequisites
 
-- Go 1.27.3 or newer
+- Go 1.27.5 or newer
 - Node.js 24
 - Yarn 4 (via corepack)
 
@@ -133,7 +133,7 @@ The Dockerfile follows this flow:
 
 2. **Backend stage**:
    ```dockerfile
-   FROM golang:1.27.3 as backend-builder
+   FROM golang:1.27.5 as backend-builder
    WORKDIR /app
    COPY . .
    COPY --from=frontend-builder /frontend/webs/dist ./static
@@ -186,7 +186,7 @@ Other branches run build validation. Preview and stable releases are published a
 1. **Setup**:
    - Checkout code
    - Setup Node.js 24
-   - Setup Go 1.27.3
+   - Setup Go 1.27.5
    - Enable corepack
 
 2. **Frontend Build**:

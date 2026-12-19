@@ -1,0 +1,302 @@
+# Method	Path	Operation	Owner	Status	MCP tool or Web path	Scope	Test
+GET	/.well-known/oauth-authorization-server	(*MCP).Metadata-fm	services/mcp	protocol	MCP and OAuth transport	—	TestMCPOAuthFlow
+GET	/.well-known/oauth-protected-resource/api/mcp	(*MCP).Metadata-fm	services/mcp	protocol	MCP and OAuth transport	—	TestMCPOAuthFlow
+DELETE	/api/mcp	(*MCP).Protocol-fm	services/mcp	protocol	MCP and OAuth transport	—	TestMCPOAuthFlow
+GET	/api/mcp	(*MCP).Protocol-fm	services/mcp	protocol	MCP and OAuth transport	—	TestMCPOAuthFlow
+POST	/api/mcp	(*MCP).Protocol-fm	services/mcp	protocol	MCP and OAuth transport	—	TestMCPOAuthFlow
+GET	/api/mcp/oauth/authorize	(*MCP).Authorize-fm	services/mcp	protocol	MCP and OAuth transport	—	TestMCPOAuthFlow
+POST	/api/mcp/oauth/revoke	(*MCP).Revoke-fm	services/mcp	protocol	MCP and OAuth transport	—	TestMCPOAuthFlow
+POST	/api/mcp/oauth/token	(*MCP).Token-fm	services/mcp	protocol	MCP and OAuth transport	—	TestMCPOAuthFlow
+GET	/api/sse	StreamSSE	services/sse	internal	Web event stream and notifications	—	—
+POST	/api/v1/accesskey/add	GenerateAccessKey	accesskey	web	/accesskey	profile:read	TestMCPKeyAccess
+DELETE	/api/v1/accesskey/delete/:accessKeyId	DeleteAccessKey	accesskey	web	/accesskey	profile:read	TestMCPKeyAccess
+GET	/api/v1/accesskey/get/:userId	GetAccessKey	accesskey	web	/accesskey	profile:read	TestMCPKeyAccess
+GET	/api/v1/airports	AirportList	models.Airport and scheduler	tool	airports_list	airports:read	TestMCPDomainReads
+POST	/api/v1/airports	AirportAdd	models.Airport and scheduler	web	/subscription/airports	administrator session	TestMCPExpandedCoverage
+DELETE	/api/v1/airports/:id	AirportDelete	models.Airport and scheduler	partial	airports_delete	airports:write	TestMCPExpandedCoverage
+GET	/api/v1/airports/:id	AirportGet	models.Airport and scheduler	tool	airports_get	airports:read	TestMCPDomainReads
+PUT	/api/v1/airports/:id	AirportUpdate	models.Airport and scheduler	partial	airports_update_batch	airports:write	TestMCPExpandedCoverage
+POST	/api/v1/airports/:id/pull	AirportPull	models.Airport and scheduler	tool	airports_pull	airports:write	TestMCPDomainReads
+POST	/api/v1/airports/:id/refresh-usage	AirportRefreshUsage	models.Airport and scheduler	tool	airports_refresh_usage	airports:write	TestMCPAdministrationTools
+POST	/api/v1/airports/batch-update	AirportBatchUpdate	models.Airport and scheduler	tool	airports_update_batch	airports:write	TestMCPAdministrationTools
+POST	/api/v1/airports/pull-all	AirportPullAll	models.Airport and scheduler	partial	airports_pull_batch	airports:write	TestMCPAdministrationTools
+GET	/api/v1/auth/captcha	GetCaptcha	Web authentication	web	/login	Web authentication	TestMCPOAuthFlow
+POST	/api/v1/auth/login	UserLogin	Web authentication	web	/login	Web authentication	TestMCPOAuthFlow
+DELETE	/api/v1/auth/logout	UserOut	Web authentication	web	/login	Web authentication	TestMCPOAuthFlow
+POST	/api/v1/auth/mfa/reset	ResetTOTP	Web authentication	web	/login	Web authentication	TestMCPOAuthFlow
+POST	/api/v1/auth/mfa/verify-recovery-code	VerifyRecoveryCodeLogin	Web authentication	web	/login	Web authentication	TestMCPOAuthFlow
+POST	/api/v1/auth/mfa/verify-totp	VerifyTOTPLogin	Web authentication	web	/login	Web authentication	TestMCPOAuthFlow
+POST	/api/v1/auth/passkey/login/begin	BeginPasskeyLogin	Web authentication	web	/login	Web authentication	TestMCPOAuthFlow
+POST	/api/v1/auth/passkey/login/finish	FinishPasskeyLogin	Web authentication	web	/login	Web authentication	TestMCPOAuthFlow
+GET	/api/v1/auth/passkey/status	GetPasskeyAuthStatus	Web authentication	web	/login	Web authentication	TestMCPOAuthFlow
+GET	/api/v1/backup/download	Backup	services/backup	web	/system/settings?tab=backup	profile:read	TestMCPAdministrationTools
+GET	/api/v1/backup/local	GetLocalBackupSettings	services/backup	partial	backups_settings	backups:read	TestMCPAdministrationTools
+POST	/api/v1/backup/local	UpdateLocalBackupSettings	services/backup	tool	backups_update_local_schedule	backups:write	TestMCPAdministrationTools
+POST	/api/v1/backup/local/create	CreateLocalBackup	services/backup	tool	backups_create_local	backups:write	TestMCPAdministrationTools
+GET	/api/v1/backup/local/download	DownloadLocalBackup	services/backup	web	/system/settings?tab=backup	profile:read	TestMCPAdministrationTools
+GET	/api/v1/backup/local/files	ListLocalBackups	services/backup	tool	backups_list	backups:read	TestMCPAdministrationTools
+POST	/api/v1/backup/local/restore	RestoreLocalBackup	services/backup	tool	recovery_restore	recovery:write	TestMCPAdministrationTools
+GET	/api/v1/backup/s3	GetS3BackupSettings	services/backup	partial	backups_settings	backups:read	TestMCPAdministrationTools
+POST	/api/v1/backup/s3	UpdateS3BackupSettings	services/backup	web	/system/settings?tab=backup	profile:read	TestMCPAdministrationTools
+GET	/api/v1/backup/s3/download	DownloadS3Backup	services/backup	web	/system/settings?tab=backup	profile:read	TestMCPAdministrationTools
+GET	/api/v1/backup/s3/files	ListS3Backups	services/backup	partial	backups_list	backups:read	TestMCPAdministrationTools
+POST	/api/v1/backup/s3/restore	RestoreS3Backup	services/backup	tool	recovery_restore	recovery:write	TestMCPAdministrationTools
+POST	/api/v1/backup/s3/test	TestS3Backup	services/backup	partial	backups_test_remote	backup_transfer:write	TestMCPAdministrationTools
+POST	/api/v1/backup/s3/upload	UploadS3Backup	services/backup	tool	backups_upload	backup_transfer:write	TestMCPAdministrationTools
+GET	/api/v1/backup/webdav	GetWebDAVBackupSettings	services/backup	partial	backups_settings	backups:read	TestMCPAdministrationTools
+POST	/api/v1/backup/webdav	UpdateWebDAVBackupSettings	services/backup	web	/system/settings?tab=backup	profile:read	TestMCPAdministrationTools
+GET	/api/v1/backup/webdav/files	ListWebDAVBackups	services/backup	tool	backups_list	backups:read	TestMCPAdministrationTools
+POST	/api/v1/backup/webdav/restore	RestoreWebDAVBackup	services/backup	tool	recovery_restore	recovery:write	TestMCPAdministrationTools
+POST	/api/v1/backup/webdav/test	TestWebDAVBackup	services/backup	partial	backups_test_remote	backup_transfer:write	TestMCPAdministrationTools
+POST	/api/v1/backup/webdav/upload	UploadWebDAVBackup	services/backup	tool	backups_upload	backup_transfer:write	TestMCPAdministrationTools
+GET	/api/v1/country-rules	ListCountryRules	country-rules	tool	country_rules_list	country_rules:read	TestMCPAdministrationTools
+POST	/api/v1/country-rules	CreateCountryRule	country-rules	tool	country_rules_save	country_rules:write	TestMCPAdministrationTools
+DELETE	/api/v1/country-rules/:id	DeleteCountryRule	country-rules	tool	country_rules_delete	country_rules:write	TestMCPAdministrationTools
+PUT	/api/v1/country-rules/:id	UpdateCountryRule	country-rules	tool	country_rules_save	country_rules:write	TestMCPAdministrationTools
+POST	/api/v1/country-rules/batch	BatchCountryRules	country-rules	tool	country_rules_import	country_rules:write	TestMCPExpandedCoverage
+POST	/api/v1/country-rules/batch-test	BatchTestCountryRules	country-rules	tool	country_rules_test	country_rules:read	TestMCPAdministrationTools
+GET	/api/v1/country-rules/export	ExportCountryRules	country-rules	tool	country_rules_export	country_rules:read	TestMCPAdministrationTools
+POST	/api/v1/country-rules/sync	SyncCountryRules	country-rules	tool	country_rules_sync	country_rules:write	TestMCPAdministrationTools
+POST	/api/v1/country-rules/test	TestCountryRule	country-rules	tool	country_rules_test	country_rules:read	TestMCPAdministrationTools
+GET	/api/v1/geoip/config	GetGeoIPConfig	geoip	partial	geoip_settings	geoip:read	TestMCPGeoIPBackgroundCancellation
+PUT	/api/v1/geoip/config	SaveGeoIPConfig	geoip	partial	geoip_set_use_proxy	geoip:write	TestMCPGeoIPBackgroundCancellation
+POST	/api/v1/geoip/download	DownloadGeoIP	geoip	tool	geoip_download	geoip:write	TestMCPGeoIPBackgroundCancellation
+GET	/api/v1/geoip/status	GetGeoIPStatus	geoip	tool	geoip_status	geoip:read	TestMCPGeoIPBackgroundCancellation
+POST	/api/v1/geoip/stop	StopGeoIPDownload	geoip	tool	geoip_cancel_download	geoip:write	TestMCPGeoIPBackgroundCancellation
+GET	/api/v1/group-sort/detail	GroupSortDetail	group-sort	tool	airport_groups_get	airports:read	TestMCPAdministrationTools
+GET	/api/v1/group-sort/groups	GroupSortGroups	group-sort	tool	airport_groups_list	airports:read	TestMCPAdministrationTools
+POST	/api/v1/group-sort/save	GroupSortSave	group-sort	tool	airport_groups_sort	airports:write	TestMCPAdministrationTools
+POST	/api/v1/hosts/add	HostAdd	hosts	tool	hosts_create	hosts:write	TestMCPAdministrationTools
+DELETE	/api/v1/hosts/batch-delete	HostBatchDelete	hosts	tool	hosts_delete	hosts:write	TestMCPAdministrationTools
+DELETE	/api/v1/hosts/delete	HostDelete	hosts	tool	hosts_delete	hosts:write	TestMCPAdministrationTools
+GET	/api/v1/hosts/export	HostExport	hosts	tool	hosts_export	hosts:read	TestMCPAdministrationTools
+GET	/api/v1/hosts/list	HostList	hosts	tool	hosts_list	hosts:read	TestMCPAdministrationTools
+POST	/api/v1/hosts/pin	HostSetPinned	hosts	tool	hosts_set_pinned	hosts:write	TestMCPAdministrationTools
+GET	/api/v1/hosts/settings	GetHostSettings	hosts	tool	hosts_settings_get	hosts:read	TestMCPAdministrationTools
+POST	/api/v1/hosts/settings	UpdateHostSettings	hosts	tool	hosts_settings_update	hosts:write	TestMCPAdministrationTools
+POST	/api/v1/hosts/sync	HostSync	hosts	tool	hosts_sync	hosts:write	TestMCPAdministrationTools
+POST	/api/v1/hosts/update	HostUpdate	hosts	tool	hosts_update	hosts:write	TestMCPAdministrationTools
+GET	/api/v1/mcp/consents/:id	(*MCP).GetConsent-fm	services/mcp	web	/accesskey/mcp/consent	administrator session	TestMCPOAuthFlow
+POST	/api/v1/mcp/consents/:id	(*MCP).DecideConsent-fm	services/mcp	web	/accesskey/mcp/consent	administrator session	TestMCPOAuthFlow
+GET	/api/v1/mcp/grants	(*MCP).ListGrants-fm	services/mcp	web	/accesskey?tab=mcp	administrator session	TestMCPOAuthFlow
+DELETE	/api/v1/mcp/grants/:id	(*MCP).RevokeGrant-fm	services/mcp	web	/accesskey?tab=mcp	administrator session	TestMCPOAuthFlow
+GET	/api/v1/mcp/keys	(*MCP).ListKeys-fm	services/mcp	web	/accesskey?tab=mcp	administrator session	TestMCPOAuthFlow
+POST	/api/v1/mcp/keys	(*MCP).CreateKey-fm	services/mcp	web	/accesskey?tab=mcp	administrator session	TestMCPOAuthFlow
+DELETE	/api/v1/mcp/keys/:id	(*MCP).RevokeKey-fm	services/mcp	web	/accesskey?tab=mcp	administrator session	TestMCPOAuthFlow
+GET	/api/v1/mcp/oauth-clients	(*MCP).ListOAuthClients-fm	services/mcp	web	/accesskey?tab=mcp	administrator session	TestMCPOAuthFlow
+POST	/api/v1/mcp/oauth-clients	(*MCP).CreateOAuthClient-fm	services/mcp	web	/accesskey?tab=mcp	administrator session	TestMCPOAuthFlow
+DELETE	/api/v1/mcp/oauth-clients/:id	(*MCP).RevokeOAuthClient-fm	services/mcp	web	/accesskey?tab=mcp	administrator session	TestMCPOAuthFlow
+GET	/api/v1/mcp/settings	(*MCP).GetSettings-fm	services/mcp	web	/accesskey?tab=mcp	administrator session	TestMCPOAuthFlow
+PUT	/api/v1/mcp/settings	(*MCP).PutSettings-fm	services/mcp	web	/accesskey?tab=mcp	administrator session	TestMCPOAuthFlow
+GET	/api/v1/node-check/jobs	ListNodeCheckJobs	node-check	tool	node_check_jobs_list	node_checks:read	TestMCPAdministrationTools
+POST	/api/v1/node-check/jobs	SaveNodeCheckJob	node-check	partial	node_check_jobs_save	node_checks:write	TestMCPAdministrationTools
+DELETE	/api/v1/node-check/jobs/:id	DeleteNodeCheckJob	node-check	partial	node_check_jobs_delete	node_checks:write	TestMCPAdministrationTools
+PUT	/api/v1/node-check/jobs/:id	SaveNodeCheckJob	node-check	partial	node_check_jobs_save	node_checks:write	TestMCPAdministrationTools
+POST	/api/v1/node-check/jobs/:id/run	RunNodeCheckJob	node-check	tool	node_check_jobs_run	node_checks:write	TestMCPAdministrationTools
+GET	/api/v1/node-check/meta	GetNodeCheckMeta	node-check	tool	node_checks_meta	node_checks:read	TestMCPAdministrationTools
+GET	/api/v1/node-check/profiles	ListNodeCheckProfiles	node-check	partial	node_check_profiles_list	node_checks:read	TestMCPAdministrationTools
+POST	/api/v1/node-check/profiles	CreateNodeCheckProfile	node-check	partial	node_check_profiles_save	node_checks:write	TestMCPAdministrationTools
+DELETE	/api/v1/node-check/profiles/:id	DeleteNodeCheckProfile	node-check	tool	node_check_profiles_delete	node_checks:write	TestMCPAdministrationTools
+GET	/api/v1/node-check/profiles/:id	GetNodeCheckProfile	node-check	partial	node_check_profiles_get	node_checks:read	TestMCPAdministrationTools
+PUT	/api/v1/node-check/profiles/:id	UpdateNodeCheckProfile	node-check	partial	node_check_profiles_save	node_checks:write	TestMCPAdministrationTools
+POST	/api/v1/node-check/profiles/:id/run	RunNodeCheckWithProfile	node-check	tool	node_checks_run	node_checks:write	TestMCPAdministrationTools
+POST	/api/v1/node-check/run	RunNodeCheck	node-check	tool	node_checks_run	node_checks:write	TestMCPAdministrationTools
+POST	/api/v1/nodes/add	NodeAdd	models.Node	tool	nodes_import	nodes:write	TestMCPWriteModules
+DELETE	/api/v1/nodes/batch-delete	NodeBatchDel	models.Node	tool	nodes_delete	nodes:write	TestMCPWriteModules
+POST	/api/v1/nodes/batch-fill-country	NodeBatchFillCountry	models.Node	tool	nodes_fill_country	nodes:write	TestMCPExpandedCoverage
+POST	/api/v1/nodes/batch-update-country	NodeBatchUpdateCountry	models.Node	tool	nodes_update_country	nodes:write	TestMCPWriteModules
+POST	/api/v1/nodes/batch-update-dialer-proxy	NodeBatchUpdateDialerProxy	models.Node	tool	nodes_update_dialer	nodes:write	TestMCPWriteModules
+POST	/api/v1/nodes/batch-update-group	NodeBatchUpdateGroup	models.Node	tool	nodes_update_group	nodes:write	TestMCPWriteModules
+POST	/api/v1/nodes/batch-update-source	NodeBatchUpdateSource	models.Node	tool	nodes_update_source	nodes:write	TestMCPWriteModules
+GET	/api/v1/nodes/countries	GetNodeCountries	models.Node	tool	nodes_catalog	nodes:read	TestMCPExpandedCoverage
+DELETE	/api/v1/nodes/delete	NodeDel	models.Node	tool	nodes_delete	nodes:write	TestMCPWriteModules
+GET	/api/v1/nodes/get	NodeGet	models.Node	tool	nodes_list	nodes:read	TestMCPKeyAccess
+GET	/api/v1/nodes/group-stats	NodeGroupStats	models.Node	tool	dashboard_groups	dashboard:read	TestMCPDomainReads
+GET	/api/v1/nodes/groups	GetGroups	models.Node	tool	nodes_catalog	nodes:read	TestMCPExpandedCoverage
+GET	/api/v1/nodes/ids	NodeGetIDs	models.Node	tool	nodes_ids	nodes:read	TestMCPExpandedCoverage
+DELETE	/api/v1/nodes/ip-cache	ClearIPCache	models.Node	tool	nodes_clear_ip_cache	nodes:write	TestMCPExpandedCoverage
+GET	/api/v1/nodes/ip-cache/stats	GetIPCacheStats	models.Node	tool	nodes_ip_cache_stats	nodes:read	TestMCPExpandedCoverage
+GET	/api/v1/nodes/ip-info	GetIPDetails	models.Node	tool	nodes_lookup_ip	nodes:read	TestMCPExpandedCoverage
+GET	/api/v1/nodes/parse-link	ParseNodeLinkAPI	models.Node	tool	nodes_parse_link	nodes:read+sensitive_export:read	TestMCPExpandedCoverage
+GET	/api/v1/nodes/protocol-ui-meta	GetProtocolUIMeta	models.Node	tool	nodes_protocol_metadata	nodes:read	TestMCPExpandedCoverage
+GET	/api/v1/nodes/protocols	GetNodeProtocols	models.Node	tool	nodes_catalog	nodes:read	TestMCPExpandedCoverage
+GET	/api/v1/nodes/raw-info	GetNodeRawInfo	models.Node	tool	nodes_raw_get	nodes:read+sensitive_export:read	TestMCPExpandedCoverage
+GET	/api/v1/nodes/selector	NodeSelector	models.Node	partial	nodes_list	nodes:read	TestMCPExpandedCoverage
+GET	/api/v1/nodes/selector/by-ids	NodeSelectorByIDs	models.Node	tool	nodes_select_by_ids	nodes:read	TestMCPExpandedCoverage
+GET	/api/v1/nodes/sources	GetSources	models.Node	tool	nodes_catalog	nodes:read	TestMCPExpandedCoverage
+POST	/api/v1/nodes/update	NodeUpdadte	models.Node	partial	nodes_update	nodes:write	TestMCPExpandedCoverage
+POST	/api/v1/nodes/update-raw	UpdateNodeRawInfo	models.Node	tool	nodes_raw_update	nodes:write	TestMCPExpandedCoverage
+GET	/api/v1/proxy-gateway/accounts	ListSocks5Accounts	proxy-gateway	tool	proxy_gateway_accounts	proxy_gateway:read	TestMCPAdministrationTools
+POST	/api/v1/proxy-gateway/accounts	CreateSocks5Account	proxy-gateway	web	/system/proxy-gateway	administrator session	TestMCPExpandedCoverage
+DELETE	/api/v1/proxy-gateway/accounts/:id	DeleteSocks5Account	proxy-gateway	tool	proxy_gateway_account_delete	proxy_gateway:write	TestMCPExpandedCoverage
+PUT	/api/v1/proxy-gateway/accounts/:id	UpdateSocks5Account	proxy-gateway	partial	proxy_gateway_account_update	proxy_gateway:write	TestMCPExpandedCoverage
+DELETE	/api/v1/proxy-gateway/connections	DeleteSocks5Connections	proxy-gateway	tool	proxy_gateway_disconnect_all	proxy_gateway:write	TestMCPAdministrationTools
+GET	/api/v1/proxy-gateway/connections	GetSocks5Connections	proxy-gateway	partial	proxy_gateway_connections	proxy_gateway:read	TestMCPAdministrationTools
+DELETE	/api/v1/proxy-gateway/connections/:id	DeleteSocks5Connection	proxy-gateway	tool	proxy_gateway_disconnect	proxy_gateway:write	TestMCPAdministrationTools
+GET	/api/v1/proxy-gateway/health	GetProxyGatewayHealth	proxy-gateway	tool	proxy_gateway_health	proxy_gateway:read	TestMCPAdministrationTools
+POST	/api/v1/proxy-gateway/health/probe	ProbeSocks5Health	proxy-gateway	tool	proxy_gateway_probe	proxy_gateway:write	TestMCPAdministrationTools
+GET	/api/v1/proxy-gateway/listeners	ListSocks5Listeners	proxy-gateway	partial	proxy_gateway_status	proxy_gateway:read	TestMCPAdministrationTools
+POST	/api/v1/proxy-gateway/listeners	CreateSocks5Listener	proxy-gateway	tool	proxy_gateway_listener_save	proxy_gateway:write	TestMCPExpandedCoverage
+DELETE	/api/v1/proxy-gateway/listeners/:id	DeleteSocks5Listener	proxy-gateway	tool	proxy_gateway_listener_delete	proxy_gateway:write	TestMCPExpandedCoverage
+PUT	/api/v1/proxy-gateway/listeners/:id	UpdateSocks5Listener	proxy-gateway	tool	proxy_gateway_listener_save	proxy_gateway:write	TestMCPExpandedCoverage
+GET	/api/v1/proxy-gateway/node-stats	GetSocks5RoutingSnapshot	proxy-gateway	tool	proxy_gateway_routing	proxy_gateway:read	TestMCPAdministrationTools
+POST	/api/v1/proxy-gateway/node-stats/reset	ResetSocks5RuntimeStats	proxy-gateway	tool	proxy_gateway_reset_node_stats	proxy_gateway:write	TestMCPAdministrationTools
+GET	/api/v1/proxy-gateway/routing-profiles	ListSocks5RoutingProfiles	proxy-gateway	tool	proxy_gateway_profiles	proxy_gateway:read	TestMCPAdministrationTools
+POST	/api/v1/proxy-gateway/routing-profiles	CreateSocks5RoutingProfile	proxy-gateway	tool	proxy_gateway_profile_save	proxy_gateway:write	TestMCPExpandedCoverage
+DELETE	/api/v1/proxy-gateway/routing-profiles/:id	DeleteSocks5RoutingProfile	proxy-gateway	tool	proxy_gateway_profile_delete	proxy_gateway:write	TestMCPExpandedCoverage
+PUT	/api/v1/proxy-gateway/routing-profiles/:id	UpdateSocks5RoutingProfile	proxy-gateway	tool	proxy_gateway_profile_save	proxy_gateway:write	TestMCPExpandedCoverage
+GET	/api/v1/proxy-gateway/settings	GetSocks5Settings	proxy-gateway	partial	proxy_gateway_status	proxy_gateway:read	TestMCPAdministrationTools
+POST	/api/v1/proxy-gateway/settings	UpdateSocks5Settings	proxy-gateway	partial	proxy_gateway_configure	proxy_gateway:write	TestMCPExpandedCoverage
+POST	/api/v1/proxy-gateway/start	StartProxyGateway	proxy-gateway	tool	proxy_gateway_start	proxy_gateway:write	TestMCPAdministrationTools
+POST	/api/v1/proxy-gateway/stats/reset	ResetProxyGatewayStats	proxy-gateway	tool	proxy_gateway_reset_totals	proxy_gateway:write	TestMCPAdministrationTools
+GET	/api/v1/proxy-gateway/status	GetSocks5Status	proxy-gateway	tool	proxy_gateway_status	proxy_gateway:read	TestMCPAdministrationTools
+POST	/api/v1/proxy-gateway/stop	StopSocks5	proxy-gateway	tool	proxy_gateway_stop	proxy_gateway:write	TestMCPAdministrationTools
+GET	/api/v1/rule-providers/:id	RuleProviderDetail	services/ruleproviders	tool	rule_providers_get	rule_providers:read	TestMCPDomainReads
+POST	/api/v1/rule-providers/:id/refresh	RuleProviderRefresh	services/ruleproviders	tool	rule_providers_refresh	rule_providers:write	TestMCPDomainReads
+POST	/api/v1/rule-providers/add	RuleProviderSave	services/ruleproviders	tool	rule_providers_save	rule_providers:write	TestMCPAdministrationTools
+DELETE	/api/v1/rule-providers/delete	RuleProviderDelete	services/ruleproviders	tool	rule_providers_delete	rule_providers:write	TestMCPAdministrationTools
+GET	/api/v1/rule-providers/list	RuleProviderList	services/ruleproviders	tool	rule_providers_list	rule_providers:read	TestMCPDomainReads
+GET	/api/v1/rule-providers/proxy	RuleProviderProxyGet	services/ruleproviders	tool	rule_providers_proxy_get	rule_providers:read	TestMCPAdministrationTools
+PUT	/api/v1/rule-providers/proxy	RuleProviderProxyPut	services/ruleproviders	tool	rule_providers_proxy_set	rule_providers:write	TestMCPAdministrationTools
+POST	/api/v1/rule-providers/proxy/test	RuleProviderProxyTest	services/ruleproviders	tool	rule_providers_proxy_probe	rule_providers:write	TestMCPAdministrationTools
+POST	/api/v1/rule-providers/refresh-all	RuleProviderRefreshAll	services/ruleproviders	tool	rule_providers_refresh_all	rule_providers:write	TestMCPAdministrationTools
+POST	/api/v1/rule-providers/update	RuleProviderSave	services/ruleproviders	tool	rule_providers_save	rule_providers:write	TestMCPAdministrationTools
+POST	/api/v1/script/add	ScriptAdd	script	tool	scripts_save	scripts:write	TestMCPAdministrationTools
+DELETE	/api/v1/script/delete	ScriptDel	script	tool	scripts_delete	scripts:write	TestMCPAdministrationTools
+GET	/api/v1/script/list	ScriptList	script	tool	scripts_list	scripts:read	TestMCPAdministrationTools
+POST	/api/v1/script/update	ScriptUpdate	script	tool	scripts_save	scripts:write	TestMCPAdministrationTools
+GET	/api/v1/script/usage	GetScriptUsage	script	tool	scripts_usage	scripts:read	TestMCPAdministrationTools
+GET	/api/v1/settings/ai-assistant	UserGetAISettings	models.SystemSetting	partial	ai_assistant_settings	ai_assistant:read	TestMCPAdministrationTools
+POST	/api/v1/settings/ai-assistant	UserUpdateAISettings	models.SystemSetting	partial	ai_assistant_update	ai_assistant:write	TestMCPAdministrationTools
+POST	/api/v1/settings/ai-assistant/models	UserListAIModels	models.SystemSetting	partial	ai_assistant_models	ai_assistant:write	TestMCPAdministrationTools
+POST	/api/v1/settings/ai-assistant/test	UserTestAISettings	models.SystemSetting	partial	ai_assistant_test	ai_assistant:write	TestMCPAdministrationTools
+GET	/api/v1/settings/base-templates	GetBaseTemplates	models.SystemSetting	tool	settings_get_base_template	settings:read	TestMCPWriteModules
+POST	/api/v1/settings/base-templates	UpdateBaseTemplate	models.SystemSetting	tool	settings_set_base_template	settings:write	TestMCPWriteModules
+GET	/api/v1/settings/cloudflared	GetCloudflaredStatus	models.SystemSetting	partial	cloudflared_status	cloudflared:read	TestMCPAdministrationTools
+POST	/api/v1/settings/cloudflared	UpdateCloudflaredConfig	models.SystemSetting	partial	cloudflared_set_autostart	cloudflared:write	TestMCPAdministrationTools
+POST	/api/v1/settings/cloudflared/start	StartCloudflared	models.SystemSetting	partial	cloudflared_start	cloudflared:write	TestMCPAdministrationTools
+POST	/api/v1/settings/cloudflared/stop	StopCloudflared	models.SystemSetting	tool	cloudflared_stop	cloudflared:write	TestMCPAdministrationTools
+DELETE	/api/v1/settings/cloudflared/token	RemoveCloudflaredToken	models.SystemSetting	web	/system/settings	profile:read	TestMCPAdministrationTools
+POST	/api/v1/settings/database-migration/import	ImportDatabaseMigration	models.SystemSetting	web	/system/settings?tab=databaseMigration	profile:read	TestMCPAdministrationTools
+GET	/api/v1/settings/global-node-processing	GetGlobalNodeProcessingConfig	models.SystemSetting	tool	settings_get_node_processing	settings:read	TestMCPWriteModules
+POST	/api/v1/settings/global-node-processing	UpdateGlobalNodeProcessingConfig	models.SystemSetting	tool	settings_set_node_processing	settings:write	TestMCPWriteModules
+GET	/api/v1/settings/node-dedup	GetNodeDedupConfig	models.SystemSetting	tool	settings_get	settings:read	TestMCPWriteModules
+POST	/api/v1/settings/node-dedup	UpdateNodeDedupConfig	models.SystemSetting	tool	settings_update	settings:write	TestMCPWriteModules
+GET	/api/v1/settings/substore	GetSubStoreSettings	models.SystemSetting	partial	substore_settings	substore:read	TestMCPAdministrationTools
+POST	/api/v1/settings/substore	UpdateSubStoreSettings	models.SystemSetting	web	/system/settings	profile:read	TestMCPAdministrationTools
+POST	/api/v1/settings/substore/test	TestSubStoreSettings	models.SystemSetting	partial	substore_test	substore:write	TestMCPAdministrationTools
+GET	/api/v1/settings/system-domain	GetSystemDomain	models.SystemSetting	tool	settings_get	settings:read	TestMCPWriteModules
+POST	/api/v1/settings/system-domain	UpdateSystemDomain	models.SystemSetting	tool	settings_update	settings:write	TestMCPWriteModules
+GET	/api/v1/settings/telegram	GetTelegramConfig	models.SystemSetting	partial	telegram_status	telegram:read	TestMCPAdministrationTools
+POST	/api/v1/settings/telegram	UpdateTelegramConfig	models.SystemSetting	web	/system/settings	profile:read	TestMCPAdministrationTools
+POST	/api/v1/settings/telegram/reconnect	ReconnectTelegram	models.SystemSetting	tool	telegram_reconnect	telegram:write	TestMCPAdministrationTools
+GET	/api/v1/settings/telegram/status	GetTelegramStatus	models.SystemSetting	partial	telegram_status	telegram:read	TestMCPAdministrationTools
+POST	/api/v1/settings/telegram/test	TestTelegramConnection	models.SystemSetting	partial	telegram_test	telegram:write	TestMCPAdministrationTools
+GET	/api/v1/settings/webhooks	ListWebhooks	models.SystemSetting	partial	webhooks_list	webhooks:read	TestMCPAdministrationTools
+POST	/api/v1/settings/webhooks	CreateWebhook	models.SystemSetting	web	/system/webhooks	profile:read	TestMCPAdministrationTools
+DELETE	/api/v1/settings/webhooks/:id	DeleteWebhook	models.SystemSetting	tool	webhooks_delete	webhooks:write	TestMCPAdministrationTools
+PUT	/api/v1/settings/webhooks/:id	UpdateWebhook	models.SystemSetting	partial	webhooks_update_preferences	webhooks:write	TestMCPAdministrationTools
+POST	/api/v1/settings/webhooks/:id/test	TestWebhookByID	models.SystemSetting	tool	webhooks_test	webhooks:write	TestMCPAdministrationTools
+POST	/api/v1/shares/add	ShareAdd	shares	partial	shares_create	sharing:write	TestMCPShareExportsAndPolicy
+POST	/api/v1/shares/batch-add	ShareBatchAdd	shares	tool	shares_create_batch	sharing:write	TestMCPExpandedCoverage
+POST	/api/v1/shares/batch-delete	ShareBatchDelete	shares	tool	shares_delete_batch	sharing:write	TestMCPExpandedCoverage
+POST	/api/v1/shares/batch-update	ShareBatchUpdate	shares	tool	shares_update_batch	sharing:write	TestMCPExpandedCoverage
+DELETE	/api/v1/shares/delete	ShareDelete	shares	tool	shares_delete	sharing:write	TestMCPShareExportsAndPolicy
+POST	/api/v1/shares/device-update	ShareDeviceUpdate	shares	tool	shares_devices_update	sharing:write	TestMCPShareExportsAndPolicy
+GET	/api/v1/shares/devices	ShareDevices	shares	tool	shares_devices_list	sharing:read	TestMCPShareExportsAndPolicy
+POST	/api/v1/shares/devices-reset	ShareDevicesReset	shares	partial	shares_devices_reset	sharing:write	TestMCPShareExportsAndPolicy
+GET	/api/v1/shares/get	ShareGet	shares	partial	shares_list	sharing:read	TestMCPShareExportsAndPolicy
+GET	/api/v1/shares/logs	ShareLogs	shares	partial	shares_access_logs	sharing:read	TestMCPExpandedCoverage
+POST	/api/v1/shares/refresh	ShareRefreshToken	shares	partial	shares_rotate_token	sharing:write	TestMCPShareExportsAndPolicy
+POST	/api/v1/shares/update	ShareUpdate	shares	partial	shares_update	sharing:write	TestMCPShareExportsAndPolicy
+GET	/api/v1/skill/download	DownloadSkill.func1	skill	web	/system/settings	profile:read	TestMCPKeyAccess
+GET	/api/v1/subcription/:id/chain-options	GetChainOptions	models.Subcription	partial	subscription_chains_options	subscriptions:read	TestMCPExpandedCoverage
+GET	/api/v1/subcription/:id/chain-rules	GetChainRules	models.Subcription	partial	subscription_chains_list	subscriptions:read	TestMCPExpandedCoverage
+POST	/api/v1/subcription/:id/chain-rules	CreateChainRule	models.Subcription	tool	subscription_chains_save	subscriptions:write	TestMCPExpandedCoverage
+DELETE	/api/v1/subcription/:id/chain-rules/:ruleId	DeleteChainRule	models.Subcription	tool	subscription_chains_delete	subscriptions:write	TestMCPExpandedCoverage
+PUT	/api/v1/subcription/:id/chain-rules/:ruleId	UpdateChainRule	models.Subcription	tool	subscription_chains_save	subscriptions:write	TestMCPExpandedCoverage
+PUT	/api/v1/subcription/:id/chain-rules/:ruleId/toggle	ToggleChainRule	models.Subcription	tool	subscription_chains_set_enabled	subscriptions:write	TestMCPExpandedCoverage
+GET	/api/v1/subcription/:id/chain-rules/preview	PreviewChainLinks	models.Subcription	partial	subscription_chains_preview	subscriptions:read	TestMCPExpandedCoverage
+PUT	/api/v1/subcription/:id/chain-rules/sort	SortChainRules	models.Subcription	tool	subscription_chains_sort	subscriptions:write	TestMCPExpandedCoverage
+POST	/api/v1/subcription/add	SubAdd	models.Subcription	tool	subscriptions_create	subscriptions:write	TestMCPWriteModules
+POST	/api/v1/subcription/batch-sort	SubBatchSort	models.Subcription	tool	subscriptions_sort	subscriptions:write	TestMCPWriteModules
+POST	/api/v1/subcription/copy	SubCopy	models.Subcription	tool	subscriptions_copy	subscriptions:write	TestMCPWriteModules
+DELETE	/api/v1/subcription/delete	SubDel	models.Subcription	tool	subscriptions_delete	subscriptions:write	TestMCPWriteModules
+GET	/api/v1/subcription/get	SubGet	models.Subcription	tool	subscriptions_list	subscriptions:read	TestMCPWriteModules
+GET	/api/v1/subcription/node-fields-meta	GetNodeFieldsMeta	models.Subcription	tool	subscriptions_node_fields	subscriptions:read	TestMCPExpandedCoverage
+POST	/api/v1/subcription/preview	PreviewSubscriptionNodes	models.Subcription	partial	subscriptions_preview	subscriptions:read	TestMCPExpandedCoverage
+GET	/api/v1/subcription/protocol-meta	GetProtocolMeta	models.Subcription	tool	subscriptions_protocol_metadata	subscriptions:read	TestMCPExpandedCoverage
+POST	/api/v1/subcription/sort	SubSort	models.Subcription	tool	subscriptions_set_order	subscriptions:write	TestMCPExpandedCoverage
+POST	/api/v1/subcription/update	SubUpdate	models.Subcription	tool	subscriptions_update	subscriptions:write	TestMCPWriteModules
+POST	/api/v1/tags/add	TagAdd	tags	tool	tags_create	tags:write	TestMCPAdministrationTools
+DELETE	/api/v1/tags/delete	TagDelete	tags	tool	tags_delete	tags:write	TestMCPAdministrationTools
+GET	/api/v1/tags/groups	TagGroupList	tags	tool	tags_groups	tags:read	TestMCPAdministrationTools
+GET	/api/v1/tags/list	TagGet	tags	tool	tags_list	tags:read	TestMCPAdministrationTools
+POST	/api/v1/tags/node/add	NodeAddTag	tags	tool	node_tags_update	tags:write	TestMCPAdministrationTools
+POST	/api/v1/tags/node/batch-add	NodeBatchAddTag	tags	tool	node_tags_update	tags:write	TestMCPAdministrationTools
+POST	/api/v1/tags/node/batch-remove	NodeBatchRemoveTags	tags	tool	node_tags_update	tags:write	TestMCPAdministrationTools
+POST	/api/v1/tags/node/batch-set	NodeBatchSetTags	tags	tool	node_tags_update	tags:write	TestMCPAdministrationTools
+POST	/api/v1/tags/node/remove	NodeRemoveTag	tags	tool	node_tags_update	tags:write	TestMCPAdministrationTools
+GET	/api/v1/tags/node/tags	GetNodeTags	tags	tool	node_tags_get	tags:read	TestMCPAdministrationTools
+GET	/api/v1/tags/rules	TagRuleGet	tags	tool	tag_rules_list	tags:read	TestMCPAdministrationTools
+POST	/api/v1/tags/rules/add	TagRuleAdd	tags	tool	tag_rules_save	tags:write	TestMCPAdministrationTools
+DELETE	/api/v1/tags/rules/delete	TagRuleDelete	tags	tool	tag_rules_delete	tags:write	TestMCPAdministrationTools
+POST	/api/v1/tags/rules/trigger	TagRuleTrigger	tags	tool	tag_rules_run	tags:write	TestMCPAdministrationTools
+POST	/api/v1/tags/rules/update	TagRuleUpdate	tags	tool	tag_rules_save	tags:write	TestMCPAdministrationTools
+POST	/api/v1/tags/update	TagUpdate	tags	tool	tags_update	tags:write	TestMCPAdministrationTools
+DELETE	/api/v1/tasks	ClearTaskHistory	services/TaskManager	tool	tasks_clean_history	tasks:write	TestMCPAdministrationTools
+GET	/api/v1/tasks	GetTasks	services/TaskManager	tool	tasks_list	tasks:read	TestMCPDomainReads
+GET	/api/v1/tasks/:id	GetTask	services/TaskManager	tool	tasks_get	tasks:read	TestMCPDomainReads
+POST	/api/v1/tasks/:id/stop	StopTask	services/TaskManager	tool	tasks_stop	tasks:write	TestMCPDomainReads
+GET	/api/v1/tasks/:id/traffic	GetTaskTrafficDetails	services/TaskManager	tool	tasks_traffic	tasks:read	TestMCPExpandedCoverage
+GET	/api/v1/tasks/running	GetRunningTasks	services/TaskManager	tool	tasks_running	tasks:read	TestMCPAdministrationTools
+GET	/api/v1/tasks/stats	GetTaskStats	services/TaskManager	tool	tasks_stats	tasks:read	TestMCPDomainReads
+POST	/api/v1/template/add	AddTemp	template	tool	templates_save	templates:write	TestMCPAdministrationTools
+POST	/api/v1/template/ai/apply	TemplateAILegacyRemoved	template	compatibility	Legacy endpoint or compatibility response	—	—
+GET	/api/v1/template/ai/edit-sessions/:sessionId	GetTemplateAIEditSession	template	web	/subscription/templates	administrator session	TestMCPExpandedCoverage
+POST	/api/v1/template/ai/edit-sessions/:sessionId/accept	AcceptTemplateAIEditSession	template	web	/subscription/templates	administrator session	TestMCPExpandedCoverage
+POST	/api/v1/template/ai/edit-sessions/:sessionId/discard	DiscardTemplateAIEditSession	template	web	/subscription/templates	administrator session	TestMCPExpandedCoverage
+POST	/api/v1/template/ai/edit-sessions/stream	StartTemplateAIEditSessionStream	template	web	/subscription/templates	administrator session	TestMCPExpandedCoverage
+POST	/api/v1/template/ai/generate	TemplateAILegacyRemoved	template	compatibility	Legacy endpoint or compatibility response	—	—
+POST	/api/v1/template/ai/generate-stream	TemplateAILegacyRemoved	template	compatibility	Legacy endpoint or compatibility response	—	—
+POST	/api/v1/template/ai/validate	TemplateAILegacyRemoved	template	compatibility	Legacy endpoint or compatibility response	—	—
+POST	/api/v1/template/convert	ConvertRules	template	partial	templates_convert_inline	templates:read	TestMCPExpandedCoverage
+POST	/api/v1/template/delete	DelTemp	template	partial	templates_delete	templates:write	TestMCPAdministrationTools
+GET	/api/v1/template/get	GetTempS	template	partial	templates_list	templates:read	TestMCPAdministrationTools
+GET	/api/v1/template/presets	GetACL4SSRPresets	template	tool	templates_rule_presets	templates:read	TestMCPAdministrationTools
+POST	/api/v1/template/update	UpdateTemp	template	partial	templates_save	templates:write	TestMCPAdministrationTools
+GET	/api/v1/template/usage	GetTemplateUsage	template	tool	templates_usage	templates:read	TestMCPAdministrationTools
+GET	/api/v1/total/country-stats	NodeCountryStats	models and services/monitor	tool	dashboard_countries	dashboard:read	TestMCPDomainReads
+GET	/api/v1/total/dashboard-country-stats	DashboardCountryStats	models and services/monitor	tool	dashboard_countries	dashboard:read	TestMCPDomainReads
+GET	/api/v1/total/dashboard-grouped-stats	DashboardGroupedStats	models and services/monitor	tool	dashboard_groups	dashboard:read	TestMCPDomainReads
+GET	/api/v1/total/fastest-speed	FastestSpeedNode	models and services/monitor	tool	dashboard_overview	dashboard:read	TestMCPDomainReads
+GET	/api/v1/total/group-stats	NodeGroupStats	models and services/monitor	tool	dashboard_groups	dashboard:read	TestMCPDomainReads
+GET	/api/v1/total/lowest-delay	LowestDelayNode	models and services/monitor	tool	dashboard_overview	dashboard:read	TestMCPDomainReads
+GET	/api/v1/total/node	NodesTotal	models and services/monitor	tool	dashboard_overview	dashboard:read	TestMCPDomainReads
+GET	/api/v1/total/protocol-stats	NodeProtocolStats	models and services/monitor	tool	dashboard_groups	dashboard:read	TestMCPDomainReads
+GET	/api/v1/total/quality-stats	DashboardQualityStats	models and services/monitor	tool	dashboard_quality	dashboard:read	TestMCPDomainReads
+GET	/api/v1/total/source-stats	NodeSourceStats	models and services/monitor	tool	dashboard_groups	dashboard:read	TestMCPDomainReads
+GET	/api/v1/total/sub	SubTotal	models and services/monitor	tool	dashboard_overview	dashboard:read	TestMCPDomainReads
+GET	/api/v1/total/system-stats	GetSystemStats	models and services/monitor	tool	dashboard_system	dashboard:read	TestMCPDomainReads
+GET	/api/v1/total/tag-stats	NodeTagStats	models and services/monitor	tool	dashboard_groups	dashboard:read	TestMCPDomainReads
+POST	/api/v1/users/change-password	UserChangePassword	models.User	web	/system/settings	profile:read	TestMCPKeyAccess
+GET	/api/v1/users/me	UserMe	models.User	tool	profile_get	profile:read	TestMCPOAuthFlow
+GET	/api/v1/users/mfa	GetMFAStatus	models.User	web	/system/settings	profile:read	TestMCPKeyAccess
+GET	/api/v1/users/mfa/passkeys	ListUserPasskeys	models.User	web	/system/settings	profile:read	TestMCPKeyAccess
+DELETE	/api/v1/users/mfa/passkeys/:id	DeleteUserPasskey	models.User	web	/system/settings	profile:read	TestMCPKeyAccess
+PATCH	/api/v1/users/mfa/passkeys/:id	RenameUserPasskey	models.User	web	/system/settings	profile:read	TestMCPKeyAccess
+POST	/api/v1/users/mfa/passkeys/register/begin	BeginPasskeyRegistration	models.User	web	/system/settings	profile:read	TestMCPKeyAccess
+POST	/api/v1/users/mfa/passkeys/register/finish	FinishPasskeyRegistration	models.User	web	/system/settings	profile:read	TestMCPKeyAccess
+POST	/api/v1/users/mfa/reauth	ReauthMFA	models.User	web	/system/settings	profile:read	TestMCPKeyAccess
+POST	/api/v1/users/mfa/recovery-codes/regenerate	RegenerateRecoveryCodes	models.User	web	/system/settings	profile:read	TestMCPKeyAccess
+POST	/api/v1/users/mfa/totp/begin	BeginTOTPEnrollment	models.User	web	/system/settings	profile:read	TestMCPKeyAccess
+POST	/api/v1/users/mfa/totp/confirm	ConfirmTOTPEnrollment	models.User	web	/system/settings	profile:read	TestMCPKeyAccess
+POST	/api/v1/users/mfa/totp/disable	DisableTOTP	models.User	web	/system/settings	profile:read	TestMCPKeyAccess
+GET	/api/v1/users/page	UserPages	models.User	tool	profiles_list	profile:read	TestMCPExpandedCoverage
+POST	/api/v1/users/update	UserSet	models.User	web	/system/settings	administrator session	TestMCPExpandedCoverage
+POST	/api/v1/users/update-profile	UserUpdateProfile	models.User	web	/system/settings	profile:read	TestMCPKeyAccess
+GET	/api/v1/version	GetVersion.func1	version	tool	settings_version	settings:read	TestMCPDomainReads
+GET	/c/	GetClient	subscription renderer	public	Share-authorized publication and retrieval	—	—
+HEAD	/c/	GetClient	subscription renderer	public	Share-authorized publication and retrieval	—	—
+GET	/ruleset/:name	RuleProviderDownload	services/ruleproviders	public	Public rule-set retrieval	—	—
+HEAD	/ruleset/:name	RuleProviderDownload	services/ruleproviders	public	Public rule-set retrieval	—	—

@@ -378,3 +378,7 @@ default (`SUBLINK_CAPTCHA_MODE=2`). So guide the user through these final steps:
 6. Confirm with `curl -s "$SUBLINK_BASE_URL/api/v1/version"` (or, if Python 3 is
    present, `python scripts/sublink.py GET /api/v1/version`), then offer to continue
    into operating the instance (add nodes, build subscriptions, etc.).
+
+## MCP reverse proxy
+
+Enable MCP under **API Keys → MCP**. A local HTTP origin uses MCP keys and accepts localhost or a private IP. Public connections and OAuth use HTTPS. Set `X-Forwarded-Proto: https` at the TLS proxy, preserve the origin's `Host`, forward the actual client IP, and configure the proxy IP in `SUBLINK_TRUSTED_PROXIES`. Forward `/api/mcp` and `/api/mcp/oauth/*`, plus `/.well-known/oauth-protected-resource/api/mcp` and `/.well-known/oauth-authorization-server`, at the origin root. Forward the usual Web path so users can open the consent page. Change the default administrator password before exposing the instance. See the [MCP connection guide](https://github.com/ZeroDeng01/sublinkPro/blob/dev/docs/user/features/mcp.md).

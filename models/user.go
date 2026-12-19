@@ -1,6 +1,7 @@
 package models
 
 import (
+	"context"
 	"crypto/sha256"
 	"fmt"
 	"sublink/cache"
@@ -102,15 +103,20 @@ func (user *User) Set(updateUser *User) error {
 		}
 		updateUser.Password = hashedPassword
 	}
-	return user.update(updateUser)
+	return user.update(context.Background(), updateUser)
 }
 
 // UpdateProfile 更新用户名和昵称，允许将昵称清空。
 func (user *User) UpdateProfile(username, nickname string) error {
-	return user.update(map[string]any{"username": username, "nickname": nickname})
+	return user.update(context.Background(), map[string]any{"username": username, "nickname": nickname})
 }
 
-func (user *User) update(fields any) error {
+// UpdateNickname changes only the display name.
+func (user *User) UpdateNickname(ctx context.Context, nickname string) error {
+	return user.update(ctx, map[string]any{"nickname": nickname})
+}
+
+func (user *User) update(ctx context.Context, fields any) error {
 	// Hold the Passkey lock through the transaction and cache updates so concurrent
 	// Passkey writes cannot restore a record with the old username.
 	passkeyMu.Lock()
@@ -118,7 +124,7 @@ func (user *User) update(fields any) error {
 
 	var updated User
 	var passkeys []UserPasskey
-	err := database.DB.Transaction(func(tx *gorm.DB) error {
+	err := database.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		current := User{ID: user.ID}
 		if err := tx.Where("username = ?", user.Username).First(&current).Error; err != nil {
 			return err

@@ -307,16 +307,19 @@ func ListEnabledAirports() ([]Airport, error) {
 
 // Del 删除机场 (Write-Through)
 func (a *Airport) Del() error {
-	err := database.DB.Delete(a).Error
-	if err != nil {
-		return err
-	}
-	if err := database.DB.Where("airport_id = ?", a.ID).Delete(&SubcriptionAirport{}).Error; err != nil {
+	if err := database.WithTransaction(func(tx *gorm.DB) error {
+		if err := tx.Delete(a).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("airport_id = ?", a.ID).Delete(&SubcriptionAirport{}).Error; err != nil {
+			return err
+		}
+		return tx.Where("airport_id = ?", a.ID).Delete(&GroupAirportSort{}).Error
+	}); err != nil {
 		return err
 	}
 	airportCache.Delete(a.ID)
-	// 级联清理该机场在分组排序表中的记录
-	CleanupAirportSortRecords(a.ID)
+	clearAirportSortCache(a.ID)
 	return nil
 }
 

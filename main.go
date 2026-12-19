@@ -12,7 +12,6 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strings"
-	"sublink/api"
 	"sublink/cache"
 	"sublink/config"
 	"sublink/database"
@@ -22,6 +21,7 @@ import (
 	"sublink/services"
 	"sublink/services/cloudflared"
 	"sublink/services/geoip"
+	mcpservice "sublink/services/mcp"
 	"sublink/services/mihomo"
 	"sublink/services/notifications"
 	"sublink/services/scheduler"
@@ -417,7 +417,19 @@ func Run() {
 	utils.Info("日志等级: %s", utils.GetLogLevel())
 
 	// 初始化gin框架
-	r := gin.Default()
+	r := gin.New()
+	r.Use(gin.LoggerWithConfig(gin.LoggerConfig{Skip: func(c *gin.Context) bool {
+		return routers.IsMCPPath(c.Request.URL.Path) || strings.HasSuffix(c.Request.URL.Path, "/accesskey/mcp/consent")
+	}}))
+	recoverDefault := gin.Recovery()
+	recoverMCP := gin.RecoveryWithWriter(nil)
+	r.Use(func(c *gin.Context) {
+		if routers.IsMCPPath(c.Request.URL.Path) || strings.HasSuffix(c.Request.URL.Path, "/accesskey/mcp/consent") {
+			recoverMCP(c)
+			return
+		}
+		recoverDefault(c)
+	})
 	trustedProxies := cfg.TrustedProxies
 	if len(trustedProxies) == 0 {
 		trustedProxies = nil
@@ -454,11 +466,16 @@ func Run() {
 
 	// 如果 GeoIP 数据库不可用，异步尝试自动下载
 	if !geoip.IsAvailable() {
-		go api.AutoDownloadGeoIP()
+		if err := services.StartGeoIPDownload("auto"); err != nil {
+			utils.Warn("启动 GeoIP 自动下载失败: %v", err)
+		}
 	}
 
 	// 启动 AccessKey 清理定时任务
 	models.StartAccessKeyCleanupScheduler()
+	mcpCleanupCtx, stopMCPCleanup := context.WithCancel(context.Background())
+	defer stopMCPCleanup()
+	go mcpservice.RunCleanup(mcpCleanupCtx)
 
 	// 启动SSE服务
 	go sse.GetSSEBroker().Listen()
@@ -645,35 +662,16 @@ func Run() {
 		}
 	}
 	// 注册路由
-	routers.User(r)
-	routers.AccessKey(r)
-	routers.Subcription(r)
-	routers.Nodes(r)
-	routers.Clients(r)
-	routers.Total(r)
-	routers.Templates(r)
-	routers.Version(r, version)
-	routers.Backup(r)
-	routers.Skill(r, SkillFS)
-	routers.Script(r)
-	routers.SSE(r)
-	routers.Settings(r)
-	routers.ProxyGateway(r)
-	routers.Tag(r)
-	routers.Tasks(r)
-	routers.GeoIP(r)
-	routers.Host(r)
-	routers.RuleProviders(r)
-	routers.Share(r)
-	routers.Airport(r)
-	routers.GroupSort(r)
-	routers.NodeCheck(r)
-	routers.CountryRule(r)
+	routers.RegisterApplication(r, version, SkillFS)
 
 	// 处理前端路由 (SPA History Mode) 和静态文件
 	// 必须在所有 backend 路由注册之后注册
 	r.NoRoute(func(c *gin.Context) {
 		path := c.Request.URL.Path
+		if path == webBasePath+"/accesskey/mcp/consent" {
+			c.Header("Referrer-Policy", "no-referrer")
+			c.Header("Cache-Control", "no-store")
+		}
 
 		// API 请求直接返回 404
 		if strings.HasPrefix(path, "/api/") {

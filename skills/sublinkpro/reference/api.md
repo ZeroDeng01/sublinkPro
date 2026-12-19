@@ -1027,3 +1027,22 @@ HTTP 403 JSON codes: `hwid_required`, `hwid_invalid`, `device_revoked`, `device_
 Reverse proxies and subscription sidecars must preserve `User-Agent`, `X-HWID`, `X-Device-OS`, and `X-Device-Model` on `/c/`. Do not replace missing identities. Repeated HWID headers and comma-separated values produced by proxy merging are both rejected as `hwid_invalid`. Validate header forwarding with a `HEAD` request through the public subscription URL; health checks on `/api/v1/version` cannot verify this path. See [subscription share troubleshooting](https://github.com/ZeroDeng01/sublinkPro/blob/main/docs/user/features/subscription-share.md#reverse-proxies-and-http-403-troubleshooting).
 
 Database migration and WebDAV restoration import bound and revoked devices together with their shares and clear target device records during replacement. Old backups without a device table remain supported and restore without device bindings.
+
+## MCP access
+
+MCP clients send Streamable HTTP requests to `POST /api/mcp` with an MCP key in `Authorization: Bearer` or `X-API-Key`, or an OAuth access token in `Authorization: Bearer` over HTTPS. Each request accepts one authentication source. A matching localhost or private-IP HTTP endpoint accepts keys from local sources. Missing, invalid and expired credentials get HTTP 401. The HTTPS challenge includes protected resource metadata for OAuth. `tools/list` shows permitted tools and `tools/call` checks the same module and access level.
+
+Administrator Web management uses `/api/v1/mcp`. Send the Web session in the Authorization header.
+
+| Method and path below `/api/v1/mcp` | Contract |
+| --- | --- |
+| GET `/settings` | Read `settings` and `modules`. A module has `name` and `write` fields. `explicit: true` indicates opt-in modules such as sensitive exports, backup transfer and recovery. |
+| PUT `/settings` | Save `{"enabled":true,"publicOrigin":"https://sublink.example.com"}` or a local address such as `http://localhost:3000`. Invalid addresses return HTTP 400 with `mcp.errors.origin` or `mcp.errors.httpsRequired`. |
+| GET / POST `/keys` | List your keys or create one with `name`, `permissions` and either RFC 3339 `expiresAt` or `permanent: true`. Omit both for the 90-day default. The creation response includes the one-time `token`. Permanent keys have `expiresAt: null` and remain revocable. |
+| DELETE `/keys/:id` | Revoke your key |
+| GET / POST `/oauth-clients` | List clients or register one with `name`, `redirectUri` and maximum `permissions`. The creation response includes its one-time `secret`. |
+| DELETE `/oauth-clients/:id` | Revoke the client and its grants |
+| GET `/grants`, DELETE `/grants/:id` | List or revoke your OAuth grants |
+| GET / POST `/consents/:id` | Bind and read an authorization request, or reply with `approve` and `permissions`. A successful decision returns `redirectUrl`. |
+
+For example, `{"nodes":"write","subscriptions":"read"}` grants node reads and writes, plus subscription reads. Omitted modules grant no access. See the [MCP connection guide](https://github.com/ZeroDeng01/sublinkPro/blob/dev/docs/user/features/mcp.md) for OAuth discovery and client configuration.

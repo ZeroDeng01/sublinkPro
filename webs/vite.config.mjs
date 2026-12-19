@@ -8,6 +8,8 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   const API_URL = `${env.VITE_APP_BASE_NAME}`;
   const PORT = 3000;
+  const backend = env.VITE_API_URL || 'http://localhost:8080';
+  const mcpProxy = { target: backend, changeOrigin: false, xfwd: true, secure: false };
 
   return {
     server: {
@@ -18,8 +20,10 @@ export default defineConfig(({ mode }) => {
       host: true,
       // API proxy configuration
       proxy: {
+        '/api/mcp': mcpProxy,
+        '/.well-known/oauth-': { ...mcpProxy },
         '/api': {
-          target: env.VITE_API_URL || 'http://localhost:8080',
+          target: backend,
           changeOrigin: true,
           secure: false
         }

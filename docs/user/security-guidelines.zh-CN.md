@@ -471,3 +471,7 @@ yarn upgrade-interactive
 ## 安全报告
 
 按[安全政策](../../SECURITY.zh-CN.md)查找私密报告渠道。
+
+## MCP 凭证
+
+MCP 接入默认关闭。只授予客户端完成操作所需的模块和写入权限。不同用途的客户端应使用独立密钥或 OAuth 授权。可在 **API 密钥 → MCP** 中撤销访问权限。配置方式和授权期限见 [MCP 接入指南](features/mcp.zh-CN.md)。

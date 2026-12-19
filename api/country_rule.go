@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -376,89 +377,22 @@ func BatchCountryRules(c *gin.Context) {
 		return
 	}
 
-	// 验证
-	if len(req.Rules) == 0 {
-		c.JSON(http.StatusBadRequest, gin.H{
-			"code":    400,
-			"message": "规则列表不能为空",
+	rules := make([]models.CountryRule, 0, len(req.Rules))
+	for _, item := range req.Rules {
+		rules = append(rules, models.CountryRule{
+			CountryCode: item.CountryCode, CountryName: item.CountryName, Pattern: item.Pattern, Enabled: item.Enabled, Priority: item.Priority,
 		})
+	}
+	result, err := models.ImportCountryRules(req.Mode, rules)
+	if errors.Is(err, models.ErrInvalidCountryRuleImport) {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "规则列表或配置无效"})
 		return
 	}
-
-	// 开启事务
-	tx := database.DB.Begin()
-	defer func() {
-		if r := recover(); r != nil {
-			tx.Rollback()
-		}
-	}()
-
-	// 覆盖模式：先删除所有规则
-	if req.Mode == "replace" {
-		if err := tx.Where("1 = 1").Delete(&models.CountryRule{}).Error; err != nil {
-			tx.Rollback()
-			c.JSON(http.StatusInternalServerError, gin.H{
-				"code":    500,
-				"message": "清空规则失败",
-				"error":   err.Error(),
-			})
-			return
-		}
-	}
-
-	// 批量插入
-	importCount := 0
-	skipCount := 0
-
-	for _, ruleData := range req.Rules {
-		rule := models.CountryRule{
-			CountryCode: ruleData.CountryCode,
-			CountryName: ruleData.CountryName,
-			Pattern:     ruleData.Pattern,
-			Priority:    ruleData.Priority,
-			Enabled:     ruleData.Enabled,
-		}
-
-		// 导入模式：检查重复
-		if req.Mode == "import" {
-			var exists models.CountryRule
-			if err := tx.Where("country_code = ?", rule.CountryCode).First(&exists).Error; err == nil {
-				skipCount++
-				continue // 跳过已存在的
-			}
-		}
-
-		if err := tx.Create(&rule).Error; err != nil {
-			tx.Rollback()
-			c.JSON(http.StatusInternalServerError, gin.H{
-				"code":    500,
-				"message": "插入规则失败",
-				"error":   err.Error(),
-			})
-			return
-		}
-		importCount++
-	}
-
-	// 提交事务
-	if err := tx.Commit().Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"code":    500,
-			"message": "提交事务失败",
-			"error":   err.Error(),
-		})
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "保存国家规则失败"})
 		return
 	}
-
-	c.JSON(http.StatusOK, gin.H{
-		"code":    200,
-		"message": "批量操作成功",
-		"data": gin.H{
-			"imported": importCount,
-			"skipped":  skipCount,
-			"mode":     req.Mode,
-		},
-	})
+	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "批量操作成功", "data": result})
 }
 
 // ExportCountryRules 导出所有国家规则为文本格式

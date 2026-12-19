@@ -1,6 +1,7 @@
 package scheduler
 
 import (
+	"context"
 	"fmt"
 	"sublink/constants"
 	"sublink/models"
@@ -44,23 +45,26 @@ func applyNodeQualityInfo(node *models.Node, quality *mihomo.QualityCheckResult)
 // RunSpeedTestWithConfig 使用指定配置执行节点测速（并发安全）
 // 每个任务使用独立的配置实例，完全避免配置覆盖问题
 // 采用两阶段测试策略：阶段一并发测延迟，阶段二低并发测速度
-func RunSpeedTestWithConfig(nodes []models.Node, trigger models.TaskTrigger, profileName string, config *SpeedTestConfig) (runErr error) {
+func RunSpeedTestWithConfig(nodes []models.Node, trigger models.TaskTrigger, profileName string, config *SpeedTestConfig) error {
 	if len(nodes) == 0 {
 		utils.Warn("没有要检测的节点")
 		return fmt.Errorf("没有要检测的节点")
 	}
 
-	totalNodes := len(nodes)
-	utils.Info("开始执行节点检测，总节点数: %d, 触发类型: %s, 策略: %s", totalNodes, trigger, profileName)
-
 	// 使用 TaskManager 创建任务
 	tm := getTaskManager()
-	task, ctx, err := tm.CreateTask(models.TaskTypeSpeedTest, profileName, trigger, totalNodes)
+	task, ctx, err := tm.CreateTask(models.TaskTypeSpeedTest, profileName, trigger, len(nodes))
 	if err != nil {
 		utils.Error("创建检测任务失败: %v", err)
 		return err
 	}
-	taskID := task.ID
+	return runSpeedTestTask(ctx, task.ID, nodes, trigger, profileName, config)
+}
+
+func runSpeedTestTask(ctx context.Context, taskID string, nodes []models.Node, trigger models.TaskTrigger, profileName string, config *SpeedTestConfig) (runErr error) {
+	tm := getTaskManager()
+	totalNodes := len(nodes)
+	utils.Info("开始执行节点检测，总节点数: %d, 触发类型: %s, 策略: %s", totalNodes, trigger, profileName)
 
 	// 确保任务结束时清理
 	defer func() {

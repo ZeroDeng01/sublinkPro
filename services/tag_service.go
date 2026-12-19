@@ -1,6 +1,7 @@
 package services
 
 import (
+	"context"
 	"fmt"
 	"sublink/models"
 	"sublink/services/notifications"
@@ -120,32 +121,46 @@ func ApplyAutoTagRules(nodes []models.Node, triggerType string) {
 
 // TriggerTagRule 手动触发指定规则
 func TriggerTagRule(ruleID int) error {
+	_, err := startTagRule(ruleID, "")
+	return err
+}
+
+func StartMCPTagRule(ruleID int, credentialID string) (string, error) {
+	return startTagRule(ruleID, credentialID)
+}
+
+func startTagRule(ruleID int, credentialID string) (string, error) {
 	var rule models.TagRule
 	if err := rule.GetByID(ruleID); err != nil {
-		return err
+		return "", err
 	}
 
-	// 获取所有节点
-	var node models.Node
-	nodes, err := node.List()
+	nodes, err := (&models.Node{}).List()
 	if err != nil {
-		return err
+		return "", err
+	}
+	if len(nodes) == 0 && credentialID == "" {
+		return "", nil
 	}
 
-	totalNodes := len(nodes)
-	if totalNodes == 0 {
-		return nil
-	}
-
-	// 使用 TaskManager 创建任务
 	tm := GetTaskManager()
-	task, _, createErr := tm.CreateTask(models.TaskTypeTagRule, rule.Name, models.TaskTriggerManual, totalNodes)
-	if createErr != nil {
-		utils.Error("创建标签规则任务失败: %v", createErr)
-		return createErr
+	task, ctx, err := tm.createTask(models.TaskTypeTagRule, rule.Name, models.TaskTriggerManual, len(nodes), credentialID)
+	if err != nil {
+		return "", err
 	}
-	taskID := task.ID
+	if credentialID != "" {
+		go func() {
+			if err := applyTagRule(ctx, tm, task.ID, rule, nodes); err != nil {
+				utils.Warn("标签规则执行失败: %v", err)
+			}
+		}()
+		return task.ID, nil
+	}
+	return task.ID, applyTagRule(ctx, tm, task.ID, rule, nodes)
+}
 
+func applyTagRule(ctx context.Context, tm *TaskManager, taskID string, rule models.TagRule, nodes []models.Node) error {
+	totalNodes := len(nodes)
 	// 解析条件
 	conditions, err := models.ParseConditions(rule.Conditions)
 	if err != nil {
@@ -159,6 +174,9 @@ func TriggerTagRule(ruleID int) error {
 	unmatchedNodeIDs := make([]int, 0)
 
 	for i, n := range nodes {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		matched := conditions.EvaluateNode(n)
 		resultStatus := "skipped"
 
@@ -180,13 +198,18 @@ func TriggerTagRule(ruleID int) error {
 		})
 	}
 
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+
 	// 批量写入数据库（一次性操作，减少数据库I/O）
 	matchedCount := 0
 	removedCount := 0
 
 	if len(matchedNodeIDs) > 0 {
 		if err := models.BatchAddTagToNodes(matchedNodeIDs, rule.TagName); err != nil {
-			utils.Error("❌批量添加标签失败：%v", err)
+			_ = tm.FailTask(taskID, "批量添加标签失败")
+			return err
 		} else {
 			matchedCount = len(matchedNodeIDs)
 			utils.Info("✅批量添加标签到 %d 个节点", matchedCount)
@@ -195,7 +218,8 @@ func TriggerTagRule(ruleID int) error {
 
 	if len(unmatchedNodeIDs) > 0 {
 		if err := models.BatchRemoveTagFromNodes(unmatchedNodeIDs, rule.TagName); err != nil {
-			utils.Error("❌批量移除标签失败：%v", err)
+			_ = tm.FailTask(taskID, "批量移除标签失败")
+			return err
 		} else {
 			removedCount = len(unmatchedNodeIDs)
 			utils.Info("✅批量移除 %d 个节点的标签", removedCount)

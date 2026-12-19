@@ -1,3 +1,7 @@
+import { useSearchParams } from 'react-router-dom';
+import Tab from '@mui/material/Tab';
+import Tabs from '@mui/material/Tabs';
+import MCPManagement from './components/MCPManagement';
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -47,7 +51,27 @@ import { copyText } from 'utils/clipboard';
 
 // ==============================|| API 密钥管理 ||============================== //
 
-export default function ApiKeyList() {
+export default function AccessKeys() {
+  const { t } = useTranslation();
+  const [params, setParams] = useSearchParams();
+  const selected = params.get('tab') === 'mcp' ? 'mcp' : 'rest';
+
+  return (
+    <Stack spacing={2}>
+      <Tabs
+        value={selected}
+        onChange={(_, tab) => setParams(tab === 'mcp' ? { tab } : {}, { replace: true })}
+        aria-label={t('accessKeys.title')}
+      >
+        <Tab value="rest" label={t('mcp.restKeys')} />
+        <Tab value="mcp" label="MCP" />
+      </Tabs>
+      {selected === 'mcp' ? <MCPManagement /> : <ApiKeyList />}
+    </Stack>
+  );
+}
+
+function ApiKeyList() {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const theme = useTheme();

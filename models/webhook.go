@@ -6,6 +6,8 @@ import (
 	"strings"
 	"sublink/database"
 	"time"
+
+	"gorm.io/gorm"
 )
 
 type Webhook struct {
@@ -96,4 +98,21 @@ func ListWebhooks() ([]Webhook, error) {
 	})
 
 	return webhooks, nil
+}
+
+func RecordWebhookTest(id uint, at time.Time) error {
+	return database.DB.Model(&Webhook{}).Where("id = ?", id).Update("last_test_at", at).Error
+}
+
+func UpdateWebhookPreferences(id uint, name string, enabled bool, eventKeys string) error {
+	result := database.DB.Model(&Webhook{}).Where("id = ?", id).Updates(map[string]any{
+		"name": name, "enabled": enabled, "event_keys": eventKeys,
+	})
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
 }

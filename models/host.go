@@ -13,6 +13,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
 
@@ -81,7 +82,11 @@ func InitHostCache() error {
 // ========== CRUD 方法 ==========
 
 // Add 添加 Host (Write-Through)
+var hostWriteMu sync.Mutex
+
 func (h *Host) Add() error {
+	hostWriteMu.Lock()
+	defer hostWriteMu.Unlock()
 	*h = sanitizeHostForStorage(*h)
 
 	// 检查 hostname 是否已存在
@@ -100,6 +105,8 @@ func (h *Host) Add() error {
 
 // Update 更新 Host (Write-Through)
 func (h *Host) Update() error {
+	hostWriteMu.Lock()
+	defer hostWriteMu.Unlock()
 	*h = sanitizeHostForStorage(*h)
 
 	// 检查 hostname 是否与其他记录冲突
@@ -131,6 +138,8 @@ func (h *Host) Update() error {
 
 // Delete 删除 Host (Write-Through)
 func (h *Host) Delete() error {
+	hostWriteMu.Lock()
+	defer hostWriteMu.Unlock()
 	err := database.DB.Delete(h).Error
 	if err != nil {
 		return err
@@ -174,6 +183,8 @@ func (h *Host) List() ([]Host, error) {
 
 // BatchDelete 批量删除 Host
 func BatchDeleteHosts(ids []int) error {
+	hostWriteMu.Lock()
+	defer hostWriteMu.Unlock()
 	if len(ids) == 0 {
 		return nil
 	}
@@ -215,6 +226,8 @@ func ExportHostsToText() string {
 // 解析文本，与数据库同步（新增、修改、删除）
 // 返回同步结果统计
 func SyncHostsFromText(text string) (added, updated, deleted int, err error) {
+	hostWriteMu.Lock()
+	defer hostWriteMu.Unlock()
 	// 解析文本中的 host 条目
 	newHosts := parseHostText(text)
 
@@ -227,62 +240,49 @@ func SyncHostsFromText(text string) (added, updated, deleted int, err error) {
 	// 记录文本中出现的 hostname
 	textHostnames := make(map[string]bool)
 
-	// 开始事务
-	tx := database.DB.Begin()
-	defer func() {
-		if r := recover(); r != nil {
-			tx.Rollback()
-		}
-	}()
-
-	// 处理新增和更新
-	for _, newHost := range newHosts {
-		textHostnames[newHost.Hostname] = true
-
-		if existing, exists := currentHosts[newHost.Hostname]; exists {
-			// 检查是否需要更新
-			if existing.IP != newHost.IP || existing.Remark != newHost.Remark {
-				existing.IP = newHost.IP
-				existing.Remark = newHost.Remark
-				existing.UpdatedAt = time.Now()
-				if err := tx.Model(&existing).Updates(map[string]any{
-					"ip":         existing.IP,
-					"remark":     existing.Remark,
-					"updated_at": existing.UpdatedAt,
-				}).Error; err != nil {
-					tx.Rollback()
-					return 0, 0, 0, err
+	var changed []Host
+	var removed []int
+	err = database.WithTransaction(func(tx *gorm.DB) error {
+		for _, newHost := range newHosts {
+			textHostnames[newHost.Hostname] = true
+			existing, exists := currentHosts[newHost.Hostname]
+			if !exists {
+				if err := tx.Create(&newHost).Error; err != nil {
+					return err
 				}
-				hostCache.Set(existing.ID, existing)
-				updated++
+				changed = append(changed, newHost)
+				added++
+				continue
 			}
-		} else {
-			// 新增
-			newHost.CreatedAt = time.Now()
-			newHost.UpdatedAt = time.Now()
-			if err := tx.Create(&newHost).Error; err != nil {
-				tx.Rollback()
-				return 0, 0, 0, err
+			if existing.IP == newHost.IP && existing.Remark == newHost.Remark {
+				continue
 			}
-			hostCache.Set(newHost.ID, newHost)
-			added++
+			existing.IP, existing.Remark, existing.UpdatedAt = newHost.IP, newHost.Remark, time.Now()
+			if err := tx.Model(&existing).Select("IP", "Remark", "UpdatedAt").Updates(&existing).Error; err != nil {
+				return err
+			}
+			changed = append(changed, existing)
+			updated++
 		}
-	}
-
-	// 处理删除（数据库中存在但文本中不存在的）
-	for hostname, host := range currentHosts {
-		if !textHostnames[hostname] {
-			if err := tx.Delete(&host).Error; err != nil {
-				tx.Rollback()
-				return 0, 0, 0, err
+		for hostname, host := range currentHosts {
+			if !textHostnames[hostname] {
+				if err := tx.Delete(&host).Error; err != nil {
+					return err
+				}
+				removed = append(removed, host.ID)
+				deleted++
 			}
-			hostCache.Delete(host.ID)
-			deleted++
 		}
-	}
-
-	if err := tx.Commit().Error; err != nil {
+		return nil
+	})
+	if err != nil {
 		return 0, 0, 0, err
+	}
+	for _, host := range changed {
+		hostCache.Set(host.ID, host)
+	}
+	for _, id := range removed {
+		hostCache.Delete(id)
 	}
 
 	// 有变更时通知外部模块同步
@@ -372,6 +372,8 @@ type HostMappingInfo struct {
 // mappings: HostMappingInfo 列表（已去重）
 // 返回: 成功处理数, 错误
 func BatchUpsertHosts(mappings []HostMappingInfo) (int, error) {
+	hostWriteMu.Lock()
+	defer hostWriteMu.Unlock()
 	if len(mappings) == 0 {
 		return 0, nil
 	}
@@ -555,6 +557,8 @@ func formatHostRemark(nodeName, group, source string) string {
 // SetHostPinned 设置 Host 的固定状态
 // pinned=true 时，该 Host 不会被过期清理
 func SetHostPinned(id int, pinned bool) error {
+	hostWriteMu.Lock()
+	defer hostWriteMu.Unlock()
 	host, ok := hostCache.Get(id)
 	if !ok {
 		return fmt.Errorf("host ID %d 不存在", id)
@@ -574,6 +578,8 @@ func SetHostPinned(id int, pinned bool) error {
 // 删除条件：ExpireAt 不为空 且 ExpireAt < 当前时间 且 Pinned = false
 // 返回删除的数量
 func CleanExpiredHosts() (int, error) {
+	hostWriteMu.Lock()
+	defer hostWriteMu.Unlock()
 	now := time.Now()
 
 	// 先查询要删除的 ID（用于更新缓存）

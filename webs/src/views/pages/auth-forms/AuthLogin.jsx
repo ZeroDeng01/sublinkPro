@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import consentReturnPath from 'auth/consentReturnPath';
 import { useTranslation } from 'react-i18next';
 
 // material-ui
@@ -43,6 +44,8 @@ const CAPTCHA_MODE = {
 
 export default function AuthLogin() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const returnPath = consentReturnPath(location.state) || '/dashboard/default';
   const { t } = useTranslation();
   const { login, loginWithPasskey, verifyMfa, rememberedUsernameKey } = useAuth();
   const turnstileDialogRef = useRef(null);
@@ -170,7 +173,7 @@ export default function AuthLogin() {
 
       if (result.success) {
         resetMfaState();
-        navigate('/dashboard/default');
+        navigate(returnPath, { replace: true });
       } else if (result.mfaRequired && result.challenge) {
         setMfaChallenge(result.challenge);
         setUseRecoveryCode(false);
@@ -245,7 +248,7 @@ export default function AuthLogin() {
 
       if (result.success) {
         resetMfaState();
-        navigate('/dashboard/default');
+        navigate(returnPath, { replace: true });
       } else {
         setError(result.message || t('auth.mfa.verifyFailed'));
         if (useRecoveryCode) {
@@ -268,7 +271,7 @@ export default function AuthLogin() {
       const result = await loginWithPasskey(username, rememberMe);
       if (result.success) {
         resetMfaState();
-        navigate('/dashboard/default');
+        navigate(returnPath, { replace: true });
       } else if (result.message) {
         setError(result.message);
       }

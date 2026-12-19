@@ -2,6 +2,7 @@ package models
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"sort"
 	"strconv"
@@ -133,10 +134,14 @@ func GetEnabledCountryRules() []CountryRule {
 	return rules
 }
 
+var countryRuleWriteMu sync.Mutex
+
 // Add 添加国家规则 (Write-Through)
 func (r *CountryRule) Add() error {
+	countryRuleWriteMu.Lock()
+	defer countryRuleWriteMu.Unlock()
 	// 验证数据
-	if err := r.validate(); err != nil {
+	if err := r.Validate(); err != nil {
 		return err
 	}
 
@@ -183,8 +188,10 @@ func (r *CountryRule) Add() error {
 
 // Update 更新国家规则 (Write-Through)
 func (r *CountryRule) Update() error {
+	countryRuleWriteMu.Lock()
+	defer countryRuleWriteMu.Unlock()
 	// 验证数据
-	if err := r.validate(); err != nil {
+	if err := r.Validate(); err != nil {
 		return err
 	}
 
@@ -224,6 +231,8 @@ func (r *CountryRule) Update() error {
 
 // Delete 删除国家规则 (Write-Through)
 func (r *CountryRule) Delete() error {
+	countryRuleWriteMu.Lock()
+	defer countryRuleWriteMu.Unlock()
 	// 删除数据库记录
 	if err := database.DB.Delete(r).Error; err != nil {
 		return err
@@ -330,8 +339,8 @@ func (r *CountryRule) GetByID() error {
 	return nil
 }
 
-// validate 验证规则数据
-func (r *CountryRule) validate() error {
+// Validate 验证规则数据
+func (r *CountryRule) Validate() error {
 	// 验证国家代码
 	if strings.TrimSpace(r.CountryCode) == "" {
 		return fmt.Errorf("国家代码不能为空")
@@ -489,6 +498,8 @@ func ExportCountryRulesToText() string {
 // 解析文本，与数据库同步（新增、修改、删除）
 // 返回同步结果统计
 func SyncCountryRulesFromText(text string) (added, updated, deleted int, err error) {
+	countryRuleWriteMu.Lock()
+	defer countryRuleWriteMu.Unlock()
 	// 解析文本中的规则
 	newRules, parseErrors := parseCountryRuleText(text)
 
@@ -717,5 +728,77 @@ func parseCountryRuleText(text string) ([]CountryRule, []string) {
 		rules = append(rules, rule)
 	}
 
+	if err := scanner.Err(); err != nil {
+		errors = append(errors, err.Error())
+	}
 	return rules, errors
+}
+
+type CountryRuleImportResult struct {
+	Imported int    `json:"imported"`
+	Skipped  int    `json:"skipped"`
+	Mode     string `json:"mode"`
+}
+
+var ErrInvalidCountryRuleImport = errors.New("invalid country rule import")
+
+// ImportCountryRules inserts new rules or replaces the complete set, then publishes the saved snapshot.
+func ImportCountryRules(mode string, rules []CountryRule) (CountryRuleImportResult, error) {
+	if len(rules) == 0 || (mode != "import" && mode != "replace") {
+		return CountryRuleImportResult{}, ErrInvalidCountryRuleImport
+	}
+	for i := range rules {
+		rules[i].normalize()
+		if rules[i].Validate() != nil {
+			return CountryRuleImportResult{}, ErrInvalidCountryRuleImport
+		}
+	}
+	countryRuleWriteMu.Lock()
+	defer countryRuleWriteMu.Unlock()
+	result := CountryRuleImportResult{Mode: mode}
+	var saved []CountryRule
+	err := database.WithTransaction(func(tx *gorm.DB) error {
+		if mode == "replace" {
+			if err := tx.Where("1 = 1").Delete(&CountryRule{}).Error; err != nil {
+				return err
+			}
+		}
+		for _, rule := range rules {
+			if mode == "import" {
+				var existing CountryRule
+				err := tx.Select("id").Where("country_code = ?", rule.CountryCode).Take(&existing).Error
+				if err == nil {
+					result.Skipped++
+					continue
+				}
+				if !errors.Is(err, gorm.ErrRecordNotFound) {
+					return err
+				}
+			}
+			fields := map[string]any{"CountryCode": rule.CountryCode, "CountryName": rule.CountryName, "Pattern": rule.Pattern, "Priority": rule.Priority, "Enabled": rule.Enabled}
+			if err := tx.Model(&CountryRule{}).Create(fields).Error; err != nil {
+				return err
+			}
+			result.Imported++
+		}
+		return tx.Find(&saved).Error
+	})
+	if err != nil {
+		return CountryRuleImportResult{}, err
+	}
+	nextRegex := make(map[int]*regexp.Regexp, len(saved))
+	for _, rule := range saved {
+		if rule.Enabled {
+			if pattern, err := regexp.Compile(rule.Pattern); err == nil {
+				nextRegex[rule.ID] = pattern
+			}
+		}
+	}
+	countryRuleCacheMu.Lock()
+	regexCacheMu.Lock()
+	compiledRegexCache = nextRegex
+	countryRuleCache.LoadAll(saved)
+	regexCacheMu.Unlock()
+	countryRuleCacheMu.Unlock()
+	return result, nil
 }

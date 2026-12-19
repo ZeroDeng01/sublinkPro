@@ -1,10 +1,10 @@
 package api
 
 import (
-	"encoding/json"
 	"errors"
 	"strconv"
 	"sublink/models"
+	"sublink/node"
 	"sublink/node/protocol"
 	"sublink/utils"
 
@@ -57,82 +57,25 @@ func UpdateNodeRawInfo(c *gin.Context) {
 	}
 
 	// 获取节点
-	var node models.Node
-	node.ID = req.NodeID
-	if err := node.GetByID(); err != nil {
+	var record models.Node
+	record.ID = req.NodeID
+	if err := record.GetByID(); err != nil {
 		utils.FailWithMsg(c, "节点不存在")
 		return
 	}
 
-	// 将字段转为 JSON
-	fieldsJSON, err := json.Marshal(req.Fields)
-	if err != nil {
-		utils.FailWithMsg(c, "字段序列化失败")
-		return
-	}
-
-	// 更新链接
-	newLink, err := protocol.UpdateNodeLinkFields(node.Link, string(fieldsJSON))
-	if err != nil {
-		utils.FailWithMsg(c, err.Error())
-		return
-	}
-
-	conflictNode, conflict, err := models.FindNodeLinkConflict(newLink, req.NodeID)
-	if err != nil {
-		utils.FailWithMsg(c, "检查节点冲突失败")
-		return
-	}
-	if conflict {
-		utils.FailWithMsg(c, "已存在相同连接的节点: "+conflictNode.Name)
-		return
-	}
-
-	// 解析新链接以获取可能更新的名称
-	newInfo, err := protocol.ParseNodeLink(newLink)
-	if err != nil {
-		utils.FailWithMsg(c, "解析新链接失败")
-		return
-	}
-
-	// 获取节点名称（不同协议名称字段不同）
-	newLinkName := protocol.ExtractNodeNameFromFields(newInfo.Protocol, newInfo.Fields)
-
-	// 更新数据库
-	updates := map[string]any{
-		"link": newLink,
-	}
-	if newLinkName != "" {
-		updates["link_name"] = newLinkName
-		// link 模式或历史“备注=原始名称”的节点继续同步备注；remark 模式下保留用户自定义备注。
-		if node.ShouldSyncNameFromLink() {
-			updates["name"] = newLinkName
-		}
-	}
-
-	if err := models.UpdateNodeFields(req.NodeID, updates); err != nil {
+	if err := node.UpdateRawLink(&record, req.Fields); err != nil {
 		if errors.Is(err, models.ErrNodeNameExists) {
 			utils.FailWithMsg(c, "节点备注名称已存在，请换一个备注")
 			return
 		}
-		utils.FailWithMsg(c, "更新数据库失败")
+		utils.FailWithMsg(c, "更新节点原始信息失败: "+err.Error())
 		return
 	}
 
-	// 更新缓存
-	node.Link = newLink
-	if newLinkName != "" {
-		node.LinkName = newLinkName
-		if _, ok := updates["name"]; ok {
-			node.Name = newLinkName
-		}
-	}
-	node.NameMode = models.NormalizeNodeNameMode(node.NameMode)
-	models.UpdateNodeCache(req.NodeID, node)
-
 	utils.OkWithData(c, gin.H{
-		"link":     newLink,
-		"linkName": newLinkName,
+		"link":     record.Link,
+		"linkName": record.LinkName,
 	})
 }
 

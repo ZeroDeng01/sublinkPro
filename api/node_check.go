@@ -58,6 +58,7 @@ func GetNodeCheckProfile(c *gin.Context) {
 // CreateNodeCheckProfile 创建策略
 // POST /api/v1/node-check/profiles
 func CreateNodeCheckProfile(c *gin.Context) {
+	defer scheduler.LockNodeCheckConfig()()
 	var req struct {
 		Name                string   `json:"name" binding:"required"`
 		Enabled             bool     `json:"enabled"`
@@ -163,7 +164,7 @@ func CreateNodeCheckProfile(c *gin.Context) {
 	profile.SetTags(req.Tags)
 	profile.SetUnlockProviders(models.NormalizeUnlockProviders(req.UnlockProviders))
 
-	if err := validateCheckProfileConfig(profile); err != nil {
+	if err := scheduler.ValidateNodeCheckProfile(profile); err != nil {
 		utils.FailWithMsg(c, err.Error())
 		return
 	}
@@ -186,8 +187,7 @@ func CreateNodeCheckProfile(c *gin.Context) {
 // UpdateNodeCheckProfile 更新策略
 // PUT /api/v1/node-check/profiles/:id
 func UpdateNodeCheckProfile(c *gin.Context) {
-	nodeCheckConfigMu.Lock()
-	defer nodeCheckConfigMu.Unlock()
+	defer scheduler.LockNodeCheckConfig()()
 	idStr := c.Param("id")
 	id, err := strconv.Atoi(idStr)
 	if err != nil || id <= 0 {
@@ -296,7 +296,7 @@ func UpdateNodeCheckProfile(c *gin.Context) {
 	profile.DetectUnlock = req.DetectUnlock
 	profile.SetUnlockProviders(models.NormalizeUnlockProviders(req.UnlockProviders))
 
-	if err := validateCheckProfileConfig(*profile); err != nil {
+	if err := scheduler.ValidateNodeCheckProfile(*profile); err != nil {
 		utils.FailWithMsg(c, err.Error())
 		return
 	}
@@ -317,8 +317,7 @@ func UpdateNodeCheckProfile(c *gin.Context) {
 // DeleteNodeCheckProfile 删除策略
 // DELETE /api/v1/node-check/profiles/:id
 func DeleteNodeCheckProfile(c *gin.Context) {
-	nodeCheckConfigMu.Lock()
-	defer nodeCheckConfigMu.Unlock()
+	defer scheduler.LockNodeCheckConfig()()
 	idStr := c.Param("id")
 	id, err := strconv.Atoi(idStr)
 	if err != nil || id <= 0 {
@@ -326,25 +325,8 @@ func DeleteNodeCheckProfile(c *gin.Context) {
 		return
 	}
 
-	profile, err := models.GetNodeCheckProfileByID(id)
-	if err != nil {
-		utils.FailWithMsg(c, "策略不存在")
-		return
-	}
-
-	if used, err := hasNodeCheckProfileDependents(id); err != nil {
-		utils.FailWithMsg(c, "检查自动任务或机场引用失败")
-		return
-	} else if used {
-		utils.FailWithMsg(c, "此方案被自动任务或机场引用，请先更换引用方案")
-		return
-	}
-	// 从调度器移除任务
-	sch := scheduler.GetSchedulerManager()
-	sch.RemoveNodeCheckProfileJob(profile.ID)
-
-	if err := profile.Del(); err != nil {
-		utils.FailWithMsg(c, "删除策略失败")
+	if err := scheduler.DeleteNodeCheckProfileConfig(id); err != nil {
+		utils.FailWithMsg(c, err.Error())
 		return
 	}
 

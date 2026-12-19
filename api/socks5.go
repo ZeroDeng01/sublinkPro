@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 
 	"sublink/models"
 	socks5service "sublink/services/socks5"
@@ -14,9 +13,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 )
-
-// Serialize configuration updates with listener lifecycle actions and store reloads.
-var proxyGatewayWriteMu sync.Mutex
 
 func requireSocks5Admin(c *gin.Context) bool {
 	username, ok := currentUsernameFromContext(c)
@@ -48,8 +44,7 @@ func UpdateSocks5Settings(c *gin.Context) {
 	if !requireSocks5Admin(c) {
 		return
 	}
-	proxyGatewayWriteMu.Lock()
-	defer proxyGatewayWriteMu.Unlock()
+	defer socks5service.LockConfiguration()()
 	var req struct {
 		Enabled                      bool      `json:"enabled"`
 		ListenAddress                string    `json:"listenAddress"`
@@ -241,8 +236,7 @@ func StartProxyGateway(c *gin.Context) {
 	if !requireSocks5Admin(c) {
 		return
 	}
-	proxyGatewayWriteMu.Lock()
-	defer proxyGatewayWriteMu.Unlock()
+	defer socks5service.LockConfiguration()()
 	cfg, err := socks5service.LoadConfig()
 	if err != nil {
 		utils.FailWithI18n(c, "读取代理网关设置失败: "+err.Error(), "settings.socks5.api.loadFailed", nil)
@@ -272,8 +266,7 @@ func StopSocks5(c *gin.Context) {
 	if !requireSocks5Admin(c) {
 		return
 	}
-	proxyGatewayWriteMu.Lock()
-	defer proxyGatewayWriteMu.Unlock()
+	defer socks5service.LockConfiguration()()
 	socks5service.DefaultManager().Stop()
 	cfg, err := socks5service.LoadConfig()
 	if err != nil {
@@ -363,8 +356,7 @@ func CreateSocks5RoutingProfile(c *gin.Context) {
 	if !requireSocks5Admin(c) {
 		return
 	}
-	proxyGatewayWriteMu.Lock()
-	defer proxyGatewayWriteMu.Unlock()
+	defer socks5service.LockConfiguration()()
 	var req socks5RoutingProfileRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		utils.FailWithI18n(c, "参数错误: "+err.Error(), "settings.socks5.api.invalidRequest", nil)
@@ -391,8 +383,7 @@ func UpdateSocks5RoutingProfile(c *gin.Context) {
 	if !requireSocks5Admin(c) {
 		return
 	}
-	proxyGatewayWriteMu.Lock()
-	defer proxyGatewayWriteMu.Unlock()
+	defer socks5service.LockConfiguration()()
 	id := strings.TrimSpace(c.Param("id"))
 	if id == "" || len(id) > 32 {
 		utils.FailWithI18n(c, "SOCKS5 路由配置 ID 无效", "settings.socks5.api.invalidProfile", nil)
@@ -424,8 +415,7 @@ func DeleteSocks5RoutingProfile(c *gin.Context) {
 	if !requireSocks5Admin(c) {
 		return
 	}
-	proxyGatewayWriteMu.Lock()
-	defer proxyGatewayWriteMu.Unlock()
+	defer socks5service.LockConfiguration()()
 	id := strings.TrimSpace(c.Param("id"))
 	if id == "" || len(id) > 32 {
 		utils.FailWithI18n(c, "SOCKS5 路由配置 ID 无效", "settings.socks5.api.invalidProfile", nil)
@@ -486,17 +476,11 @@ func ListSocks5Listeners(c *gin.Context) {
 	utils.OkDetailedI18n(c, "SOCKS5 监听器已加载", socks5service.DefaultManager().ListenerStatuses(), "settings.socks5.api.listenersLoaded", nil)
 }
 
-func rollbackSocks5Listeners(cfg socks5service.Config, previous []socks5service.ListenerSpec) {
-	_, _ = socks5service.SaveListeners(cfg, previous)
-	_ = socks5service.DefaultManager().ApplyListeners(cfg, previous)
-}
-
 func CreateSocks5Listener(c *gin.Context) {
 	if !requireSocks5Admin(c) {
 		return
 	}
-	proxyGatewayWriteMu.Lock()
-	defer proxyGatewayWriteMu.Unlock()
+	defer socks5service.LockConfiguration()()
 	var req socks5ListenerRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		utils.FailWithI18n(c, "参数错误: "+err.Error(), "settings.socks5.api.invalidRequest", nil)
@@ -517,8 +501,7 @@ func CreateSocks5Listener(c *gin.Context) {
 		utils.FailWithI18n(c, "创建 SOCKS5 监听器失败: "+err.Error(), "settings.socks5.api.listenerSaveFailed", map[string]any{"message": err.Error()})
 		return
 	}
-	if err := socks5service.DefaultManager().Apply(cfg); err != nil {
-		rollbackSocks5Listeners(cfg, previous)
+	if err := socks5service.DefaultManager().ApplyListenerChange(cfg, previous); err != nil {
 		utils.FailWithI18n(c, "应用 SOCKS5 监听器失败: "+err.Error(), "settings.socks5.api.listenerApplyFailed", map[string]any{"message": err.Error()})
 		return
 	}
@@ -529,8 +512,7 @@ func UpdateSocks5Listener(c *gin.Context) {
 	if !requireSocks5Admin(c) {
 		return
 	}
-	proxyGatewayWriteMu.Lock()
-	defer proxyGatewayWriteMu.Unlock()
+	defer socks5service.LockConfiguration()()
 	id := strings.TrimSpace(c.Param("id"))
 	if id == "" || len(id) > 32 {
 		utils.FailWithI18n(c, "SOCKS5 监听器 ID 无效", "settings.socks5.api.invalidListener", nil)
@@ -568,8 +550,7 @@ func UpdateSocks5Listener(c *gin.Context) {
 		utils.FailWithI18n(c, "更新 SOCKS5 监听器失败: "+err.Error(), "settings.socks5.api.listenerSaveFailed", map[string]any{"message": err.Error()})
 		return
 	}
-	if err := socks5service.DefaultManager().Apply(cfg); err != nil {
-		rollbackSocks5Listeners(cfg, previous)
+	if err := socks5service.DefaultManager().ApplyListenerChange(cfg, previous); err != nil {
 		utils.FailWithI18n(c, "应用 SOCKS5 监听器失败: "+err.Error(), "settings.socks5.api.listenerApplyFailed", map[string]any{"message": err.Error()})
 		return
 	}
@@ -580,8 +561,7 @@ func DeleteSocks5Listener(c *gin.Context) {
 	if !requireSocks5Admin(c) {
 		return
 	}
-	proxyGatewayWriteMu.Lock()
-	defer proxyGatewayWriteMu.Unlock()
+	defer socks5service.LockConfiguration()()
 	id := strings.TrimSpace(c.Param("id"))
 	if id == "" || len(id) > 32 {
 		utils.FailWithI18n(c, "SOCKS5 监听器 ID 无效", "settings.socks5.api.invalidListener", nil)
@@ -601,8 +581,7 @@ func DeleteSocks5Listener(c *gin.Context) {
 		utils.FailWithI18n(c, "删除 SOCKS5 监听器失败: "+err.Error(), "settings.socks5.api.listenerDeleteFailed", map[string]any{"message": err.Error()})
 		return
 	}
-	if err := socks5service.DefaultManager().Apply(cfg); err != nil {
-		rollbackSocks5Listeners(cfg, previous)
+	if err := socks5service.DefaultManager().ApplyListenerChange(cfg, previous); err != nil {
 		utils.FailWithI18n(c, "应用 SOCKS5 监听器失败: "+err.Error(), "settings.socks5.api.listenerApplyFailed", map[string]any{"message": err.Error()})
 		return
 	}
@@ -653,8 +632,7 @@ func CreateSocks5Account(c *gin.Context) {
 	if !requireSocks5Admin(c) {
 		return
 	}
-	proxyGatewayWriteMu.Lock()
-	defer proxyGatewayWriteMu.Unlock()
+	defer socks5service.LockConfiguration()()
 	var req socks5AccountRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		utils.FailWithI18n(c, "参数错误: "+err.Error(), "settings.socks5.api.invalidRequest", nil)
@@ -681,8 +659,7 @@ func UpdateSocks5Account(c *gin.Context) {
 	if !requireSocks5Admin(c) {
 		return
 	}
-	proxyGatewayWriteMu.Lock()
-	defer proxyGatewayWriteMu.Unlock()
+	defer socks5service.LockConfiguration()()
 	id := strings.TrimSpace(c.Param("id"))
 	if id == "" || len(id) > 32 {
 		utils.FailWithI18n(c, "SOCKS5 账号 ID 无效", "settings.socks5.api.invalidAccount", nil)
@@ -726,8 +703,7 @@ func DeleteSocks5Account(c *gin.Context) {
 	if !requireSocks5Admin(c) {
 		return
 	}
-	proxyGatewayWriteMu.Lock()
-	defer proxyGatewayWriteMu.Unlock()
+	defer socks5service.LockConfiguration()()
 	id := strings.TrimSpace(c.Param("id"))
 	if id == "" || len(id) > 32 {
 		utils.FailWithI18n(c, "SOCKS5 账号 ID 无效", "settings.socks5.api.invalidAccount", nil)
@@ -775,8 +751,7 @@ func ResetProxyGatewayStats(c *gin.Context) {
 	if !requireSocks5Admin(c) {
 		return
 	}
-	proxyGatewayWriteMu.Lock()
-	defer proxyGatewayWriteMu.Unlock()
+	defer socks5service.LockConfiguration()()
 	if !socks5service.DefaultManager().ResetGatewayStats() {
 		utils.FailWithCodeI18n(c, http.StatusConflict, "代理网关未运行", "settings.socks5.api.monitorGatewayUnavailable", nil)
 		return
@@ -788,8 +763,7 @@ func ResetSocks5RuntimeStats(c *gin.Context) {
 	if !requireSocks5Admin(c) {
 		return
 	}
-	proxyGatewayWriteMu.Lock()
-	defer proxyGatewayWriteMu.Unlock()
+	defer socks5service.LockConfiguration()()
 	socks5service.DefaultManager().ResetNodeRuntimeStats()
 	utils.OkDetailedI18n(c, "SOCKS5 节点运行统计已重置", nil, "settings.socks5.api.runtimeReset", nil)
 }

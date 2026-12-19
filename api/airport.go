@@ -1,25 +1,21 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"strconv"
 	"strings"
 	"sublink/dto"
 	"sublink/models"
 	"sublink/node"
+	"sublink/services"
 	"sublink/services/scheduler"
 	"sublink/utils"
 
 	"github.com/gin-gonic/gin"
-	"github.com/robfig/cron/v3"
 )
 
 // validateCron 验证5字段Cron表达式
-func validateCron(expr string) bool {
-	parser := cron.NewParser(cron.Minute | cron.Hour | cron.Dom | cron.Month | cron.Dow)
-	_, err := parser.Parse(expr)
-	return err == nil
-}
 
 func normalizeAirportRequestHeaders(headers []dto.AirportRequestHeader) (models.AirportRequestHeaders, error) {
 	normalized := make(models.AirportRequestHeaders, 0, len(headers))
@@ -168,7 +164,7 @@ func AirportAdd(c *gin.Context) {
 		return
 	}
 
-	if !validateCron(req.CronExpr) {
+	if !scheduler.ValidAirportCron(req.CronExpr) {
 		utils.FailWithMsg(c, "Cron表达式格式错误")
 		return
 	}
@@ -261,7 +257,7 @@ func AirportUpdate(c *gin.Context) {
 		return
 	}
 
-	if !validateCron(req.CronExpr) {
+	if !scheduler.ValidAirportCron(req.CronExpr) {
 		utils.FailWithMsg(c, "Cron表达式格式错误")
 		return
 	}
@@ -364,13 +360,13 @@ func AirportBatchUpdate(c *gin.Context) {
 			utils.FailWithMsg(c, "请输入Cron表达式")
 			return
 		}
-		if !validateCron(req.CronExpr) {
+		if !scheduler.ValidAirportCron(req.CronExpr) {
 			utils.FailWithMsg(c, "Cron表达式格式错误")
 			return
 		}
 	}
 
-	updatedAirports, err := models.BatchUpdateAirports(req.IDs, models.AirportBatchUpdateParams{
+	updatedAirports, err := scheduler.GetSchedulerManager().BatchConfigureAirports(req.IDs, models.AirportBatchUpdateParams{
 		ApplyGroup:    req.ApplyGroup,
 		Group:         req.Group,
 		ApplySchedule: req.ApplySchedule,
@@ -379,16 +375,6 @@ func AirportBatchUpdate(c *gin.Context) {
 	if err != nil {
 		utils.FailWithMsg(c, "批量更新失败: "+err.Error())
 		return
-	}
-
-	if req.ApplySchedule {
-		sch := scheduler.GetSchedulerManager()
-		for _, airport := range updatedAirports {
-			if err := sch.UpdateJob(airport.ID, airport.CronExpr, airport.Enabled, airport.URL, airport.Name); err != nil {
-				utils.FailWithMsg(c, "批量更新成功，但刷新调度失败: "+err.Error())
-				return
-			}
-		}
 	}
 
 	utils.OkDetailed(c, "批量更新成功", gin.H{
@@ -443,9 +429,13 @@ func AirportPull(c *gin.Context) {
 		return
 	}
 
-	// 异步执行拉取任务
-	go scheduler.ExecuteSubscriptionTaskWithTrigger(airport.ID, airport.URL, airport.Name, models.TaskTriggerManual)
-
+	_, err = scheduler.StartSubscriptionPull(*airport, func() (*models.Task, context.Context, error) {
+		return services.GetTaskManager().CreateTask(models.TaskTypeSubUpdate, airport.Name, models.TaskTriggerManual, 0)
+	})
+	if err != nil {
+		utils.FailWithMsg(c, "创建机场拉取任务失败")
+		return
+	}
 	utils.OkWithMsg(c, "任务已提交，请稍后刷新查看结果")
 }
 

@@ -6,7 +6,6 @@ import (
 	"strings"
 	"sublink/services/notifications"
 	"sublink/utils"
-	"time"
 
 	"github.com/gin-gonic/gin"
 )
@@ -99,27 +98,8 @@ func TestWebhookByID(c *gin.Context) {
 		return
 	}
 
-	payload := notifications.Payload{
-		Event:        "test.webhook",
-		EventName:    "Webhook 测试",
-		Category:     "system",
-		CategoryName: "系统测试",
-		Severity:     "info",
-		Title:        "Sublink Pro Webhook 测试",
-		Message:      "这是一条Sublink Pro测试消息，用于验证 Webhook 配置是否正确。",
-		Data: map[string]any{
-			"test": true,
-		},
-	}
-
-	if err := notifications.SendWebhook(config, payload); err != nil {
+	if err := notifications.TestWebhook(c.Request.Context(), config); err != nil {
 		utils.FailWithMsg(c, "测试失败: "+err.Error())
-		return
-	}
-
-	config.LastTestAt = new(time.Now())
-	if _, err := notifications.UpdateWebhookConfig(config); err != nil {
-		utils.FailWithMsg(c, "更新测试时间失败: "+err.Error())
 		return
 	}
 

@@ -45,7 +45,7 @@ func UpdateBaseTemplate(c *gin.Context) {
 
 // GetSystemDomain 获取系统域名配置
 func GetSystemDomain(c *gin.Context) {
-	domain, _ := models.GetSetting("system_domain")
+	domain, _ := models.GetSetting(models.SystemDomainSetting)
 	utils.OkWithData(c, gin.H{"systemDomain": domain})
 }
 
@@ -58,7 +58,7 @@ func UpdateSystemDomain(c *gin.Context) {
 		utils.FailWithMsg(c, "参数错误")
 		return
 	}
-	if err := models.SetSetting("system_domain", req.SystemDomain); err != nil {
+	if err := models.SetSetting(models.SystemDomainSetting, req.SystemDomain); err != nil {
 		utils.FailWithMsg(c, "保存失败: "+err.Error())
 		return
 	}
@@ -67,7 +67,7 @@ func UpdateSystemDomain(c *gin.Context) {
 
 // GetNodeDedupConfig 获取节点去重配置
 func GetNodeDedupConfig(c *gin.Context) {
-	crossAirportDedup, _ := models.GetSetting("cross_airport_dedup_enabled")
+	crossAirportDedup, _ := models.GetSetting(models.CrossAirportDedupSetting)
 	utils.OkDetailed(c, "获取成功", gin.H{
 		"crossAirportDedupEnabled": crossAirportDedup != "false",
 	})
@@ -86,11 +86,8 @@ func UpdateNodeDedupConfig(c *gin.Context) {
 		utils.FailWithMsg(c, "缺少必填字段 crossAirportDedupEnabled")
 		return
 	}
-	value := "true"
-	if !*req.CrossAirportDedupEnabled {
-		value = "false"
-	}
-	if err := models.SetSetting("cross_airport_dedup_enabled", value); err != nil {
+
+	if err := models.SetCrossAirportDedup(*req.CrossAirportDedupEnabled); err != nil {
 		utils.FailWithMsg(c, "保存失败: "+err.Error())
 		return
 	}
@@ -99,57 +96,24 @@ func UpdateNodeDedupConfig(c *gin.Context) {
 
 // GetGlobalNodeProcessingConfig 获取全局节点处理配置
 func GetGlobalNodeProcessingConfig(c *gin.Context) {
-	whitelist, _ := models.GetSetting("global_node_name_whitelist")
-	blacklist, _ := models.GetSetting("global_node_name_blacklist")
-	protocolWhitelist, _ := models.GetSetting("global_protocol_whitelist")
-	protocolBlacklist, _ := models.GetSetting("global_protocol_blacklist")
-	preprocess, _ := models.GetSetting("global_node_name_preprocess")
-
-	utils.OkDetailed(c, "获取成功", gin.H{
-		"nodeNameWhitelist":  whitelist,
-		"nodeNameBlacklist":  blacklist,
-		"protocolWhitelist":  protocolWhitelist,
-		"protocolBlacklist":  protocolBlacklist,
-		"nodeNamePreprocess": preprocess,
-	})
+	settings, err := models.GetGlobalNodeProcessing()
+	if err != nil {
+		utils.FailWithMsg(c, "读取全局节点处理配置失败")
+		return
+	}
+	utils.OkDetailed(c, "获取成功", settings)
 }
 
 // UpdateGlobalNodeProcessingConfig 更新全局节点处理配置
 func UpdateGlobalNodeProcessingConfig(c *gin.Context) {
-	var req struct {
-		NodeNameWhitelist  string `json:"nodeNameWhitelist"`
-		NodeNameBlacklist  string `json:"nodeNameBlacklist"`
-		ProtocolWhitelist  string `json:"protocolWhitelist"`
-		ProtocolBlacklist  string `json:"protocolBlacklist"`
-		NodeNamePreprocess string `json:"nodeNamePreprocess"`
-	}
-
+	var req models.GlobalNodeProcessing
 	if err := c.ShouldBindJSON(&req); err != nil {
 		utils.FailWithMsg(c, "参数错误")
 		return
 	}
-
-	// 保存配置
-	if err := models.SetSetting("global_node_name_whitelist", req.NodeNameWhitelist); err != nil {
-		utils.FailWithMsg(c, "保存全局节点名称白名单失败: "+err.Error())
+	if err := req.Save(); err != nil {
+		utils.FailWithMsg(c, "保存全局节点处理配置失败: "+err.Error())
 		return
 	}
-	if err := models.SetSetting("global_node_name_blacklist", req.NodeNameBlacklist); err != nil {
-		utils.FailWithMsg(c, "保存全局节点名称黑名单失败: "+err.Error())
-		return
-	}
-	if err := models.SetSetting("global_protocol_whitelist", req.ProtocolWhitelist); err != nil {
-		utils.FailWithMsg(c, "保存全局协议白名单失败: "+err.Error())
-		return
-	}
-	if err := models.SetSetting("global_protocol_blacklist", req.ProtocolBlacklist); err != nil {
-		utils.FailWithMsg(c, "保存全局协议黑名单失败: "+err.Error())
-		return
-	}
-	if err := models.SetSetting("global_node_name_preprocess", req.NodeNamePreprocess); err != nil {
-		utils.FailWithMsg(c, "保存全局节点名称预处理规则失败: "+err.Error())
-		return
-	}
-
 	utils.OkWithMsg(c, "保存成功")
 }

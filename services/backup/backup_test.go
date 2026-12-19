@@ -147,7 +147,7 @@ func TestWebDAVValidationRejectsUnsafeInput(t *testing.T) {
 		})
 	}
 	for _, filename := range []string{"../backup.zip", `..\\backup.zip`, "backup.db", ""} {
-		if err := validateBackupFilename(filename); err == nil {
+		if err := ValidateBackupFilename(filename); err == nil {
 			t.Fatalf("expected filename %q to be rejected", filename)
 		}
 	}

@@ -1,6 +1,7 @@
 package scheduler
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strings"
@@ -34,7 +35,7 @@ func init() {
 			return err
 		}
 		// 前置更新不再派发更新后检测，避免同一流程重复检测或自触发循环。
-		return executeSubscriptionTask(id, airport.URL, airport.Name, models.TaskTriggerScheduled, false)
+		return executeSubscriptionTask(id, airport.URL, airport.Name, models.TaskTriggerScheduled, false, nil)
 	}
 
 }
@@ -279,4 +280,77 @@ func (sm *SchedulerManager) LoadNodeCheckJobs() error {
 		}
 	}
 	return nil
+}
+
+// nodeCheckConfigMu serializes changes that could invalidate a saved job's profile.
+var nodeCheckConfigMu sync.Mutex
+
+func LockNodeCheckConfig() func() {
+	nodeCheckConfigMu.Lock()
+	return nodeCheckConfigMu.Unlock
+}
+
+// SaveNodeCheckJobConfig saves a job and synchronizes its cron registration.
+// Call with the node check configuration lock held.
+func SaveNodeCheckJobConfig(id int, job *models.NodeCheckJob) error {
+	var old models.NodeCheckJob
+	if id > 0 {
+		var err error
+		old, err = models.GetNodeCheckJob(id)
+		if err != nil {
+			return err
+		}
+	}
+	job.ID = id
+	job.LastRunTime = nil
+	job.LastError = ""
+	job.CreatedAt = time.Time{}
+	job.UpdatedAt = time.Time{}
+	if err := ValidateNodeCheckJob(job); err != nil {
+		return err
+	}
+	if err := job.Save(); err != nil {
+		return err
+	}
+	if err := GetSchedulerManager().UpdateNodeCheckJobSchedule(*job); err != nil {
+		var rollbackErr error
+		if id > 0 {
+			rollbackErr = old.Save()
+		} else {
+			rollbackErr = job.Delete()
+		}
+		if rollbackErr != nil {
+			utils.Error("回滚检测任务失败: %v", rollbackErr)
+		}
+		return err
+	}
+	return nil
+}
+
+// DeleteNodeCheckJobConfig removes a saved job and its schedule.
+// Call with the node check configuration lock held.
+func DeleteNodeCheckJobConfig(id int) error {
+	job, err := models.GetNodeCheckJob(id)
+	if err != nil {
+		return err
+	}
+	if NodeCheckJobRunning(id) {
+		return fmt.Errorf("任务运行中，请完成后再删除")
+	}
+	if err := job.Delete(); err != nil {
+		return err
+	}
+	job.Enabled = false
+	return GetSchedulerManager().UpdateNodeCheckJobSchedule(job)
+}
+
+// RunManualNodeCheckTask runs an already registered task with a saved profile.
+func RunManualNodeCheckTask(ctx context.Context, taskID string, profile *models.NodeCheckProfile, nodes []models.Node) {
+	config := SpeedTestConfigFromProfile(profile)
+	if err := runSpeedTestTask(ctx, taskID, nodes, models.TaskTriggerManual, profile.Name, config); err != nil {
+		utils.Warn("节点检测结束: %v", err)
+	}
+	if err := profile.UpdateLastRunTime(new(time.Now())); err != nil {
+		utils.Warn("更新策略执行时间失败: %v", err)
+	}
 }

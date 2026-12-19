@@ -89,6 +89,10 @@ func TriggerWebhook(eventKey string, payload Payload) {
 }
 
 func SendWebhook(config *WebhookConfig, payload Payload) error {
+	return sendWebhook(context.Background(), config, payload)
+}
+
+func sendWebhook(ctx context.Context, config *WebhookConfig, payload Payload) error {
 	enrichedPayload := FillPayloadMeta(payload.Event, payload)
 	data := map[string]any{
 		"event":        enrichedPayload.Event,
@@ -111,7 +115,7 @@ func SendWebhook(config *WebhookConfig, payload Payload) error {
 		body = bytes.NewBufferString(bodyStr)
 	}
 
-	req, err := http.NewRequestWithContext(context.Background(), method, urlStr, body)
+	req, err := http.NewRequestWithContext(ctx, method, urlStr, body)
 	if err != nil {
 		utils.Error("创建 Webhook 请求失败: %v", err)
 		return err

@@ -259,3 +259,12 @@ func listenerConfig(base Config, spec ListenerSpec) (Config, error) {
 	}
 	return NormalizeConfig(cfg)
 }
+
+// ApplyListenerChange publishes the saved listener definitions or restores the previous definitions.
+func (m *Manager) ApplyListenerChange(cfg Config, previous []ListenerSpec) error {
+	if err := m.Apply(cfg); err != nil {
+		_, restoreErr := SaveListeners(cfg, previous)
+		return errors.Join(err, restoreErr)
+	}
+	return nil
+}

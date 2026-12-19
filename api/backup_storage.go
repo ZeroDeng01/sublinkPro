@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"fmt"
-	"io"
 	"net/http"
 	"os"
 	"strings"
@@ -59,15 +58,9 @@ func UpdateLocalBackupSettings(c *gin.Context) {
 		storageBackupError(c, "loadFailed", "读取本地备份保留份数失败", err)
 		return
 	}
-	cfg := backupservice.LocalConfig{ScheduleEnabled: req.ScheduleEnabled, CronExpr: req.CronExpr, RetentionCount: count}
-	if err := backupservice.SaveLocalConfig(cfg); err != nil {
-		storageBackupError(c, "saveFailed", "保存本地备份设置失败", err)
-		return
-	}
-	cfg, err = backupservice.LoadLocalConfig()
-	if err == nil {
-		err = scheduler.GetSchedulerManager().UpdateStorageBackupJob(scheduler.JobIDLocalBackup, cfg.CronExpr, cfg.ScheduleEnabled)
-	}
+	cfg, err := scheduler.GetSchedulerManager().SaveLocalBackupSchedule(backupservice.LocalConfig{
+		ScheduleEnabled: req.ScheduleEnabled, CronExpr: req.CronExpr, RetentionCount: count,
+	})
 	if err != nil {
 		storageBackupError(c, "saveFailed", "加载本地备份计划失败", err)
 		return
@@ -122,17 +115,7 @@ func RestoreLocalBackup(c *gin.Context) {
 		return
 	}
 	// 迁移任务会删除临时上传文件，因此先复制备份，保留历史文件。
-	restoreBackup(c, req, "本地", func(ctx context.Context, name string, dst io.Writer) (int64, error) {
-		file, info, err := backupservice.OpenLocalBackup(name)
-		if err != nil {
-			return 0, err
-		}
-		defer func() { _ = file.Close() }()
-		if info.Size > backupservice.MaxBackupArchiveBytes {
-			return 0, fmt.Errorf("本地备份超过 %d 字节限制", backupservice.MaxBackupArchiveBytes)
-		}
-		return io.Copy(dst, backupDownloadReader{ctx: ctx, Reader: file})
-	})
+	restoreBackup(c, req, "本地", backupservice.CopyLocalBackup)
 }
 
 func GetS3BackupSettings(c *gin.Context) {

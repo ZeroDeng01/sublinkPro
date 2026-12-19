@@ -203,15 +203,18 @@ func CreateDefaultShareForSubscription(subscriptionID int) error {
 	if err := database.DB.First(&sub, subscriptionID).Error; err != nil {
 		return err
 	}
-	share := &SubscriptionShare{
-		SubscriptionID: subscriptionID,
+	return newDefaultSubscriptionShare(sub).Add()
+}
+
+func newDefaultSubscriptionShare(sub Subcription) *SubscriptionShare {
+	return &SubscriptionShare{
+		SubscriptionID: sub.ID,
 		Name:           "默认分享链接",
 		MaxDevices:     sub.DefaultMaxDevices,
 		ExpireType:     ExpireTypeNever,
 		IsLegacy:       true,
 		Enabled:        true,
 	}
-	return share.Add()
 }
 
 // Add 添加分享 (Write-Through)

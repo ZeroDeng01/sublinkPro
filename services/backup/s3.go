@@ -158,7 +158,7 @@ func (c *S3Client) Upload(ctx context.Context, archive Archive) (RemoteFile, err
 	defer func() { _ = file.Close() }()
 	// SigV4 requires a SHA-256 digest of the exact payload. Read from disk instead of keeping the ZIP in memory.
 	hash := sha256.New()
-	size, err := io.Copy(hash, s3ContextReader{ctx, io.LimitReader(file, MaxBackupArchiveBytes+1)})
+	size, err := io.Copy(hash, archiveContextReader{ctx, io.LimitReader(file, MaxBackupArchiveBytes+1)})
 	if err != nil {
 		return RemoteFile{}, err
 	}
@@ -233,7 +233,7 @@ func (c *S3Client) Download(ctx context.Context, name string, dst io.Writer) (in
 }
 
 func validateS3Filename(name string) error {
-	if err := validateBackupFilename(name); err != nil || strings.ContainsAny(name, "\"") || strings.IndexFunc(name, func(r rune) bool { return r < ' ' || r == 127 }) >= 0 {
+	if err := ValidateBackupFilename(name); err != nil || strings.ContainsAny(name, "\"") || strings.IndexFunc(name, func(r rune) bool { return r < ' ' || r == 127 }) >= 0 {
 		return errors.New("S3 备份文件名无效")
 	}
 	return nil
@@ -317,18 +317,6 @@ func s3HMAC(key []byte, value string) []byte {
 	digest := hmac.New(sha256.New, key)
 	_, _ = digest.Write([]byte(value))
 	return digest.Sum(nil)
-}
-
-type s3ContextReader struct {
-	ctx context.Context
-	io.Reader
-}
-
-func (r s3ContextReader) Read(buffer []byte) (int, error) {
-	if err := r.ctx.Err(); err != nil {
-		return 0, err
-	}
-	return r.Reader.Read(buffer)
 }
 
 var s3BackupMu sync.Mutex

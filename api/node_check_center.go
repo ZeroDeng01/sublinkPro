@@ -1,46 +1,21 @@
 package api
 
 import (
-	"fmt"
 	"strconv"
 	"strings"
-	"sublink/database"
 	"sublink/models"
 	"sublink/services/scheduler"
 	"sublink/utils"
-	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/robfig/cron/v3"
 )
-
-// nodeCheckConfigMu 串行化方案与任务配置，防止引用检查与删除交错。
-var nodeCheckConfigMu sync.Mutex
 
 type nodeCheckJobView struct {
 	models.NodeCheckJob
 	Legacy      bool       `json:"legacy"`
 	Running     bool       `json:"running"`
 	NextRunTime *time.Time `json:"nextRunTime"`
-}
-
-func validateCheckProfileConfig(p models.NodeCheckProfile) error {
-	if p.Mode != "tcp" && p.Mode != "mihomo" {
-		return fmt.Errorf("无效的检测模式")
-	}
-	if p.LatencyConcurrency < 0 || p.SpeedConcurrency < 0 {
-		return fmt.Errorf("并发数不能为负")
-	}
-	if p.Enabled && strings.TrimSpace(p.CronExpr) == "" {
-		return fmt.Errorf("启用定时检测时必须设置 Cron")
-	}
-	if strings.TrimSpace(p.CronExpr) != "" {
-		if _, err := cron.NewParser(cron.Minute | cron.Hour | cron.Dom | cron.Month | cron.Dow).Parse(p.CronExpr); err != nil {
-			return fmt.Errorf("cron 表达式无效: %w", err)
-		}
-	}
-	return nil
 }
 
 // legacyCheckJob 映射而非复制旧调度，避免升级后双跑；ID 负值与独立任务隔离。
@@ -72,8 +47,7 @@ func ListNodeCheckJobs(c *gin.Context) {
 }
 
 func SaveNodeCheckJob(c *gin.Context) {
-	nodeCheckConfigMu.Lock()
-	defer nodeCheckConfigMu.Unlock()
+	defer scheduler.LockNodeCheckConfig()()
 	var job models.NodeCheckJob
 	if err := c.ShouldBindJSON(&job); err != nil {
 		utils.FailWithMsg(c, "自动任务参数错误")
@@ -92,39 +66,8 @@ func SaveNodeCheckJob(c *gin.Context) {
 		saveLegacyCheckJob(c, id, job)
 		return
 	}
-	var old models.NodeCheckJob
-	if id > 0 {
-		var err error
-		old, err = models.GetNodeCheckJob(id)
-		if err != nil {
-			utils.FailWithMsg(c, "任务不存在")
-			return
-		}
-	}
-	job.ID = id
-	job.LastRunTime = nil
-	job.LastError = ""
-	job.CreatedAt = time.Time{}
-	job.UpdatedAt = time.Time{}
-	if err := scheduler.ValidateNodeCheckJob(&job); err != nil {
+	if err := scheduler.SaveNodeCheckJobConfig(id, &job); err != nil {
 		utils.FailWithMsg(c, err.Error())
-		return
-	}
-	if err := job.Save(); err != nil {
-		utils.FailWithMsg(c, "保存自动任务失败")
-		return
-	}
-	if err := scheduler.GetSchedulerManager().UpdateNodeCheckJobSchedule(job); err != nil {
-		var rollbackErr error
-		if id > 0 {
-			rollbackErr = old.Save()
-		} else {
-			rollbackErr = job.Delete()
-		}
-		if rollbackErr != nil {
-			utils.Error("回滚检测任务失败: %v", rollbackErr)
-		}
-		utils.FailWithMsg(c, "注册自动任务失败: "+err.Error())
 		return
 	}
 	utils.OkDetailed(c, "保存成功", job)
@@ -171,8 +114,7 @@ func saveLegacyCheckJob(c *gin.Context, id int, job models.NodeCheckJob) {
 }
 
 func DeleteNodeCheckJob(c *gin.Context) {
-	nodeCheckConfigMu.Lock()
-	defer nodeCheckConfigMu.Unlock()
+	defer scheduler.LockNodeCheckConfig()()
 	id, err := strconv.Atoi(c.Param("id"))
 	if err != nil || id == 0 {
 		utils.FailWithMsg(c, "无效的任务ID")
@@ -192,21 +134,7 @@ func DeleteNodeCheckJob(c *gin.Context) {
 		}
 		scheduler.GetSchedulerManager().RemoveNodeCheckProfileJob(p.ID)
 	} else {
-		job, err := models.GetNodeCheckJob(id)
-		if err != nil {
-			utils.FailWithMsg(c, "任务不存在")
-			return
-		}
-		if scheduler.NodeCheckJobRunning(id) {
-			utils.FailWithMsg(c, "任务运行中，请完成后再删除")
-			return
-		}
-		if err := job.Delete(); err != nil {
-			utils.FailWithMsg(c, "删除任务失败")
-			return
-		}
-		job.Enabled = false
-		if err := scheduler.GetSchedulerManager().UpdateNodeCheckJobSchedule(job); err != nil {
+		if err := scheduler.DeleteNodeCheckJobConfig(id); err != nil {
 			utils.FailWithMsg(c, err.Error())
 			return
 		}
@@ -231,15 +159,4 @@ func RunNodeCheckJob(c *gin.Context) {
 		return
 	}
 	utils.OkWithMsg(c, "节点检测任务已启动")
-}
-
-// hasNodeCheckProfileDependents 包含暂停任务和机场的引用，禁止删除后遗留悬空方案。
-func hasNodeCheckProfileDependents(id int) (bool, error) {
-	jobs, err := models.CountNodeCheckJobsForProfile(id)
-	if err != nil {
-		return false, err
-	}
-	var airports int64
-	err = database.DB.Model(&models.Airport{}).Where("update_after_detect_profile_id = ?", id).Count(&airports).Error
-	return jobs > 0 || airports > 0, err
 }

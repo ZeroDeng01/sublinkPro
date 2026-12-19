@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
-	"sublink/database"
 	"sublink/models"
 	"sublink/node"
 	"sublink/node/protocol"
@@ -264,7 +263,6 @@ func NodeUpdadte(c *gin.Context) {
 		utils.FailWithMsg(c, "节点链接不能为空")
 		return
 	}
-	userProvidedName := strings.TrimSpace(name) != ""
 	// 查找旧节点
 	Node.Name = oldname
 	Node.Link = oldlink
@@ -281,92 +279,30 @@ func NodeUpdadte(c *gin.Context) {
 		failDialerConfig(c, err)
 		return
 	}
-	storedLink := Node.Link
-	oldContentHash := Node.ContentHash
 	if hasNameMode {
 		Node.NameMode = models.NormalizeNodeNameMode(nameMode)
-	} else {
-		Node.NameMode = models.NormalizeNodeNameMode(Node.NameMode)
 	}
-
-	//更新构造节点元数据
-	// 检测是否为 WireGuard 配置文件格式，如果是则转换为 URL 格式
-	if protocol.IsWireGuardConfig(link) {
-		wg, err := protocol.ParseWireGuardConfig(link)
-		if err != nil {
-			utils.FailWithMsg(c, "WireGuard 配置文件解析失败: "+err.Error())
-			return
-		}
-		// 转换为 URL 格式
-		link = protocol.EncodeWireGuardURL(wg)
-	}
-	identity, err := protocol.ExtractLinkIdentity(link)
+	err = node.PrepareManualLinkUpdate(&Node, link, name, group)
 	if err != nil {
-		utils.Error("解析节点链接失败: %v", err)
+		var duplicate *node.DuplicateNodeContent
+		switch {
+		case failNodeNameConflict(c, err):
+		case errors.As(err, &duplicate):
+			source := duplicate.Node.Source
+			if source == "" || source == "manual" {
+				source = "手动添加"
+			}
+			group := duplicate.Node.Group
+			if group == "" {
+				group = "未分组"
+			}
+			utils.FailWithMsg(c, "节点内容已存在，与以下节点重复：[来源: "+source+"] [分组: "+group+"] [名称: "+duplicate.Node.Name+"]")
+		case errors.Is(err, node.ErrInvalidManualLink):
+			utils.FailWithMsg(c, "解析节点链接失败")
+		default:
+			utils.FailWithMsg(c, "检查节点备注名称失败")
+		}
 		return
-	}
-	Node.Name = name
-	if strings.TrimSpace(Node.Name) == "" {
-		Node.Name = identity.Name
-	}
-	if userProvidedName {
-		if err := models.EnsureNodeNameAvailable(Node.Name, Node.ID); err != nil {
-			if !failNodeNameConflict(c, err) {
-				utils.FailWithMsg(c, "检查节点备注名称失败")
-			}
-			return
-		}
-	} else {
-		Node.Name = models.GenerateUniqueNodeNameWithSource(Node.Name, Node.Source, Node.ID, nil)
-	}
-	Node.LinkName = identity.Name
-	Node.LinkAddress = identity.Address
-	Node.LinkHost = identity.Host
-	Node.LinkPort = identity.Port
-
-	Node.Link = link
-	if link != storedLink {
-		// 链接发生变化后，旧链接对应的未建模 Clash 字段不再可靠，必须丢弃以避免错配。
-		Node.ClashExtra = ""
-	}
-	Node.Group = group
-	Node.Protocol = protocol.GetProtocolFromLink(link)
-
-	// 重新计算 ContentHash
-	proxy, proxyErr := protocol.LinkToProxy(protocol.Urls{Url: link}, protocol.OutputConfig{})
-	if proxyErr == nil {
-		contentHash := protocol.GenerateProxyContentHash(proxy)
-		if contentHash != "" {
-			Node.ContentHash = contentHash
-			// 内容未变化时无需重复校验（避免历史数据存在重复时无法正常改名/改分组）
-			if contentHash != oldContentHash {
-				// 读取全局配置：是否启用跨机场去重（默认启用）
-				crossAirportDedupVal, _ := models.GetSetting("cross_airport_dedup_enabled")
-				enableCrossDedup := crossAirportDedupVal != "false"
-
-				// 检查是否与其他节点重复（排除自身）
-				var dupNode *models.Node
-				var exists bool
-				if enableCrossDedup {
-					dupNode, exists = models.GetOtherNodeByContentHash(contentHash, Node.ID)
-				} else {
-					dupNode, exists = models.GetOtherNodeByContentHashAndSourceID(contentHash, Node.SourceID, Node.ID)
-				}
-				if exists && dupNode != nil {
-					// 构建详细的重复信息
-					source := dupNode.Source
-					if source == "" || source == "manual" {
-						source = "手动添加"
-					}
-					group := dupNode.Group
-					if group == "" {
-						group = "未分组"
-					}
-					utils.FailWithMsg(c, "节点内容已存在，与以下节点重复：[来源: "+source+"] [分组: "+group+"] [名称: "+dupNode.Name+"]")
-					return
-				}
-			}
-		}
 	}
 
 	err = Node.Update(dialerUpdate.Present())
@@ -525,7 +461,6 @@ func NodeAdd(c *gin.Context) {
 		failDialerConfig(c, err)
 		return
 	}
-	userProvidedName := strings.TrimSpace(name) != ""
 
 	// 读取全局配置：是否启用跨机场去重（默认启用）
 	crossAirportDedupVal, _ := models.GetSetting("cross_airport_dedup_enabled")
@@ -611,77 +546,32 @@ func NodeAdd(c *gin.Context) {
 	}
 	Node.Name = name
 	Node.NameMode = nameMode
-	identity, err := protocol.ExtractLinkIdentity(link)
-	if err != nil {
-		utils.Error("解析节点链接失败: %v", err)
-		return
-	}
-	if strings.TrimSpace(Node.Name) == "" {
-		Node.Name = identity.Name
-	}
-	if userProvidedName {
-		if err := models.EnsureNodeNameAvailable(Node.Name, 0); err != nil {
-			if !failNodeNameConflict(c, err) {
-				utils.FailWithMsg(c, "检查节点备注名称失败")
-			}
-			return
-		}
-	} else {
-		Node.Name = models.GenerateUniqueNodeName(Node.Name, 0, nil)
-	}
-	Node.LinkName = identity.Name
-	Node.LinkAddress = identity.Address
-	Node.LinkHost = identity.Host
-	Node.LinkPort = identity.Port
-
-	Node.Link = link
 	Node.Group = group
-	Node.Protocol = protocol.GetProtocolFromLink(link)
-
-	// 生成 ContentHash（用于全库去重）
-	proxy, proxyErr := protocol.LinkToProxy(protocol.Urls{Url: link}, protocol.OutputConfig{})
-	if proxyErr == nil {
-		contentHash := protocol.GenerateProxyContentHash(proxy)
-		if contentHash != "" {
-			Node.ContentHash = contentHash
-			// 检查是否已存在相同内容的节点（跨机场去重关闭时仅校验同来源）
-			var existingNode *models.Node
-			var exists bool
-			if enableCrossDedup {
-				existingNode, exists = models.GetNodeByContentHash(contentHash)
-			} else {
-				existingNode, exists = models.GetNodeByContentHashAndSourceID(contentHash, 0)
-			}
-			if exists && existingNode != nil {
-				// 重复节点：返回成功响应 + 跳过标记，不终止添加流程
-				dupSource := existingNode.Source
-				if dupSource == "" || dupSource == "manual" {
-					dupSource = "手动添加"
-				}
-				dupGroup := existingNode.Group
-				if dupGroup == "" {
-					dupGroup = "未分组"
-				}
-				utils.OkDetailed(c, "节点重复已跳过", gin.H{
-					"skipped": true,
-					"duplicateInfo": gin.H{
-						"name":         Node.Name,
-						"source":       dupSource,
-						"group":        dupGroup,
-						"existingName": existingNode.Name,
-					},
-				})
-				return
-			}
-		}
-	}
-
-	err = Node.Add()
+	duplicate, err := node.AddManualLink(&Node, link, enableCrossDedup)
 	if err != nil {
 		if failNodeNameConflict(c, err) {
 			return
 		}
+		if errors.Is(err, node.ErrInvalidManualLink) {
+			utils.FailWithMsg(c, "解析节点链接失败")
+			return
+		}
 		utils.FailWithMsg(c, "添加失败检查一下是否节点重复")
+		return
+	}
+	if duplicate != nil {
+		source, group := duplicate.Source, duplicate.Group
+		if source == "" || source == "manual" {
+			source = "手动添加"
+		}
+		if group == "" {
+			group = "未分组"
+		}
+		utils.OkDetailed(c, "节点重复已跳过", gin.H{
+			"skipped": true, "duplicateInfo": gin.H{
+				"name": Node.Name, "source": source, "group": group, "existingName": duplicate.Name,
+			},
+		})
 		return
 	}
 
@@ -723,35 +613,12 @@ func NodeDel(c *gin.Context) {
 
 // 节点统计
 func NodesTotal(c *gin.Context) {
-	var Node models.Node
-	nodes, err := Node.List()
+	totals, err := models.GetNodeTotals()
 	if err != nil {
 		utils.FailWithMsg(c, "获取不到节点统计")
 		return
 	}
-
-	total := len(nodes)
-	available := 0
-	delayPassCount := 0
-	speedPassCount := 0
-	for _, n := range nodes {
-		if n.DelayStatus == "success" && n.DelayTime > 0 {
-			delayPassCount++
-		}
-		if n.SpeedStatus == "success" && n.Speed > 0 {
-			speedPassCount++
-		}
-		if n.Speed > 0 && n.DelayTime > 0 {
-			available++
-		}
-	}
-
-	utils.OkDetailed(c, "取得节点统计", gin.H{
-		"total":          total,
-		"available":      available,
-		"delayPassCount": delayPassCount,
-		"speedPassCount": speedPassCount,
-	})
+	utils.OkDetailed(c, "取得节点统计", totals)
 }
 
 // NodeBatchDel 批量删除节点
@@ -883,38 +750,12 @@ func NodeBatchFillCountry(c *gin.Context) {
 		return
 	}
 
-	// 构建查询条件
-	query := database.DB.Model(&models.Node{})
-	if req.AirportID > 0 {
-		query = query.Where("source_id = ?", req.AirportID)
-	}
-	if req.OnlyEmpty {
-		query = query.Where("link_country IS NULL OR link_country = ''")
-	}
-
-	var nodes []models.Node
-	if err := query.Find(&nodes).Error; err != nil {
-		utils.FailWithMsg(c, "查询节点失败")
+	result, err := models.FillNodeCountries(req.AirportID, req.OnlyEmpty)
+	if err != nil {
+		utils.FailWithMsg(c, "批量填充失败")
 		return
 	}
-
-	updated := 0
-	for i := range nodes {
-		if req.OnlyEmpty && nodes[i].LinkCountry != "" {
-			continue
-		}
-		if country := models.ParseCountryFromNodeName(nodes[i].Name); country != "" {
-			nodes[i].LinkCountry = country
-			if err := database.DB.Model(&nodes[i]).Update("link_country", country).Error; err == nil {
-				updated++
-			}
-		}
-	}
-
-	utils.OkDetailed(c, "批量填充完成", gin.H{
-		"total":   len(nodes),
-		"updated": updated,
-	})
+	utils.OkDetailed(c, "批量填充完成", result)
 }
 
 // 获取所有分组列表

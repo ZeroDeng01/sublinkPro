@@ -84,7 +84,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
-          go-version: '1.27.3'
+          go-version: '1.27.5'
           cache: ${{ github.event_name == 'pull_request' }}
           cache-dependency-path: go.sum
 
