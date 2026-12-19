@@ -2,17 +2,21 @@ English | [简体中文](mcp.zh-CN.md)
 
 # Connect AI clients with MCP
 
-Open **API Keys → MCP** in an administrator session. Enter the scheme, host, and optional port that your client can reach, switch on MCP, and save. The service uses Streamable HTTP at `/api/mcp`.
+Open **External Access → MCP** in an administrator session. Enter the scheme, host, and optional port that your client can reach, switch on MCP, and save. The service uses Streamable HTTP at `/api/mcp`.
 
 - **Same machine** can use `http://localhost:3000` or `http://127.0.0.1:8000` with the port your instance listens on.
 - **Local network** can use the device's private IP address, such as `http://192.168.1.20:8000`. HTTP supports loopback, private IPv4 addresses, and IPv6 unique local addresses. Use an MCP key for these HTTP connections. A local HTTP proxy must forward the original `Host`, including the port, and the real client IP. Use HTTPS for domain names.
 - **Public access and OAuth** use HTTPS, such as `https://sublink.example.com`. A TLS-terminating reverse proxy must preserve the request `Host`, set `X-Forwarded-Proto: https`, and forward the real client IP. Add the proxy address to the [trusted reverse proxy settings](../configuration.md#reverse-proxy-and-real-ip). Route `/api/mcp`, `/api/mcp/oauth/*`, the two `/.well-known/oauth-*` discovery paths, and the Web consent page to SublinkPro.
 
+**MCP rate limits** apply separately to each key or OAuth grant. By default, all requests can sustain 30 per second with a burst of 120, and tool calls can sustain 5 per second with a burst of 30. Both limits apply to tool calls. Changes take effect on save. Failed authentication and OAuth endpoints use separate fixed quotas.
+
 ## Choose permissions
+
+Revoke a key, client, or grant to stop access. When the record is inactive, use **Delete** to remove it. Deleting a revoked OAuth client also removes its grants and pending authorizations.
 
 Configure module permissions independently for each MCP key and OAuth grant. **No access** hides the module's tools and rejects direct calls. **Read-only** allows queries. **Read and write** allows queries and supported changes for that module. For example, allow AI to edit nodes and subscriptions while granting read-only access to system settings.
 
-The key dialog defaults to **Standard modules · read only**. Choose **Standard modules · read and write** to enable writes wherever supported, or expand **View or edit permissions** to change individual modules. Switching back to a preset reapplies its permissions. Sensitive exports, remote backup transfer and recovery require explicit selection in the details.
+The key and OAuth client dialogs default to **Standard modules · read only**. Choose **Standard modules · read and write** to enable writes wherever supported, or expand **View or edit permissions** to change individual modules. Switching back to a preset reapplies its permissions. Sensitive exports, remote backup transfer and recovery require explicit selection in the details.
 
 | Module | Read | Write |
 | --- | --- | --- |
@@ -70,10 +74,32 @@ Claude Code `.mcp.json`
 
 [Codex MCP configuration](https://learn.chatgpt.com/docs/extend/mcp?surface=cli) · [Claude Code MCP configuration](https://code.claude.com/docs/en/mcp)
 
+## GoLand and JetBrains AI Assistant
+
+In GoLand, open **Settings → Tools → AI Assistant → Model Context Protocol (MCP)** and add a server in the **HTTP** tab. Select **General configuration** in SublinkPro to copy the Streamable HTTP JSON, then replace `YOUR_MCP_KEY` with a new MCP key. If you use the example below, set `url` to your SublinkPro MCP endpoint.
+
+```json
+{
+  "mcpServers": {
+    "sublinkpro": {
+      "type": "streamable-http",
+      "url": "https://sublink.example.com/api/mcp",
+      "headers": { "Authorization": "Bearer YOUR_MCP_KEY" }
+    }
+  }
+}
+```
+
+An unauthenticated request receives HTTP 401. If GoLand gets HTTP 429, check `Retry-After` and `X-Sublink-MCP-Rate-Limit` in the response. On builds that send this header, `authentication` indicates the failed-credential limit and `transport` indicates the request limit. Check the key for authentication limits and check the reverse proxy's rate limit rules if a current build returns 429 without the header. When GoLand itself needs a proxy to reach the MCP address, configure **Settings → Appearance & Behavior → System Settings → HTTP Proxy**.
+
+[JetBrains Streamable HTTP example](https://www.jetbrains.com/help/ai-assistant/codex-agent.html) · [GoLand HTTP Proxy](https://www.jetbrains.com/help/go/settings-http-proxy.html)
+
 ## ChatGPT OAuth
 
-In a workspace with access to custom MCP connectors, choose OAuth and dynamic tool discovery. Copy the callback ChatGPT provides and register it under **API Keys → MCP → OAuth clients**. Set the maximum module permissions, then enter the generated client ID and secret in ChatGPT. When you connect, sign in to SublinkPro and approve the permissions you want to grant. The consent page starts with read access for the requested modules and lets you explicitly allow writes where the client registration permits them.
+In a workspace with access to custom MCP connectors, choose OAuth and dynamic tool discovery. Copy the callback ChatGPT provides and register it under **External Access → MCP → OAuth clients**. Set the maximum module permissions, then enter the generated client ID and secret in ChatGPT. When you connect, sign in to SublinkPro and approve the permissions you want to grant. The consent page starts with read access for the requested modules and lets you explicitly allow writes where the client registration permits them.
 
 SublinkPro uses authorization code with S256 PKCE and `client_secret_basic`. Access tokens expire after 15 minutes and grants after 30 days. Changing the public origin revokes the OAuth grants. Revoke a key, a grant, or a client from the MCP page. Database replacement revokes MCP keys and authorization state while retaining the destination instance's MCP settings and OAuth clients.
+
+The OAuth callback is opened by the browser used for approval. If it cannot reach the callback host, configure that browser's or operating system's proxy. Keep the exact callback URL supplied by the OAuth client. The OAuth client also needs its own network route to the SublinkPro HTTPS endpoint for the token exchange. [OAuth authorization code flow](https://www.rfc-editor.org/rfc/rfc6749#section-4.1)
 
 [ChatGPT custom MCP guide](https://developers.openai.com/api/docs/guides/custom-mcp-server)

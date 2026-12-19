@@ -31,7 +31,7 @@ type webAction struct {
 
 var profileActions = map[string]webAction{
 	"account_security":      {URL: "/system/settings", Summary: "Sign in and open account security to manage your login details, MFA, or passkeys."},
-	"access_credentials":    {URL: "/accesskey?tab=mcp", Summary: "Sign in and open API Keys to manage access credentials."},
+	"access_credentials":    {URL: "/accesskey?tab=mcp", Summary: "Sign in and open External Access to manage access credentials."},
 	"skill_download":        {URL: "/system/settings", Summary: "Sign in and use the Skill download in the page header."},
 	"backup_files":          {URL: "/system/settings?tab=backup", Summary: "Sign in to configure backup destinations or download archives."},
 	"database_migration":    {URL: "/system/settings?tab=databaseMigration", Summary: "Sign in to upload a migration file."},

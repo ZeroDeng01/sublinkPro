@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"encoding/json"
 	"errors"
 	"net"
 	"net/netip"
@@ -20,24 +21,54 @@ const (
 )
 
 var (
-	ErrInvalidOrigin = errors.New("enter an HTTP or HTTPS address containing only the scheme, host, and optional port")
-	ErrHTTPSRequired = errors.New("HTTPS is required for public addresses and hostnames other than localhost")
+	ErrInvalidOrigin     = errors.New("enter an HTTP or HTTPS address containing only the scheme, host, and optional port")
+	ErrHTTPSRequired     = errors.New("HTTPS is required for public addresses and hostnames other than localhost")
+	ErrInvalidRateLimits = errors.New("MCP rate limits must be positive integers within the supported ranges")
 )
 
 var dnsName = regexp.MustCompile(`^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$`)
 
 type Settings struct {
-	Enabled      bool   `json:"enabled"`
-	PublicOrigin string `json:"publicOrigin"`
-	Epoch        string `json:"-"`
+	Enabled      bool        `json:"enabled"`
+	PublicOrigin string      `json:"publicOrigin"`
+	RateLimits   *rateLimits `json:"rateLimits,omitempty"`
+	Epoch        string      `json:"-"`
+}
+
+type rateBudget struct {
+	PerSecond int `json:"perSecond"`
+	Burst     int `json:"burst"`
+}
+
+type rateLimits struct {
+	Transport rateBudget `json:"transport"`
+	Tools     rateBudget `json:"tools"`
+}
+
+var defaultRateLimits = rateLimits{Transport: rateBudget{30, 120}, Tools: rateBudget{5, 30}}
+
+func (limits rateLimits) valid() bool {
+	return limits.Transport.PerSecond >= 1 && limits.Transport.PerSecond <= 120 &&
+		limits.Transport.Burst >= 1 && limits.Transport.Burst <= 480 &&
+		limits.Tools.PerSecond >= 1 && limits.Tools.PerSecond <= 60 &&
+		limits.Tools.Burst >= 1 && limits.Tools.Burst <= 240
 }
 
 func GetSettings() (Settings, error) {
-	values, err := models.GetSettings([]string{models.MCPEnabledSetting, models.MCPOriginSetting, models.MCPOAuthEpochSetting})
+	values, err := models.GetSettings([]string{models.MCPEnabledSetting, models.MCPOriginSetting, models.MCPOAuthEpochSetting, models.MCPRateLimitsSetting})
 	if err != nil {
 		return Settings{}, err
 	}
-	return Settings{Enabled: values[models.MCPEnabledSetting] == "true", PublicOrigin: values[models.MCPOriginSetting], Epoch: values[models.MCPOAuthEpochSetting]}, nil
+	limits := defaultRateLimits
+	if saved := values[models.MCPRateLimitsSetting]; saved != "" {
+		if err := json.Unmarshal([]byte(saved), &limits); err != nil || !limits.valid() {
+			return Settings{}, ErrInvalidRateLimits
+		}
+	}
+	return Settings{
+		Enabled: values[models.MCPEnabledSetting] == "true", PublicOrigin: values[models.MCPOriginSetting],
+		Epoch: values[models.MCPOAuthEpochSetting], RateLimits: &limits,
+	}, nil
 }
 
 func (s *Server) SaveSettings(settings Settings) (Settings, error) {
@@ -54,6 +85,16 @@ func (s *Server) SaveSettings(settings Settings) (Settings, error) {
 	if err != nil {
 		return Settings{}, err
 	}
+	if settings.RateLimits == nil {
+		settings.RateLimits = previous.RateLimits
+	}
+	if !settings.RateLimits.valid() {
+		return Settings{}, ErrInvalidRateLimits
+	}
+	encodedLimits, err := json.Marshal(settings.RateLimits)
+	if err != nil {
+		return Settings{}, err
+	}
 	settings.Epoch = previous.Epoch
 	if previous.PublicOrigin != settings.PublicOrigin || settings.Epoch == "" {
 		next, err := uuid.NewRandom()
@@ -66,6 +107,7 @@ func (s *Server) SaveSettings(settings Settings) (Settings, error) {
 		{Key: models.MCPEnabledSetting, Value: strconv.FormatBool(settings.Enabled)},
 		{Key: models.MCPOriginSetting, Value: settings.PublicOrigin},
 		{Key: models.MCPOAuthEpochSetting, Value: settings.Epoch},
+		{Key: models.MCPRateLimitsSetting, Value: string(encodedLimits)},
 	})
 }
 

@@ -61,7 +61,7 @@ export default function AccessKeys() {
       <Tabs
         value={selected}
         onChange={(_, tab) => setParams(tab === 'mcp' ? { tab } : {}, { replace: true })}
-        aria-label={t('accessKeys.title')}
+        aria-label={t('navigation.items.accessKeys')}
       >
         <Tab value="rest" label={t('mcp.restKeys')} />
         <Tab value="mcp" label="MCP" />
@@ -231,7 +231,7 @@ function ApiKeyList() {
 
   return (
     <MainCard
-      title={t('accessKeys.title')}
+      title={t('mcp.restKeys')}
       secondary={
         <>
           <Button variant="contained" size={matchDownMd ? 'small' : 'medium'} startIcon={<AddIcon />} onClick={handleAdd}>

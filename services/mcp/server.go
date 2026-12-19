@@ -21,9 +21,10 @@ const messageLimit = 1 << 20
 
 type requestState struct {
 	identity
-	ctx     context.Context
-	request string
-	origin  string
+	ctx        context.Context
+	request    string
+	origin     string
+	toolBudget rateBudget
 }
 
 type requestStateKey struct{}
@@ -36,6 +37,7 @@ type Server struct {
 	modules    map[string]bool
 	attempts   limiter
 	oauthLimit limiter
+	requests   limiter
 	calls      limiter
 	writeMu    sync.Mutex
 	writing    map[string]struct{}
@@ -44,7 +46,8 @@ type Server struct {
 func New(version string) *Server {
 	s := &Server{
 		tools: make(map[string]tool), modules: make(map[string]bool),
-		attempts: newLimiter(2, 20), oauthLimit: newLimiter(2, 20), calls: newLimiter(5, 30), writing: make(map[string]struct{}),
+		attempts: newLimiter(), oauthLimit: newLimiter(),
+		requests: newLimiter(), calls: newLimiter(), writing: make(map[string]struct{}),
 	}
 	s.registerDashboard()
 	s.registerNodes()
@@ -137,27 +140,29 @@ func (s *Server) Serve(w http.ResponseWriter, r *http.Request, source string) {
 		http.Error(w, "invalid origin", http.StatusForbidden)
 		return
 	}
-	if s.attempts.blocked(source) {
-		retryLater(w)
+	token, ok := requestToken(r.Header)
+	usesKey := ok && strings.HasPrefix(token, keyPrefix)
+	usesOAuth := ok && oauthEnabled && len(r.Header.Values("X-API-Key")) == 0 && strings.HasPrefix(token, oauthTokenPrefix)
+	if !usesKey && !usesOAuth {
+		writeAuthenticationChallenge(w, settings)
 		return
 	}
-	token, ok := requestToken(r.Header)
+	if s.attempts.blocked(source) {
+		retryLater(w, "authentication")
+		return
+	}
 	var actor identity
-	if ok && strings.HasPrefix(token, keyPrefix) {
+	if usesKey {
 		actor, err = authenticateKey(r.Context(), token)
-	} else if oauthEnabled && ok && len(r.Header.Values("X-API-Key")) == 0 {
-		actor, err = authenticateOAuth(r.Context(), settings, token)
 	} else {
-		err = ErrInvalidCredential
+		actor, err = authenticateOAuth(r.Context(), settings, token)
 	}
 	if errors.Is(err, ErrInvalidCredential) {
-		s.attempts.allow(source)
-		challenge := `Bearer realm="SublinkPro MCP"`
-		if oauthEnabled {
-			challenge += `, resource_metadata="` + settings.PublicOrigin + MetadataPath + `", scope="mcp:connect"`
+		if !s.attempts.allow(source, authenticationBudget) {
+			retryLater(w, "authentication")
+			return
 		}
-		w.Header().Set("WWW-Authenticate", challenge)
-		http.Error(w, "MCP authentication required", http.StatusUnauthorized)
+		writeAuthenticationChallenge(w, settings)
 		return
 	}
 	if err != nil {
@@ -168,8 +173,8 @@ func (s *Server) Serve(w http.ResponseWriter, r *http.Request, source string) {
 		http.Error(w, "MCP is unavailable in demo mode", http.StatusForbidden)
 		return
 	}
-	if !s.calls.allow(actor.id) {
-		retryLater(w)
+	if !s.requests.allow(actor.id, settings.RateLimits.Transport) {
+		retryLater(w, "transport")
 		return
 	}
 	requestID, err := uuid.NewRandom()
@@ -177,7 +182,9 @@ func (s *Server) Serve(w http.ResponseWriter, r *http.Request, source string) {
 		http.Error(w, "MCP request unavailable", http.StatusServiceUnavailable)
 		return
 	}
-	state := requestState{identity: actor, ctx: r.Context(), request: requestID.String(), origin: settings.PublicOrigin}
+	state := requestState{
+		identity: actor, ctx: r.Context(), request: requestID.String(), origin: settings.PublicOrigin, toolBudget: settings.RateLimits.Tools,
+	}
 	w.Header().Set("X-Request-ID", state.request)
 	s.handler.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), requestStateKey{}, state)))
 }
@@ -195,7 +202,17 @@ func requestToken(header http.Header) (string, bool) {
 	}
 }
 
-func retryLater(w http.ResponseWriter) {
+func writeAuthenticationChallenge(w http.ResponseWriter, settings Settings) {
+	challenge := `Bearer realm="SublinkPro MCP"`
+	if settings.oauthEnabled() {
+		challenge += `, resource_metadata="` + settings.PublicOrigin + MetadataPath + `", scope="mcp:connect"`
+	}
+	w.Header().Set("WWW-Authenticate", challenge)
+	http.Error(w, "MCP authentication required", http.StatusUnauthorized)
+}
+
+func retryLater(w http.ResponseWriter, limit string) {
+	w.Header().Set("X-Sublink-MCP-Rate-Limit", limit)
 	w.Header().Set("Retry-After", "1")
 	http.Error(w, "MCP rate limit exceeded", http.StatusTooManyRequests)
 }
@@ -218,19 +235,20 @@ func (s *Server) endWrite(id string) {
 
 type rateEntry struct {
 	limiter *rate.Limiter
+	budget  rateBudget
 	touched time.Time
 }
 
 type limiter struct {
 	mu      sync.Mutex
 	entries map[string]rateEntry
-	rate    rate.Limit
-	burst   int
 	sweepAt time.Time
 }
 
-func newLimiter(perSecond rate.Limit, burst int) limiter {
-	return limiter{entries: make(map[string]rateEntry), rate: perSecond, burst: burst}
+var authenticationBudget = rateBudget{PerSecond: 2, Burst: 20}
+
+func newLimiter() limiter {
+	return limiter{entries: make(map[string]rateEntry)}
 }
 
 func (l *limiter) blocked(key string) bool {
@@ -240,7 +258,7 @@ func (l *limiter) blocked(key string) bool {
 	return ok && entry.limiter.Tokens() < 1
 }
 
-func (l *limiter) allow(key string) bool {
+func (l *limiter) allow(key string, budget rateBudget) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := time.Now()
@@ -257,8 +275,12 @@ func (l *limiter) allow(key string) bool {
 		if len(l.entries) >= 8192 {
 			return false
 		}
-		entry.limiter = rate.NewLimiter(l.rate, l.burst)
+		entry.limiter = rate.NewLimiter(rate.Limit(budget.PerSecond), budget.Burst)
+	} else if budget != entry.budget {
+		entry.limiter.SetLimitAt(now, rate.Limit(budget.PerSecond))
+		entry.limiter.SetBurstAt(now, budget.Burst)
 	}
+	entry.budget = budget
 	entry.touched = now
 	l.entries[key] = entry
 	return entry.limiter.AllowN(now, 1)

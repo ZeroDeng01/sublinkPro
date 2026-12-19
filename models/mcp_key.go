@@ -2,6 +2,7 @@ package models
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"sublink/database"
@@ -10,9 +11,12 @@ import (
 	"gorm.io/gorm/logger"
 )
 
+var ErrMCPRecordActive = errors.New("MCP record is still active")
+
 const (
-	MCPEnabledSetting = "mcp_enabled"
-	MCPOriginSetting  = "mcp_public_origin"
+	MCPEnabledSetting    = "mcp_enabled"
+	MCPOriginSetting     = "mcp_public_origin"
+	MCPRateLimitsSetting = "mcp_rate_limits"
 )
 
 // MCPKey stores the public grant and the digest of a randomly generated secret.
@@ -53,6 +57,17 @@ func RevokeMCPKey(ctx context.Context, userID int, id string, now time.Time) err
 	return mcpDB(ctx).Model(&MCPKey{}).
 		Where("id = ? AND user_id = ? AND revoked_at IS NULL", id, userID).
 		Update("revoked_at", now).Error
+}
+
+func DeleteInactiveMCPKey(ctx context.Context, userID int, id string, now time.Time) error {
+	var key MCPKey
+	if err := mcpDB(ctx).Take(&key, "id = ? AND user_id = ?", id, userID).Error; err != nil {
+		return err
+	}
+	if key.RevokedAt == nil && (key.ExpiresAt == nil || key.ExpiresAt.After(now)) {
+		return ErrMCPRecordActive
+	}
+	return mcpDB(ctx).Delete(&key).Error
 }
 
 // FindMCPUser deliberately reads the current database role and credential state.

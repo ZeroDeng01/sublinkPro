@@ -13,6 +13,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 )
 
 type MCP struct {
@@ -88,6 +89,8 @@ func (m *MCP) PutSettings(c *gin.Context) {
 		mcpInvalid(c, "mcp.errors.httpsRequired", err.Error())
 	case errors.Is(err, mcpservice.ErrInvalidOrigin):
 		mcpInvalid(c, "mcp.errors.origin", err.Error())
+	case errors.Is(err, mcpservice.ErrInvalidRateLimits):
+		mcpInvalid(c, "mcp.errors.rateLimits", err.Error())
 	case err != nil:
 		mcpUnavailable(c)
 	default:
@@ -132,6 +135,27 @@ func (m *MCP) RevokeKey(c *gin.Context) {
 		return
 	}
 	utils.Ok(c)
+}
+
+func (m *MCP) DeleteKeyRecord(c *gin.Context) {
+	id := c.Param("id")
+	if !mcpID(c, id) {
+		return
+	}
+	mcpDeleteResult(c, models.DeleteInactiveMCPKey(c.Request.Context(), mcpAdmin(c).ID, id, time.Now().UTC()))
+}
+
+func mcpDeleteResult(c *gin.Context, err error) {
+	switch {
+	case errors.Is(err, models.ErrMCPRecordActive):
+		utils.ResultI18n(c, http.StatusConflict, http.StatusConflict, "Revoke this record before deleting it.", nil, "mcp.errors.recordActive", nil)
+	case errors.Is(err, gorm.ErrRecordNotFound):
+		utils.ResultI18n(c, http.StatusNotFound, http.StatusNotFound, "This record no longer exists.", nil, "mcp.errors.recordMissing", nil)
+	case err != nil:
+		mcpUnavailable(c)
+	default:
+		utils.Ok(c)
+	}
 }
 
 func mcpInvalid(c *gin.Context, key, message string) {

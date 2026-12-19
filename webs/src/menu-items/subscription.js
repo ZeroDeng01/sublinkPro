@@ -112,13 +112,13 @@ const script = {
 
 const accesskey = {
   id: 'accesskey-group',
-  title: 'API Keys',
+  title: 'External Access',
   titleKey: 'navigation.groups.accessKey',
   type: 'group',
   children: [
     {
       id: 'accesskey',
-      title: 'API Keys',
+      title: 'External Access',
       titleKey: 'navigation.items.accessKeys',
       type: 'item',
       url: '/accesskey',

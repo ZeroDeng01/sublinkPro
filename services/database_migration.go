@@ -898,7 +898,7 @@ func importSystemSettings(state *databaseMigrationState) error {
 }
 
 func preservedTargetSettingKeys() []string {
-	keys := []string{"jwt_secret", models.MCPEnabledSetting, models.MCPOriginSetting, models.MCPOAuthEpochSetting, config.LocalAPIEncryptionKeySetting, "cloudflared_enabled", "cloudflared_tunnel_token_encrypted"}
+	keys := []string{"jwt_secret", models.MCPEnabledSetting, models.MCPOriginSetting, models.MCPOAuthEpochSetting, models.MCPRateLimitsSetting, config.LocalAPIEncryptionKeySetting, "cloudflared_enabled", "cloudflared_tunnel_token_encrypted"}
 	keys = append(keys, backupservice.PreservedSettingKeys()...)
 	keys = append(keys, backupservice.LocalPreservedSettingKeys()...)
 	keys = append(keys, backupservice.S3PreservedSettingKeys()...)

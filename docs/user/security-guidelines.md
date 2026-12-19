@@ -474,4 +474,4 @@ See the [security policy](../../SECURITY.md) for private vulnerability reporting
 
 ## MCP credentials
 
-MCP access is disabled by default. Grant each client only the modules and write permissions it needs. Use separate keys or OAuth grants for clients with different duties. Revoke access under **API Keys → MCP**. For configuration and grant expiry, see the [MCP connection guide](features/mcp.md).
+MCP access is disabled by default. Grant each client only the modules and write permissions it needs. Use separate keys or OAuth grants for clients with different duties. Revoke access under **External Access → MCP**. For configuration and grant expiry, see the [MCP connection guide](features/mcp.md).

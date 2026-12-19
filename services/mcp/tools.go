@@ -221,6 +221,10 @@ func (s *Server) authorizeTools(next sdk.MethodHandler) sdk.MethodHandler {
 				audit(state, t.tool.Name, "PERMISSION_DENIED", "", start)
 				return failed("PERMISSION_DENIED", "This credential cannot perform the operation."), nil
 			}
+			if !s.calls.allow(state.id, state.toolBudget) {
+				audit(state, t.tool.Name, "RATE_LIMITED", "", start)
+				return failed("RATE_LIMITED", "Too many tool calls. Wait a moment and retry."), nil
+			}
 			if t.scope.access == "write" {
 				if !s.beginWrite(state.id) {
 					audit(state, t.tool.Name, "RATE_LIMITED", "", start)

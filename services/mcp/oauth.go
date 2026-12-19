@@ -26,6 +26,8 @@ import (
 	"gorm.io/gorm"
 )
 
+const oauthTokenPrefix = "ory_at_"
+
 const (
 	connectScope   = "mcp:connect"
 	oauthPath      = ResourcePath + "/oauth"
@@ -163,7 +165,7 @@ func exchangeOAuth(ctx context.Context, provider *fosite.Fosite, client fosite.C
 }
 
 func authenticateOAuth(ctx context.Context, settings Settings, token string) (identity, error) {
-	if len(token) > 512 || !strings.HasPrefix(token, "ory_at_") {
+	if len(token) > 512 || !strings.HasPrefix(token, oauthTokenPrefix) {
 		return identity{}, ErrInvalidCredential
 	}
 	storage := oauthStorage{db: models.OpenMCPOAuth(ctx), settings: settings}
@@ -274,8 +276,8 @@ func (s *Server) oauthToken(w http.ResponseWriter, r *http.Request, source strin
 	if !ok {
 		return
 	}
-	if !s.oauthLimit.allow(source) {
-		retryLater(w)
+	if !s.oauthLimit.allow(source, authenticationBudget) {
+		retryLater(w, "oauth")
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, oauthBodyLimit)

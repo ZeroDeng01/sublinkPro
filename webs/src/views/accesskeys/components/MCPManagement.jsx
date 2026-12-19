@@ -23,6 +23,9 @@ import { formatDateTime } from 'i18n/locales';
 import {
   createMCPClient,
   createMCPKey,
+  deleteMCPClientRecord,
+  deleteMCPGrantRecord,
+  deleteMCPKeyRecord,
   getMCPSettings,
   listMCPClients,
   listMCPGrants,
@@ -33,11 +36,15 @@ import {
   saveMCPSettings
 } from 'api/mcp';
 
-import MCPPermissions from './MCPPermissions';
-import MCPKeyPermissions from './MCPKeyPermissions';
-import { keyPermissionPreset } from './mcpPermissionPresets';
+import MCPPermissionPresetFields from './MCPPermissionPresetFields';
+import MCPRateLimits from './MCPRateLimits';
+import { permissionPreset } from './mcpPermissionPresets';
 
 const emptyForm = { name: '', redirectUri: '', expiresAt: '', permanent: false, permissions: {} };
+const credentialActions = {
+  revoke: { keys: revokeMCPKey, clients: revokeMCPClient, grants: revokeMCPGrant },
+  delete: { keys: deleteMCPKeyRecord, clients: deleteMCPClientRecord, grants: deleteMCPGrantRecord }
+};
 
 function mcpErrorMessage(err, t) {
   const data = err.response?.data;
@@ -61,7 +68,7 @@ export default function MCPManagement() {
   const [dialog, setDialog] = useState('');
   const [form, setForm] = useState(emptyForm);
   const [issued, setIssued] = useState(null);
-  const [revoking, setRevoking] = useState(null);
+  const [credentialAction, setCredentialAction] = useState(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -132,12 +139,11 @@ export default function MCPManagement() {
     });
   };
 
-  const revoke = () => {
+  const confirmCredentialAction = () => {
     run(async () => {
-      const { id, type } = revoking;
-      const revokeByType = { keys: revokeMCPKey, clients: revokeMCPClient, grants: revokeMCPGrant };
-      await revokeByType[type](id);
-      setRevoking(null);
+      const { action, id, type } = credentialAction;
+      await credentialActions[action][type](id);
+      setCredentialAction(null);
       await load();
     });
   };
@@ -154,17 +160,26 @@ export default function MCPManagement() {
     null,
     2
   );
+  const generic = JSON.stringify(
+    { mcpServers: { sublinkpro: { type: 'streamable-http', url: connection, headers: { Authorization: 'Bearer YOUR_MCP_KEY' } } } },
+    null,
+    2
+  );
 
   const issueLabel = issued?.client ? t('mcp.clientSecret') : t('mcp.keyValue');
-  const formError = error && (dialog || revoking);
+  const formError = error && (dialog || credentialAction);
   const formatExpiry = (value) => formatDateTime(new Date(value), i18n.resolvedLanguage || i18n.language);
   const itemDetail = (type, item) => {
     if (item.redirectUri) return item.redirectUri;
     if (item.expiresAt) return formatExpiry(item.expiresAt);
-    return type === 'keys' ? t('mcp.permanent') : item.id;
+    if (type === 'keys') return item.revokedAt ? '' : t('mcp.permanent');
+    return item.id;
   };
   const inactive = (type, item) =>
     type === 'grants' ? !item.active : Boolean(item.revokedAt || (item.expiresAt && new Date(item.expiresAt) <= new Date()));
+  const itemName = (item) => item.name || collections.clients.find(({ id }) => id === item.clientId)?.name || item.clientId;
+  const deleting = credentialAction?.action === 'delete';
+  const actionLabel = t(deleting ? 'common.delete' : 'mcp.revoke');
 
   return (
     <MainCard title={t('mcp.title')}>
@@ -195,6 +210,9 @@ export default function MCPManagement() {
                   error={Boolean(originError)}
                   helperText={originError || t('mcp.originHelp')}
                 />
+                {settings.rateLimits && (
+                  <MCPRateLimits value={settings.rateLimits} onChange={(rateLimits) => setSettings({ ...settings, rateLimits })} />
+                )}
                 <Button type="submit" variant="contained" disabled={pending || loading}>
                   {t('common.save')}
                 </Button>
@@ -204,12 +222,15 @@ export default function MCPManagement() {
             <Stack spacing={1}>
               <Typography variant="h4">{t('mcp.connection')}</Typography>
               <TextField fullWidth value={connection} slotProps={{ input: { readOnly: true } }} aria-label={t('mcp.connection')} />
-              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
                 <Button variant="outlined" onClick={() => copy(codex)}>
                   {t('mcp.copyCodex')}
                 </Button>
                 <Button variant="outlined" onClick={() => copy(claude)}>
                   {t('mcp.copyClaude')}
+                </Button>
+                <Button variant="outlined" onClick={() => copy(generic)}>
+                  {t('mcp.copyGeneric')}
                 </Button>
               </Stack>
               <Typography color="text.secondary" variant="body2">
@@ -227,7 +248,7 @@ export default function MCPManagement() {
                       disabled={pending}
                       onClick={() => {
                         setError('');
-                        setForm(type === 'keys' ? { ...emptyForm, permissions: keyPermissionPreset(modules, 'read') } : emptyForm);
+                        setForm({ ...emptyForm, permissions: permissionPreset(modules, 'read') });
                         setDialog(type);
                       }}
                     >
@@ -245,11 +266,9 @@ export default function MCPManagement() {
                     sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 1, bgcolor: 'background.default' }}
                   >
                     <Stack sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
-                      <Typography fontWeight={600}>
-                        {item.name || collections.clients.find(({ id }) => id === item.clientId)?.name || item.clientId}
-                      </Typography>
+                      <Typography fontWeight={600}>{itemName(item)}</Typography>
                       <Typography variant="caption" color="text.secondary">
-                        {itemDetail(type, item)}
+                        {[inactive(type, item) && t('mcp.inactive'), itemDetail(type, item)].filter(Boolean).join(' · ')}
                       </Typography>
                       {type === 'clients' && <Typography variant="caption">{item.id}</Typography>}
                       <Typography variant="body2" color="text.secondary">
@@ -262,13 +281,19 @@ export default function MCPManagement() {
                     </Stack>
                     <Button
                       color="error"
-                      disabled={inactive(type, item) || pending}
+                      disabled={pending}
+                      sx={{ flexShrink: 0 }}
                       onClick={() => {
                         setError('');
-                        setRevoking({ type, id: item.id });
+                        setCredentialAction({
+                          type,
+                          id: item.id,
+                          name: itemName(item),
+                          action: inactive(type, item) ? 'delete' : 'revoke'
+                        });
                       }}
                     >
-                      {t(inactive(type, item) ? 'mcp.inactive' : 'mcp.revoke')}
+                      {t(inactive(type, item) ? 'common.delete' : 'mcp.revoke')}
                     </Button>
                   </Stack>
                 ))}
@@ -302,6 +327,7 @@ export default function MCPManagement() {
                   type="url"
                   required
                   value={form.redirectUri}
+                  helperText={t('mcp.redirectUriHelp')}
                   onChange={(event) => setForm({ ...form, redirectUri: event.target.value })}
                 />
               )}
@@ -324,15 +350,12 @@ export default function MCPManagement() {
                   />
                 </>
               )}
-              {dialog === 'keys' && (
-                <MCPKeyPermissions
+              {dialog && (
+                <MCPPermissionPresetFields
                   modules={modules}
                   value={form.permissions}
                   onChange={(permissions) => setForm({ ...form, permissions })}
                 />
-              )}
-              {dialog === 'clients' && (
-                <MCPPermissions modules={modules} value={form.permissions} onChange={(permissions) => setForm({ ...form, permissions })} />
               )}
             </Stack>
           </DialogContent>
@@ -383,18 +406,22 @@ export default function MCPManagement() {
         </DialogActions>
       </Dialog>
 
-      <Dialog open={Boolean(revoking)} onClose={() => !pending && setRevoking(null)}>
-        <DialogTitle>{t('mcp.revoke')}</DialogTitle>
+      <Dialog open={Boolean(credentialAction)} onClose={() => !pending && setCredentialAction(null)}>
+        <DialogTitle>{actionLabel}</DialogTitle>
         <DialogContent>
           {formError && <Alert severity="error">{error}</Alert>}
-          <Typography>{t('mcp.confirmRevoke')}</Typography>
+          <Typography>
+            {deleting
+              ? t(credentialAction.type === 'clients' ? 'mcp.confirmDeleteClient' : 'mcp.confirmDelete', { name: credentialAction.name })
+              : t('mcp.confirmRevoke')}
+          </Typography>
         </DialogContent>
         <DialogActions>
-          <Button disabled={pending} onClick={() => setRevoking(null)}>
+          <Button disabled={pending} onClick={() => setCredentialAction(null)}>
             {t('common.cancel')}
           </Button>
-          <Button color="error" disabled={pending} onClick={revoke}>
-            {t('mcp.revoke')}
+          <Button color="error" disabled={pending} onClick={confirmCredentialAction}>
+            {actionLabel}
           </Button>
         </DialogActions>
       </Dialog>

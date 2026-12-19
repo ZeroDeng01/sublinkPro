@@ -97,8 +97,41 @@ func (s MCPOAuthStore) RevokeClient(id string, now time.Time) error {
 	})
 }
 
+func (s MCPOAuthStore) DeleteRevokedClient(id string) error {
+	return s.Transaction(func(tx MCPOAuthStore) error {
+		if err := tx.LockClient(id); err != nil {
+			return err
+		}
+		client, err := tx.Client(id)
+		if err != nil {
+			return err
+		}
+		if client.RevokedAt == nil {
+			return ErrMCPRecordActive
+		}
+		for _, related := range []any{&MCPOAuthToken{}, &MCPConsent{}, &MCPOAuthGrant{}} {
+			if err := tx.db.Where("client_id = ?", id).Delete(related).Error; err != nil {
+				return err
+			}
+		}
+		return tx.db.Delete(&client).Error
+	})
+}
+
 func (s MCPOAuthStore) CreateConsent(consent *MCPConsent) error {
-	return s.db.Create(consent).Error
+	return s.Transaction(func(tx MCPOAuthStore) error {
+		if err := tx.LockClient(consent.ClientID); err != nil {
+			return err
+		}
+		client, err := tx.Client(consent.ClientID)
+		if err != nil {
+			return err
+		}
+		if client.RevokedAt != nil {
+			return gorm.ErrRecordNotFound
+		}
+		return tx.db.Create(consent).Error
+	})
 }
 
 func (s MCPOAuthStore) Consent(id string) (MCPConsent, error) {
@@ -150,6 +183,30 @@ func (s MCPOAuthStore) RevokeGrant(id string, userID int, now time.Time) error {
 		query = query.Where("user_id = ?", userID)
 	}
 	return query.Update("revoked_at", now).Error
+}
+
+func (grant MCPOAuthGrant) Active(now time.Time, epoch, credentialSign string) bool {
+	return grant.RevokedAt == nil && grant.ExpiresAt.After(now) && grant.Epoch == epoch && grant.CredentialSign == credentialSign
+}
+
+func (s MCPOAuthStore) DeleteInactiveGrant(id string, userID int, now time.Time, epoch, credentialSign string) error {
+	return s.Transaction(func(tx MCPOAuthStore) error {
+		var grant MCPOAuthGrant
+		if err := tx.db.Take(&grant, "id = ? AND user_id = ?", id, userID).Error; err != nil {
+			return err
+		}
+		if grant.Active(now, epoch, credentialSign) {
+			return ErrMCPRecordActive
+		}
+		// A token exchange takes the same lock before reading the grant.
+		if err := tx.LockClient(grant.ClientID); err != nil {
+			return err
+		}
+		if err := tx.db.Where("grant_id = ?", id).Delete(&MCPOAuthToken{}).Error; err != nil {
+			return err
+		}
+		return tx.db.Delete(&grant).Error
+	})
 }
 
 func (s MCPOAuthStore) User(id int) (User, error) {

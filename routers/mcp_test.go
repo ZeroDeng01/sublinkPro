@@ -630,4 +630,11 @@ func TestMCPDemoModeRestrictions(t *testing.T) {
 	if !bytes.Contains(res.Body.Bytes(), []byte("演示模式")) {
 		t.Fatalf("demo-mode restriction failed for Web management: %d", res.Code)
 	}
+	for _, collection := range []string{"keys", "oauth-clients", "grants"} {
+		res := mcpRequest(t, router, http.MethodDelete, "/api/v1/mcp/"+collection+"/"+id+"/record", "",
+			map[string]string{"Authorization": "Bearer " + webToken})
+		if !bytes.Contains(res.Body.Bytes(), []byte("演示模式")) {
+			t.Fatalf("demo-mode restriction failed for deleting %s records: %d", collection, res.Code)
+		}
+	}
 }

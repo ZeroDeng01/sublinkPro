@@ -67,8 +67,17 @@ func (m *MCP) RevokeOAuthClient(c *gin.Context) {
 	utils.Ok(c)
 }
 
+func (m *MCP) DeleteOAuthClientRecord(c *gin.Context) {
+	id := c.Param("id")
+	if !mcpID(c, id) {
+		return
+	}
+	mcpDeleteResult(c, models.OpenMCPOAuth(c.Request.Context()).DeleteRevokedClient(id))
+}
+
 func (m *MCP) ListGrants(c *gin.Context) {
-	items, err := models.OpenMCPOAuth(c.Request.Context()).Grants(mcpAdmin(c).ID)
+	user := mcpAdmin(c)
+	items, err := models.OpenMCPOAuth(c.Request.Context()).Grants(user.ID)
 	if err != nil {
 		mcpUnavailable(c)
 		return
@@ -78,14 +87,14 @@ func (m *MCP) ListGrants(c *gin.Context) {
 		mcpUnavailable(c)
 		return
 	}
+	now := time.Now().UTC()
+	sign := models.GenerateCredentialSign(user.Username, user.Password)
 	grants := make([]gin.H, 0, len(items))
 	for _, grant := range items {
 		grants = append(grants, gin.H{
 			"id": grant.ID, "clientId": grant.ClientID, "permissions": grant.Permissions,
 			"createdAt": grant.CreatedAt, "expiresAt": grant.ExpiresAt,
-			"active": grant.RevokedAt == nil && grant.ExpiresAt.After(time.Now()) &&
-				grant.Epoch == settings.Epoch &&
-				grant.CredentialSign == models.GenerateCredentialSign(mcpAdmin(c).Username, mcpAdmin(c).Password),
+			"active": grant.Active(now, settings.Epoch, sign),
 		})
 	}
 	utils.OkWithData(c, grants)
@@ -101,6 +110,21 @@ func (m *MCP) RevokeGrant(c *gin.Context) {
 		return
 	}
 	utils.Ok(c)
+}
+
+func (m *MCP) DeleteGrantRecord(c *gin.Context) {
+	id := c.Param("id")
+	if !mcpID(c, id) {
+		return
+	}
+	settings, err := mcpservice.GetSettings()
+	if err != nil {
+		mcpUnavailable(c)
+		return
+	}
+	user := mcpAdmin(c)
+	sign := models.GenerateCredentialSign(user.Username, user.Password)
+	mcpDeleteResult(c, models.OpenMCPOAuth(c.Request.Context()).DeleteInactiveGrant(id, user.ID, time.Now().UTC(), settings.Epoch, sign))
 }
 
 func (m *MCP) GetConsent(c *gin.Context) {

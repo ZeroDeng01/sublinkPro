@@ -2,17 +2,21 @@
 
 # 使用 MCP 连接 AI 客户端
 
-以管理员身份打开 **API 密钥 → MCP**，填写客户端能访问的地址，启用 MCP 并保存。只填写协议、主机和可选端口。服务通过 `/api/mcp` 提供 Streamable HTTP。
+以管理员身份打开 **外部接入 → MCP**，填写客户端能访问的地址，启用 MCP 并保存。只填写协议、主机和可选端口。服务通过 `/api/mcp` 提供 Streamable HTTP。
 
 - **本机**可填写 `http://localhost:3000` 或 `http://127.0.0.1:8000`，端口以实际入口为准。
 - **局域网**可填写设备的私有 IP，例如 `http://192.168.1.20:8000`。HTTP 支持回环、IPv4 私有地址和 IPv6 ULA 地址。本机和局域网的 HTTP 客户端使用 MCP 密钥。内网 HTTP 反代需保留原始 `Host` 和端口，并传递真实客户端 IP。用域名接入时请配置 HTTPS。
 - **公网和 OAuth** 入口使用 HTTPS，例如 `https://sublink.example.com`。HTTPS 反向代理需要保留请求的 `Host`，设置 `X-Forwarded-Proto: https` 并传递真实客户端 IP。将代理地址加入 [可信反向代理配置](../configuration.zh-CN.md#反向代理与真实-ip)，并转发 `/api/mcp`、`/api/mcp/oauth/*`、两个 `/.well-known/oauth-*` 发现路径及 Web 同意页面。
 
+**MCP 限流**按每把密钥或每项 OAuth 授权分别计数。默认全部请求每秒 30 次、突发 120 次，工具调用每秒 5 次、突发 30 次。调用工具时同时受两组额度约束。调整后保存即可生效。认证失败和 OAuth 端点使用独立的固定额度。
+
 ## 选择权限
+
+撤销密钥、客户端或授权后，客户端即失去访问权限。记录失效后可点击 **删除**。删除已撤销的 OAuth 客户端会同时清理其授权及待确认请求。
 
 每个 MCP 密钥和 OAuth 授权都可独立配置模块权限。**无权限**会隐藏该模块工具并拒绝直接调用。**只读**允许查询。**读写**允许查询和该模块支持的更改。例如，可给 AI 开放节点和订阅读写，同时将系统设置设为只读。
 
-创建密钥时默认选中 **常规模块只读**。选 **常规模块读写** 可一次开启支持写入的模块，展开 **查看或调整权限** 可逐项修改。切回预设会重新应用该预设。敏感导出、远程备份传输和数据恢复需要在明细中单独授权。
+创建密钥和注册 OAuth 客户端时都默认选中 **常规模块只读**。选 **常规模块读写** 可一次开启支持写入的模块，展开 **查看或调整权限** 可逐项修改。切回预设会重新应用该预设。敏感导出、远程备份传输和数据恢复需要在明细中单独授权。
 
 | 模块 | 读操作 | 写操作 |
 | --- | --- | --- |
@@ -70,10 +74,32 @@ Claude Code 的 `.mcp.json`
 
 [Codex MCP 配置](https://learn.chatgpt.com/docs/extend/mcp?surface=cli) · [Claude Code MCP 配置](https://code.claude.com/docs/en/mcp)
 
+## GoLand 和 JetBrains AI Assistant
+
+在 GoLand 的 **设置 → 工具 → AI Assistant → Model Context Protocol (MCP)** 中新增 **HTTP** 服务器。点击 SublinkPro 的 **通用配置**，复制 Streamable HTTP 的 JSON，将 `YOUR_MCP_KEY` 换成新建的 MCP 密钥。若使用下方示例，还需将 `url` 改成实际 MCP 接入地址。
+
+```json
+{
+  "mcpServers": {
+    "sublinkpro": {
+      "type": "streamable-http",
+      "url": "https://sublink.example.com/api/mcp",
+      "headers": { "Authorization": "Bearer YOUR_MCP_KEY" }
+    }
+  }
+}
+```
+
+未带密钥的请求会收到 HTTP 401。GoLand 收到 429 时，查看响应的 `Retry-After` 和 `X-Sublink-MCP-Rate-Limit`。支持该响应头的版本会用 `authentication` 标记认证失败限流，用 `transport` 标记请求限流。遇到认证限流时检查密钥。在新版仍收到没有该响应头的 429 时检查反向代理的限流规则。GoLand 自身连接 MCP 地址需要代理时，在 **设置 → 外观与行为 → 系统设置 → HTTP 代理** 中配置。
+
+[JetBrains Streamable HTTP 示例](https://www.jetbrains.com/help/ai-assistant/codex-agent.html) · [GoLand HTTP 代理](https://www.jetbrains.com/help/go/settings-http-proxy.html)
+
 ## ChatGPT OAuth
 
-在具备自定义 MCP 连接权限的工作区选择 OAuth 和动态工具发现。复制 ChatGPT 提供的回调地址，在 **API 密钥 → MCP → OAuth 客户端**中注册。选择模块权限上限，再把生成的客户端 ID 和密钥填入 ChatGPT。连接时登录 SublinkPro 并选择要授予的权限。同意页默认选择各模块的只读权限，可在客户端上限内明确授权写入。
+在具备自定义 MCP 连接权限的工作区选择 OAuth 和动态工具发现。复制 ChatGPT 提供的回调地址，在 **外部接入 → MCP → OAuth 客户端**中注册。选择模块权限上限，再把生成的客户端 ID 和密钥填入 ChatGPT。连接时登录 SublinkPro 并选择要授予的权限。同意页默认选择各模块的只读权限，可在客户端上限内明确授权写入。
 
 SublinkPro 使用授权码、S256 PKCE 和 `client_secret_basic`。访问令牌 15 分钟后到期，授权最长 30 天。修改对外地址会撤销已有 OAuth 授权。可从 MCP 页面撤销密钥、授权或客户端。整库替换会废止 MCP 密钥和授权状态，并保留目标实例的 MCP 设置及 OAuth 客户端。
+
+OAuth 同意后的回调由浏览器打开。若浏览器无法访问回调域名，在浏览器或系统代理中配置访问，并保留 OAuth 客户端提供的精确回调地址。换取令牌的请求由 OAuth 客户端发送，该客户端也需要能访问 SublinkPro 的 HTTPS 地址。 [OAuth 授权码流程](https://www.rfc-editor.org/rfc/rfc6749#section-4.1)
 
 [ChatGPT 自定义 MCP 指南](https://developers.openai.com/api/docs/guides/custom-mcp-server)

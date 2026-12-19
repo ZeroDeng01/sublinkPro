@@ -8,9 +8,92 @@ import (
 	"testing"
 
 	"sublink/config"
+	"sublink/models"
 )
 
 const transportInitialize = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}`
+
+func TestMCPAuthenticationChallengeAvailableDuringDiscovery(t *testing.T) {
+	router, _, webToken := setupMCP(t)
+	enableMCP(t, router, webToken, testOrigin)
+	_, key := createMCPKey(t, router, webToken, map[string]string{"profile": "read"})
+	const endpoint = testOrigin + "/api/mcp"
+	const source = "198.51.100.7:41400"
+	for range 35 {
+		response := mcpTransportRequest(t, router, http.MethodPost, endpoint, source, nil)
+		if response.Code != http.StatusUnauthorized || !strings.Contains(response.Header().Get("WWW-Authenticate"), "resource_metadata") {
+			t.Fatalf("discovery returned HTTP %d, want 401 with a discovery challenge", response.Code)
+		}
+	}
+	response := mcpTransportRequest(t, router, http.MethodPost, endpoint, source, map[string]string{"Authorization": "Bearer " + key})
+	if response.Code != http.StatusOK {
+		t.Fatalf("authenticated initialization returned HTTP %d, want 200", response.Code)
+	}
+	// Invalid credentials still consume the authentication quota.
+	bad := map[string]string{"Authorization": "Bearer slm_invalid"}
+	for range 35 {
+		response = mcpTransportRequest(t, router, http.MethodPost, endpoint, source, bad)
+		if response.Code == http.StatusTooManyRequests {
+			if response.Header().Get("X-Sublink-MCP-Rate-Limit") != "authentication" || response.Header().Get("Retry-After") == "" {
+				t.Fatal("authentication limit must provide its source and retry interval")
+			}
+			return
+		}
+		if response.Code != http.StatusUnauthorized {
+			t.Fatalf("invalid credential returned unexpected HTTP %d", response.Code)
+		}
+	}
+	t.Fatal("invalid credential attempts were never rate-limited")
+}
+
+func TestMCPConfigurableRateLimits(t *testing.T) {
+	router, _, webToken := setupMCP(t)
+	enableMCP(t, router, webToken, testOrigin)
+	webAuth := map[string]string{"Authorization": "Bearer " + webToken}
+	const settingsPath = "/api/v1/mcp/settings"
+	initial := mcpRequest(t, router, http.MethodGet, settingsPath, "", webAuth)
+	if initial.Code != http.StatusOK || !bytes.Contains(initial.Body.Bytes(), []byte(`"transport":{"perSecond":30,"burst":120}`)) {
+		t.Fatal("MCP settings did not include the default request limits")
+	}
+	epoch, err := models.GetSetting(models.MCPOAuthEpochSetting)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, key := createMCPKey(t, router, webToken, map[string]string{"profile": "read"})
+	auth := map[string]string{"Authorization": "Bearer " + key}
+	const endpoint = testOrigin + "/api/mcp"
+	const source = "198.51.100.7:41400"
+	if res := mcpTransportRequest(t, router, http.MethodPost, endpoint, source, auth); res.Code != http.StatusOK {
+		t.Fatalf("initial MCP request returned %d", res.Code)
+	}
+	const updated = `{"enabled":true,"publicOrigin":"` + testOrigin + `","rateLimits":{"transport":{"perSecond":1,"burst":2},"tools":{"perSecond":2,"burst":4}}}`
+	if res := mcpRequest(t, router, http.MethodPut, settingsPath, updated, webAuth); res.Code != http.StatusOK {
+		t.Fatalf("saving MCP request limits returned %d: %s", res.Code, res.Body)
+	}
+	if got, err := models.GetSetting(models.MCPOAuthEpochSetting); err != nil || got != epoch {
+		t.Fatalf("saving rates changed the OAuth epoch: %v", err)
+	}
+	invalid := strings.Replace(updated, `"burst":4`, `"burst":241`, 1)
+	if res := mcpRequest(t, router, http.MethodPut, settingsPath, invalid, webAuth); res.Code != http.StatusBadRequest || !bytes.Contains(res.Body.Bytes(), []byte("mcp.errors.rateLimits")) {
+		t.Fatalf("invalid request limits did not return a validation error: %d %s", res.Code, res.Body)
+	}
+	enableMCP(t, router, webToken, testOrigin)
+	saved := mcpRequest(t, router, http.MethodGet, settingsPath, "", webAuth)
+	if !bytes.Contains(saved.Body.Bytes(), []byte(`"rateLimits":{"transport":{"perSecond":1,"burst":2},"tools":{"perSecond":2,"burst":4}}`)) {
+		t.Fatalf("invalid or legacy settings update replaced saved limits: %s", saved.Body)
+	}
+	for range 6 {
+		response := mcpTransportRequest(t, router, http.MethodPost, endpoint, source, auth)
+		if response.Code == http.StatusTooManyRequests && response.Header().Get("X-Sublink-MCP-Rate-Limit") == "transport" {
+			return
+		}
+		if response.Code != http.StatusOK {
+			t.Fatalf("MCP initialize with custom limits returned %d", response.Code)
+		}
+	}
+	t.Fatal("the already active credential did not pick up the newly saved transport limit")
+}
 
 func TestMCPLocalHTTP(t *testing.T) {
 	router, _, webToken := setupMCP(t)

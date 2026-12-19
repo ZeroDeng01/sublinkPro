@@ -1032,17 +1032,26 @@ Database migration and WebDAV restoration import bound and revoked devices toget
 
 MCP clients send Streamable HTTP requests to `POST /api/mcp` with an MCP key in `Authorization: Bearer` or `X-API-Key`, or an OAuth access token in `Authorization: Bearer` over HTTPS. Each request accepts one authentication source. A matching localhost or private-IP HTTP endpoint accepts keys from local sources. Missing, invalid and expired credentials get HTTP 401. The HTTPS challenge includes protected resource metadata for OAuth. `tools/list` shows permitted tools and `tools/call` checks the same module and access level.
 
+The tool call quota returns a structured `RATE_LIMITED` tool result. Initialization and tool discovery use the transport budget. An HTTP 429 from SublinkPro includes `Retry-After` and `X-Sublink-MCP-Rate-Limit` with the value `authentication`, `transport`, or `oauth`.
+
 Administrator Web management uses `/api/v1/mcp`. Send the Web session in the Authorization header.
 
 | Method and path below `/api/v1/mcp` | Contract |
 | --- | --- |
 | GET `/settings` | Read `settings` and `modules`. A module has `name` and `write` fields. `explicit: true` indicates opt-in modules such as sensitive exports, backup transfer and recovery. |
-| PUT `/settings` | Save `{"enabled":true,"publicOrigin":"https://sublink.example.com"}` or a local address such as `http://localhost:3000`. Invalid addresses return HTTP 400 with `mcp.errors.origin` or `mcp.errors.httpsRequired`. |
+| PUT `/settings` | Save `enabled` and `publicOrigin`, optionally with `rateLimits`. An omitted `rateLimits` retains the saved limits. Invalid addresses return HTTP 400 with `mcp.errors.origin` or `mcp.errors.httpsRequired`. |
 | GET / POST `/keys` | List your keys or create one with `name`, `permissions` and either RFC 3339 `expiresAt` or `permanent: true`. Omit both for the 90-day default. The creation response includes the one-time `token`. Permanent keys have `expiresAt: null` and remain revocable. |
 | DELETE `/keys/:id` | Revoke your key |
+| DELETE `/keys/:id/record` | Permanently delete your revoked or expired key |
 | GET / POST `/oauth-clients` | List clients or register one with `name`, `redirectUri` and maximum `permissions`. The creation response includes its one-time `secret`. |
 | DELETE `/oauth-clients/:id` | Revoke the client and its grants |
+| DELETE `/oauth-clients/:id/record` | Permanently delete a revoked client and its grants, tokens and pending authorizations |
 | GET `/grants`, DELETE `/grants/:id` | List or revoke your OAuth grants |
+| DELETE `/grants/:id/record` | Permanently delete your inactive grant and its tokens |
 | GET / POST `/consents/:id` | Bind and read an authorization request, or reply with `approve` and `permissions`. A successful decision returns `redirectUrl`. |
+
+The `rateLimits` object contains `transport` and `tools`, each with integer `perSecond` and `burst` fields. The defaults are `{"transport":{"perSecond":30,"burst":120},"tools":{"perSecond":5,"burst":30}}`. Transport allows up to 120 per second with a burst of 480. Tools allow up to 60 per second with a burst of 240. Each field has a minimum of 1. Invalid limits return HTTP 400 with `mcp.errors.rateLimits`.
+
+Deleting an active record returns HTTP 409 with `mcp.errors.recordActive`. Missing records return HTTP 404 with `mcp.errors.recordMissing`.
 
 For example, `{"nodes":"write","subscriptions":"read"}` grants node reads and writes, plus subscription reads. Omitted modules grant no access. See the [MCP connection guide](https://github.com/ZeroDeng01/sublinkPro/blob/dev/docs/user/features/mcp.md) for OAuth discovery and client configuration.

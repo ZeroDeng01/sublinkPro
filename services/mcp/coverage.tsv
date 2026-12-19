@@ -80,12 +80,15 @@ GET	/api/v1/mcp/consents/:id	(*MCP).GetConsent-fm	services/mcp	web	/accesskey/mc
 POST	/api/v1/mcp/consents/:id	(*MCP).DecideConsent-fm	services/mcp	web	/accesskey/mcp/consent	administrator session	TestMCPOAuthFlow
 GET	/api/v1/mcp/grants	(*MCP).ListGrants-fm	services/mcp	web	/accesskey?tab=mcp	administrator session	TestMCPOAuthFlow
 DELETE	/api/v1/mcp/grants/:id	(*MCP).RevokeGrant-fm	services/mcp	web	/accesskey?tab=mcp	administrator session	TestMCPOAuthFlow
+DELETE	/api/v1/mcp/grants/:id/record	(*MCP).DeleteGrantRecord-fm	services/mcp	web	/accesskey?tab=mcp	administrator session	TestMCPDeleteInactiveRecords
 GET	/api/v1/mcp/keys	(*MCP).ListKeys-fm	services/mcp	web	/accesskey?tab=mcp	administrator session	TestMCPOAuthFlow
 POST	/api/v1/mcp/keys	(*MCP).CreateKey-fm	services/mcp	web	/accesskey?tab=mcp	administrator session	TestMCPOAuthFlow
 DELETE	/api/v1/mcp/keys/:id	(*MCP).RevokeKey-fm	services/mcp	web	/accesskey?tab=mcp	administrator session	TestMCPOAuthFlow
+DELETE	/api/v1/mcp/keys/:id/record	(*MCP).DeleteKeyRecord-fm	services/mcp	web	/accesskey?tab=mcp	administrator session	TestMCPDeleteInactiveRecords
 GET	/api/v1/mcp/oauth-clients	(*MCP).ListOAuthClients-fm	services/mcp	web	/accesskey?tab=mcp	administrator session	TestMCPOAuthFlow
 POST	/api/v1/mcp/oauth-clients	(*MCP).CreateOAuthClient-fm	services/mcp	web	/accesskey?tab=mcp	administrator session	TestMCPOAuthFlow
 DELETE	/api/v1/mcp/oauth-clients/:id	(*MCP).RevokeOAuthClient-fm	services/mcp	web	/accesskey?tab=mcp	administrator session	TestMCPOAuthFlow
+DELETE	/api/v1/mcp/oauth-clients/:id/record	(*MCP).DeleteOAuthClientRecord-fm	services/mcp	web	/accesskey?tab=mcp	administrator session	TestMCPDeleteInactiveRecords
 GET	/api/v1/mcp/settings	(*MCP).GetSettings-fm	services/mcp	web	/accesskey?tab=mcp	administrator session	TestMCPOAuthFlow
 PUT	/api/v1/mcp/settings	(*MCP).PutSettings-fm	services/mcp	web	/accesskey?tab=mcp	administrator session	TestMCPOAuthFlow
 GET	/api/v1/node-check/jobs	ListNodeCheckJobs	node-check	tool	node_check_jobs_list	node_checks:read	TestMCPAdministrationTools

@@ -5,9 +5,9 @@ import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import MCPPermissions from './MCPPermissions';
-import { keyPermissionPreset } from './mcpPermissionPresets';
+import { permissionPreset } from './mcpPermissionPresets';
 
-export default function MCPKeyPermissions({ modules, value, onChange }) {
+export default function MCPPermissionPresetFields({ modules, value, onChange }) {
   const { t } = useTranslation();
   const [preset, setPreset] = useState('read');
   const [expanded, setExpanded] = useState(false);
@@ -16,7 +16,7 @@ export default function MCPKeyPermissions({ modules, value, onChange }) {
     const next = event.target.value;
     setPreset(next);
     setExpanded(next === 'custom');
-    if (next !== 'custom') onChange(keyPermissionPreset(modules, next));
+    if (next !== 'custom') onChange(permissionPreset(modules, next));
   };
 
   return (
@@ -55,7 +55,7 @@ export default function MCPKeyPermissions({ modules, value, onChange }) {
   );
 }
 
-MCPKeyPermissions.propTypes = {
+MCPPermissionPresetFields.propTypes = {
   modules: PropTypes.arrayOf(
     PropTypes.shape({ name: PropTypes.string.isRequired, write: PropTypes.bool.isRequired, explicit: PropTypes.bool })
   ).isRequired,

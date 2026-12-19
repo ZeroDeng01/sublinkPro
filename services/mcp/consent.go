@@ -34,8 +34,8 @@ func (s *Server) Authorize(w http.ResponseWriter, r *http.Request, source string
 	if !ok {
 		return
 	}
-	if !s.oauthLimit.allow(source) {
-		retryLater(w)
+	if !s.oauthLimit.allow(source, authenticationBudget) {
+		retryLater(w, "oauth")
 		return
 	}
 	if len(r.URL.RawQuery) > oauthBodyLimit {
