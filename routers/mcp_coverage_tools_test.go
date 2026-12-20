@@ -22,7 +22,7 @@ func TestMCPExpandedCoverage(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, initCache := range []func() error{
-		models.InitAirportCache, models.InitCountryRuleCache, models.InitChainRuleCache, models.InitSubLogsCache,
+		models.InitAirportCache, models.InitCountryRuleCache, models.InitChainRuleCache,
 	} {
 		if err := initCache(); err != nil {
 			t.Fatal(err)
@@ -127,7 +127,7 @@ func TestMCPExpandedCoverage(t *testing.T) {
 	id := shares.Items[0].ID
 	call("shares_update_batch", map[string]any{"items": []any{map[string]any{"id": id, "enabled": false}}})
 	log := models.SubLogs{ShareID: id, IP: "198.51.100.25", Addr: "JP", Count: 4}
-	if err := log.Add(); err != nil {
+	if err := database.DB.Create(&log).Error; err != nil {
 		t.Fatal(err)
 	}
 	result = call("shares_access_logs", map[string]any{"shareId": id})

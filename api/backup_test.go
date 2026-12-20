@@ -40,9 +40,6 @@ func setupBackupAPITestDB(t *testing.T) {
 	if err := models.InitSettingCache(); err != nil {
 		t.Fatal(err)
 	}
-	if err := models.InitTaskCache(); err != nil {
-		t.Fatal(err)
-	}
 	t.Cleanup(func() {
 		database.DB = oldDB
 		database.Dialect = oldDialect
@@ -50,7 +47,6 @@ func setupBackupAPITestDB(t *testing.T) {
 		if oldDB != nil {
 			_ = models.InitUserCache()
 			_ = models.InitSettingCache()
-			_ = models.InitTaskCache()
 		}
 		testutil.CloseDB(t, db)
 	})

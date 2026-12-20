@@ -118,34 +118,41 @@ func SubGet(c *gin.Context) {
 		}
 	}
 
-	// 如果提供了分页参数，返回分页响应
+	subs, total, err := Sub.ListPaginated(page, pageSize)
+	if err == nil && c.Query("includeLogs") != "false" && !models.IsDemoMode() {
+		err = models.LoadSubscriptionAccessLogs(c.Request.Context(), subs)
+	}
+	if err != nil {
+		utils.FailWithMsg(c, "获取订阅列表失败")
+		return
+	}
 	if page > 0 && pageSize > 0 {
-		subs, total, err := Sub.ListPaginated(page, pageSize)
-		if err != nil {
-			utils.FailWithMsg(c, "获取订阅列表失败")
-			return
-		}
-		totalPages := 0
-		if pageSize > 0 {
-			totalPages = int((total + int64(pageSize) - 1) / int64(pageSize))
-		}
 		utils.OkDetailed(c, "获取成功", gin.H{
 			"items":      subs,
 			"total":      total,
 			"page":       page,
 			"pageSize":   pageSize,
-			"totalPages": totalPages,
+			"totalPages": (total + int64(pageSize) - 1) / int64(pageSize),
 		})
 		return
 	}
+	utils.OkDetailed(c, "node get", subs)
+}
 
-	// 不带分页参数，返回全部（向后兼容）
-	Subs, err := Sub.List()
-	if err != nil {
-		utils.FailWithMsg(c, "node list error")
+func SubAccessLogs(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil || id <= 0 {
+		utils.FailWithCodeI18n(c, http.StatusBadRequest, "无效的订阅ID", "subscriptions.accessLogs.invalidSubscription", nil)
 		return
 	}
-	utils.OkDetailed(c, "node get", Subs)
+	c.Header("Cache-Control", "private, no-store")
+	logs, err := models.GetSubscriptionAccessLogs(c.Request.Context(), id)
+	if err != nil {
+		utils.Error("查询订阅访问日志失败: %v", err)
+		utils.FailWithCodeI18n(c, http.StatusInternalServerError, "获取订阅访问日志失败", "subscriptions.accessLogs.loadFailed", nil)
+		return
+	}
+	utils.OkDetailed(c, "获取成功", logs)
 }
 
 func validateSubscriptionNodeNameRule(c *gin.Context, rule string) bool {

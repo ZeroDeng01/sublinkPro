@@ -28,7 +28,7 @@ func TestDemoModeRouteRestrictions(t *testing.T) {
 		{name: "backup", register: Backup, restrictAll: true},
 		{name: "nodes", register: Nodes, restrictedReads: []string{"/api/v1/nodes/ip-info"}},
 		{name: "node checks", register: NodeCheck},
-		{name: "subscriptions", register: Subcription, allowedWrites: []string{"/api/v1/subcription/preview"}},
+		{name: "subscriptions", register: Subcription, restrictedReads: []string{"/api/v1/subcription/:id/access-logs"}, allowedWrites: []string{"/api/v1/subcription/preview"}},
 		{
 			name: "country rules", register: CountryRule,
 			allowedWrites: []string{"/api/v1/country-rules/test", "/api/v1/country-rules/batch-test"},

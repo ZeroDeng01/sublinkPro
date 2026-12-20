@@ -94,12 +94,6 @@ func resetSubcriptionCacheForTest() {
 	subcriptionCache.AddIndex("name", func(s Subcription) string { return s.Name })
 }
 
-func resetSubLogsCacheForTest() {
-	subLogsCache = cache.NewMapCache(func(sl SubLogs) int { return sl.ID })
-	subLogsCache.AddIndex("subcriptionID", func(sl SubLogs) string { return strconv.Itoa(sl.SubcriptionID) })
-	subLogsCache.AddIndex("shareID", func(sl SubLogs) string { return strconv.Itoa(sl.ShareID) })
-}
-
 func resetChainRuleCacheForTest() {
 	chainRuleCache = cache.NewMapCache(func(r SubscriptionChainRule) int { return r.ID })
 	chainRuleCache.AddIndex("subscriptionId", func(r SubscriptionChainRule) string { return strconv.Itoa(r.SubscriptionID) })
@@ -114,7 +108,6 @@ func setupSubcriptionCopyTestDB(t *testing.T) {
 	oldNodeCache := nodeCache
 	oldAirportCache := airportCache
 	oldSubcriptionCache := subcriptionCache
-	oldSubLogsCache := subLogsCache
 	oldSubscriptionShareCache := subscriptionShareCache
 	oldChainRuleCache := chainRuleCache
 
@@ -148,7 +141,6 @@ func setupSubcriptionCopyTestDB(t *testing.T) {
 	resetNodeCacheForTest()
 	resetAirportCacheForTest()
 	resetSubcriptionCacheForTest()
-	resetSubLogsCacheForTest()
 	resetSubscriptionShareCacheForTest()
 	resetChainRuleCacheForTest()
 
@@ -159,7 +151,6 @@ func setupSubcriptionCopyTestDB(t *testing.T) {
 		nodeCache = oldNodeCache
 		airportCache = oldAirportCache
 		subcriptionCache = oldSubcriptionCache
-		subLogsCache = oldSubLogsCache
 		subscriptionShareCache = oldSubscriptionShareCache
 		chainRuleCache = oldChainRuleCache
 		testutil.CloseDB(t, db)
@@ -448,12 +439,12 @@ func TestSubcriptionDeleteCleansSubLogs(t *testing.T) {
 		t.Fatalf("add subscription: %v", err)
 	}
 	for _, ip := range []string{"192.0.2.1", "192.0.2.2"} {
-		if err := (&SubLogs{IP: ip, SubcriptionID: sub.ID}).Add(); err != nil {
+		if err := database.DB.Create(&SubLogs{IP: ip, SubcriptionID: sub.ID}).Error; err != nil {
 			t.Fatalf("add subscription log %q: %v", ip, err)
 		}
 	}
-	if count := len(GetSubLogsBySubcriptionID(sub.ID)); count != 2 {
-		t.Fatalf("cached subscription log count = %d, want 2", count)
+	if logs, err := GetSubscriptionAccessLogs(t.Context(), sub.ID); err != nil || len(logs) != 2 {
+		t.Fatalf("subscription logs before deletion = %v, %v", logs, err)
 	}
 	share := &SubscriptionShare{
 		SubscriptionID: sub.ID,
@@ -494,9 +485,6 @@ func TestSubcriptionDeleteCleansSubLogs(t *testing.T) {
 	}
 	if subLogCount != 0 {
 		t.Fatalf("subscription log count = %d, want 0", subLogCount)
-	}
-	if count := len(GetSubLogsBySubcriptionID(sub.ID)); count != 0 {
-		t.Fatalf("cached subscription log count = %d, want 0", count)
 	}
 
 	var subscriptionShareCount int64

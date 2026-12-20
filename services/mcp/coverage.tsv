@@ -213,6 +213,7 @@ GET	/api/v1/shares/logs	ShareLogs	shares	partial	shares_access_logs	sharing:read
 POST	/api/v1/shares/refresh	ShareRefreshToken	shares	partial	shares_rotate_token	sharing:write	TestMCPShareExportsAndPolicy
 POST	/api/v1/shares/update	ShareUpdate	shares	partial	shares_update	sharing:write	TestMCPShareExportsAndPolicy
 GET	/api/v1/skill/download	DownloadSkill.func1	skill	web	/system/settings	profile:read	TestMCPKeyAccess
+GET	/api/v1/subcription/:id/access-logs	SubAccessLogs	models.Subcription	web	/subscription/subs	subscriptions:read+sensitive_export:read	TestSubscriptionAccessLogsAreReadOnDemand
 GET	/api/v1/subcription/:id/chain-options	GetChainOptions	models.Subcription	partial	subscription_chains_options	subscriptions:read	TestMCPExpandedCoverage
 GET	/api/v1/subcription/:id/chain-rules	GetChainRules	models.Subcription	partial	subscription_chains_list	subscriptions:read	TestMCPExpandedCoverage
 POST	/api/v1/subcription/:id/chain-rules	CreateChainRule	models.Subcription	tool	subscription_chains_save	subscriptions:write	TestMCPExpandedCoverage

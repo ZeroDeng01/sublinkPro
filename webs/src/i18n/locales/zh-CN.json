@@ -3098,6 +3098,8 @@
     },
     "accessLogs": {
       "title": "访问记录",
+      "invalidSubscription": "无效的订阅 ID",
+      "loadFailed": "获取访问日志失败",
       "ip": "IP 地址",
       "region": "来源地区",
       "visits": "访问次数",

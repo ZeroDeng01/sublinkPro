@@ -40,33 +40,12 @@ func GetIp(c *gin.Context) {
 			shareID = sid
 		}
 
-		var iplog models.SubLogs
-		iplog.IP = ip
-
-		// 使用 FindByShare 精确查找
-		err = iplog.FindByShare(sub.ID, shareID)
-		// 如果没有找到记录
-		if err != nil {
-			iplog.Addr = addr
-			iplog.SubcriptionID = sub.ID
-			iplog.ShareID = shareID
-			iplog.Date = time.Now().Format("2006-01-02 15:04:05")
-			iplog.Count = 1
-			err = iplog.Add()
-			if err != nil {
-				utils.Error("Failed to add new IP log: %v", err)
-				return
-			}
-		} else {
-			// 更新访问次数
-			iplog.Count++
-			iplog.Addr = addr
-			iplog.Date = time.Now().Format("2006-01-02 15:04:05")
-			err = iplog.Update()
-			if err != nil {
-				utils.Error("更新IP日志失败: %s", err.Error())
-				return
-			}
+		log := models.SubLogs{
+			IP: ip, Addr: addr, SubcriptionID: sub.ID, ShareID: shareID,
+			Date: time.Now().Format("2006-01-02 15:04:05"),
+		}
+		if err := models.RecordSubLog(c.Request.Context(), log); err != nil {
+			utils.Error("写入订阅访问日志失败: %v", err)
 		}
 	}()
 

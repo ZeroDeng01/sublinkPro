@@ -14,6 +14,7 @@ func Subcription(r *gin.Engine) {
 		SubcriptionGroup.POST("/add", middlewares.DemoModeRestrict, api.SubAdd)
 		SubcriptionGroup.DELETE("/delete", middlewares.DemoModeRestrict, api.SubDel)
 		SubcriptionGroup.GET("/get", api.SubGet)
+		SubcriptionGroup.GET("/:id/access-logs", middlewares.DemoModeRestrict, api.SubAccessLogs)
 		SubcriptionGroup.POST("/update", middlewares.DemoModeRestrict, api.SubUpdate)
 		SubcriptionGroup.POST("/sort", middlewares.DemoModeRestrict, api.SubSort)
 		SubcriptionGroup.POST("/batch-sort", middlewares.DemoModeRestrict, api.SubBatchSort) // 批量排序接口

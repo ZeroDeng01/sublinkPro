@@ -27,14 +27,8 @@ func TestMigrationChecksOnlyActiveBackupTasks(t *testing.T) {
 		t.Fatal(err)
 	}
 	database.DB, database.IsInitialized = db, false
-	if err := models.InitTaskCache(); err != nil {
-		t.Fatal(err)
-	}
 	t.Cleanup(func() {
 		database.DB, database.IsInitialized = oldDB, oldInitialized
-		if oldDB != nil {
-			_ = models.InitTaskCache()
-		}
 		testutil.CloseDB(t, db)
 	})
 	tm := GetTaskManager()

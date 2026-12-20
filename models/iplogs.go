@@ -1,121 +1,86 @@
 package models
 
 import (
-	"strconv"
-	"sublink/cache"
+	"context"
+	"errors"
 	"sublink/database"
-	"sublink/utils"
+	"sync"
+
+	"gorm.io/gorm"
 )
 
 type SubLogs struct {
 	ID            int
-	IP            string
+	IP            string `gorm:"index:idx_sub_logs_subscription_ip,priority:2"`
 	Date          string
 	Addr          string
 	Count         int
-	SubcriptionID int
-	ShareID       int // 关联的分享ID，用于区分不同分享入口
+	SubcriptionID int `gorm:"index:idx_sub_logs_subscription_ip,priority:1"`
+	ShareID       int `gorm:"index:idx_sub_logs_share"` // 关联的分享ID，用于区分不同分享入口
 }
 
-// subLogsCache 使用新的泛型缓存
-var subLogsCache *cache.MapCache[int, SubLogs]
+// Serialize first visits within the server. Existing log counts are incremented
+// by the database so concurrent updates add to the same row.
+var subLogInsertMu sync.Mutex
 
-func init() {
-	subLogsCache = cache.NewMapCache(func(sl SubLogs) int { return sl.ID })
-	subLogsCache.AddIndex("subcriptionID", func(sl SubLogs) string { return strconv.Itoa(sl.SubcriptionID) })
-	subLogsCache.AddIndex("shareID", func(sl SubLogs) string { return strconv.Itoa(sl.ShareID) })
-}
-
-// InitSubLogsCache 初始化订阅日志缓存
-func InitSubLogsCache() error {
-	utils.Info("开始加载订阅日志到缓存")
-	var sublogs []SubLogs
-	if err := database.DB.Find(&sublogs).Error; err != nil {
+func RecordSubLog(ctx context.Context, log SubLogs) error {
+	db := database.DB.WithContext(ctx)
+	if err := incrementSubLog(db, log); !errors.Is(err, gorm.ErrRecordNotFound) {
 		return err
 	}
 
-	subLogsCache.LoadAll(sublogs)
-	utils.Info("订阅日志缓存初始化完成，共加载 %d 条记录", subLogsCache.Count())
-
-	cache.Manager.Register("sublogs", subLogsCache)
-	return nil
-}
-
-// Add 添加IP (Write-Through)
-func (iplog *SubLogs) Add() error {
-	err := database.DB.Create(iplog).Error
-	if err != nil {
+	subLogInsertMu.Lock()
+	defer subLogInsertMu.Unlock()
+	if err := incrementSubLog(db, log); !errors.Is(err, gorm.ErrRecordNotFound) {
 		return err
 	}
-	subLogsCache.Set(iplog.ID, *iplog)
-	return nil
+	log.Count = 1
+	return db.Create(&log).Error
 }
 
-// Find 查找IP
-func (iplog *SubLogs) Find(id int) error {
-	// 先从缓存查找
-	logs := subLogsCache.GetByIndex("subcriptionID", strconv.Itoa(id))
-	for _, l := range logs {
-		if l.IP == iplog.IP {
-			*iplog = l
-			return nil
-		}
+func incrementSubLog(db *gorm.DB, log SubLogs) error {
+	query := db.Where("subcription_id = ? AND ip = ?", log.SubcriptionID, log.IP)
+	if log.ShareID > 0 {
+		query = query.Where("share_id = ?", log.ShareID)
+	} else {
+		query = query.Where("(share_id = 0 OR share_id IS NULL)")
 	}
-	return database.DB.Where("ip = ? and subcription_id  = ?", iplog.IP, id).First(iplog).Error
-}
 
-// FindByShare 根据IP、订阅ID和分享ID精确查找
-func (iplog *SubLogs) FindByShare(subcriptionID, shareID int) error {
-	// 先从缓存查找
-	if shareID > 0 {
-		logs := subLogsCache.GetByIndex("shareID", strconv.Itoa(shareID))
-		for _, l := range logs {
-			if l.IP == iplog.IP && l.SubcriptionID == subcriptionID {
-				*iplog = l
-				return nil
-			}
-		}
-		return database.DB.Where("ip = ? and subcription_id = ? and share_id = ?", iplog.IP, subcriptionID, shareID).First(iplog).Error
+	var existing SubLogs
+	result := query.Select("id").Order("id").Limit(1).Find(&existing)
+	if result.Error != nil {
+		return result.Error
 	}
-	// 如果没有shareID，回退到订阅级别
-	return iplog.Find(subcriptionID)
-}
-
-// Update 更新IP (Write-Through)
-func (iplog *SubLogs) Update() error {
-	err := database.DB.Where("id = ? or ip = ?", iplog.ID, iplog.IP).Updates(iplog).Error
-	if err != nil {
-		return err
+	if result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
 	}
-	// 从DB读取更新后的数据
-	var updated SubLogs
-	if err := database.DB.First(&updated, iplog.ID).Error; err == nil {
-		subLogsCache.Set(updated.ID, updated)
+	return db.Model(&existing).UpdateColumns(map[string]any{
+		"count": gorm.Expr("COALESCE(count, 0) + 1"),
+		"addr":  log.Addr,
+		"date":  log.Date,
+	}).Error
+}
+
+func GetSubscriptionAccessLogs(ctx context.Context, subscriptionID int) ([]SubLogs, error) {
+	var logs []SubLogs
+	err := database.DB.WithContext(ctx).Where("subcription_id = ?", subscriptionID).Order("id").Find(&logs).Error
+	return logs, err
+}
+
+func GetShareAccessLogs(ctx context.Context, shareID int) ([]SubLogs, error) {
+	var logs []SubLogs
+	err := database.DB.WithContext(ctx).Where("share_id = ?", shareID).Order("id").Find(&logs).Error
+	return logs, err
+}
+
+func ListShareAccessLogs(ctx context.Context, shareID, page, pageSize int) ([]SubLogs, int64, error) {
+	query := database.DB.WithContext(ctx).Model(&SubLogs{}).Where("share_id = ?", shareID)
+	var total int64
+	if err := query.Count(&total).Error; err != nil {
+		return nil, 0, err
 	}
-	return nil
-}
-
-// List 获取IP列表
-func (iplog *SubLogs) List() ([]SubLogs, error) {
-	return subLogsCache.GetAll(), nil
-}
-
-// GetBySubcriptionID 根据订阅ID获取日志列表
-func GetSubLogsBySubcriptionID(subcriptionID int) []SubLogs {
-	return subLogsCache.GetByIndex("subcriptionID", strconv.Itoa(subcriptionID))
-}
-
-// GetSubLogsByShareID 根据分享ID获取日志列表
-func GetSubLogsByShareID(shareID int) []SubLogs {
-	return subLogsCache.GetByIndex("shareID", strconv.Itoa(shareID))
-}
-
-// Del 删除IP (Write-Through)
-func (iplog *SubLogs) Del() error {
-	err := database.DB.Delete(iplog).Error
-	if err != nil {
-		return err
-	}
-	subLogsCache.Delete(iplog.ID)
-	return nil
+	var logs []SubLogs
+	err := query.Select("id", "date", "addr", "count").Order("id DESC").
+		Offset((page - 1) * pageSize).Limit(pageSize).Find(&logs).Error
+	return logs, total, err
 }

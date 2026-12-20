@@ -3098,6 +3098,8 @@
     },
     "accessLogs": {
       "title": "Access Logs",
+      "invalidSubscription": "Invalid subscription ID",
+      "loadFailed": "Failed to load access logs",
       "ip": "IP Address",
       "region": "Source Region",
       "visits": "Visits",

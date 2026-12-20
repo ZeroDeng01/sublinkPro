@@ -232,6 +232,10 @@ Demo mode restricts subscription and chain-rule mutations. Node and chain previe
 
 ### Get Subscriptions
 **GET** `/subcription/get` (query: `?page=1&pageSize=20`). Paginated → `{items, total, ...}`; without paging → array. Each subscription includes ordered `Nodes`, `Groups`, `Airports`, and `Scripts` relation arrays when present.
+Supported clients can pass `includeLogs=false` to skip reading `SubLogs`. Demo mode omits access logs from the list.
+
+### Get Subscription Access Logs
+**GET** `/subcription/:id/access-logs` — returns the selected subscription's access log records, including client IP, region, visit count, and last visit. Requires authentication and is restricted in demo mode.
 
 ### Delete Subscription
 **DELETE** `/subcription/delete` (query: `?id=123`)

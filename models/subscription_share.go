@@ -413,24 +413,6 @@ func GetSharesBySubscriptionID(subID int, keyword ...string) []SubscriptionShare
 	return shares
 }
 
-// GetShareIDsByIP 根据IP地址获取访问过的分享ID列表
-func GetShareIDsByIP(ip string) []int {
-	logs := subLogsCache.GetAll()
-	shareIDMap := make(map[int]bool)
-
-	for _, log := range logs {
-		if log.IP == ip && log.ShareID > 0 {
-			shareIDMap[log.ShareID] = true
-		}
-	}
-
-	shareIDs := make([]int, 0, len(shareIDMap))
-	for id := range shareIDMap {
-		shareIDs = append(shareIDs, id)
-	}
-	return shareIDs
-}
-
 // GetSharesBySubscriptionIDPaginated 获取订阅的分享列表（分页，支持搜索、IP筛选、排序）
 func GetSharesBySubscriptionIDPaginated(subID, page, pageSize int, keyword, ipFilter, sortBy, sortOrder string) ([]SubscriptionShare, int, error) {
 	// 先从缓存获取该订阅的所有分享
@@ -438,7 +420,12 @@ func GetSharesBySubscriptionIDPaginated(subID, page, pageSize int, keyword, ipFi
 
 	// IP过滤优先级最高
 	if ipFilter != "" {
-		shareIDs := GetShareIDsByIP(ipFilter)
+		var shareIDs []int
+		if err := database.DB.Model(&SubLogs{}).
+			Where("subcription_id = ? AND ip = ? AND share_id > 0", subID, ipFilter).
+			Group("share_id").Pluck("share_id", &shareIDs).Error; err != nil {
+			return nil, 0, err
+		}
 		shareIDSet := make(map[int]bool)
 		for _, id := range shareIDs {
 			shareIDSet[id] = true

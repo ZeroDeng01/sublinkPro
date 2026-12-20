@@ -536,7 +536,7 @@ type UnlockChecker interface {
 - `utils.NewHTTPClientWithAdapter` 创建的临时 HTTP 客户端拥有独立连接池。所有返回路径都应先关闭响应体，再调用 `utils.CloseHTTPClient`。
 - `NewHTTPClientWithAdapter` 仅借用 adapter。创建者应在所有依赖客户端结束后关闭 adapter；接收已有 adapter 的辅助函数必须保证其后续仍可使用。`CreateProxyHTTPClient` 拥有自己创建的 adapter，`CloseHTTPClient` 会一并释放独立连接池和该 adapter。
 - Telegram 轮询等长期客户端在停止时释放资源：先取消请求，再释放连接池及其拥有的 adapter。临时 Telegram 测试客户端同样必须停止。
-- 任务缓存启动时加载数据库中的全部任务，并保留本次运行期间写入的任务，不按时间主动淘汰。数据库删除任务历史时，同步移除缓存中的对应 ID 及二级索引；并发更新不得重新缓存已经删除的记录。
+- 任务历史和订阅访问日志按需从数据库读取。任务管理器在任务结束前将实时进度保存在内存中。Web UI 打开日志弹窗时请求订阅访问日志，MCP 分享日志由数据库分页。
 
 ---
 

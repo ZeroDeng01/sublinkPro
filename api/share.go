@@ -327,7 +327,12 @@ func ShareLogs(c *gin.Context) {
 		return
 	}
 
-	logs := models.GetSubLogsByShareID(shareId)
+	logs, err := models.GetShareAccessLogs(c.Request.Context(), shareId)
+	if err != nil {
+		utils.Error("查询分享访问日志失败: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "msg": "获取分享访问日志失败"})
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{"code": 200, "data": logs})
 }
 

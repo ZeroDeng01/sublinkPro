@@ -3,7 +3,6 @@ package mcp
 import (
 	"context"
 	"errors"
-	"slices"
 
 	"sublink/models"
 
@@ -38,20 +37,22 @@ type shareAccessLog struct {
 func (s *Server) registerShareBatches() {
 	const module = sharingModule
 	addRead(s, "shares_access_logs", "Read access log timestamps, regions and counts without client IP addresses.", module,
-		func(_ context.Context, _ requestState, input shareDeviceList) (pageResult[shareAccessLog], error) {
+		func(ctx context.Context, _ requestState, input shareDeviceList) (pageResult[shareAccessLog], error) {
 			if err := input.normalize(); err != nil {
 				return pageResult[shareAccessLog]{}, err
 			}
 			if _, err := lookupShare(input.ShareID); err != nil {
 				return pageResult[shareAccessLog]{}, err
 			}
-			logs := models.GetSubLogsByShareID(input.ShareID)
-			slices.SortFunc(logs, func(a, b models.SubLogs) int { return b.ID - a.ID })
+			logs, total, err := models.ListShareAccessLogs(ctx, input.ShareID, input.Page, input.PageSize)
+			if err != nil {
+				return pageResult[shareAccessLog]{}, err
+			}
 			items := make([]shareAccessLog, 0, len(logs))
 			for _, entry := range logs {
 				items = append(items, shareAccessLog{ID: entry.ID, Date: entry.Date, Region: entry.Addr, Count: entry.Count})
 			}
-			return memoryPage(input.pageInput, items), nil
+			return pageResult[shareAccessLog]{Items: items, Total: total, Page: input.Page, PageSize: input.PageSize}, nil
 		})
 	addTool(s, "shares_create_batch", "Create up to 100 shares and report each item's result without returning tokens.", requirement{module, "write"}, toolEffects{},
 		func(ctx context.Context, state requestState, input shareBatchCreate) (shareBatchResult, error) {

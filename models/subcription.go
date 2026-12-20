@@ -1,8 +1,10 @@
 package models
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"sublink/cache"
@@ -1070,15 +1072,30 @@ func batchLoadSubcriptionRelations(subs []Subcription) error {
 		subs[i].ScriptsWithSort = scriptsWithSort
 	}
 
-	for i := range subs {
-		subs[i].SubLogs = GetSubLogsBySubcriptionID(subs[i].ID)
-	}
-
 	return nil
 }
 
-func (sub *Subcription) IPlogUpdate() error {
-	return database.DB.Model(sub).Association("SubLogs").Replace(&sub.SubLogs)
+// LoadSubscriptionAccessLogs supplies logs for callers of the legacy list response.
+func LoadSubscriptionAccessLogs(ctx context.Context, subs []Subcription) error {
+	for batch := range slices.Chunk(subs, database.BatchSize) {
+		ids := make([]int, 0, len(batch))
+		byID := make(map[int]*Subcription, len(batch))
+		for i := range batch {
+			sub := &batch[i]
+			sub.SubLogs = nil
+			ids = append(ids, sub.ID)
+			byID[sub.ID] = sub
+		}
+		var logs []SubLogs
+		if err := database.DB.WithContext(ctx).Where("subcription_id IN ?", ids).Order("id").Find(&logs).Error; err != nil {
+			return err
+		}
+		for _, log := range logs {
+			sub := byID[log.SubcriptionID]
+			sub.SubLogs = append(sub.SubLogs, log)
+		}
+	}
+	return nil
 }
 
 // 删除订阅（硬删除，Write-Through）
@@ -1088,11 +1105,6 @@ func (sub *Subcription) Del() error {
 		return tx.Error
 	}
 
-	var subLogs []SubLogs
-	if err := tx.Where("subcription_id = ?", sub.ID).Find(&subLogs).Error; err != nil {
-		tx.Rollback()
-		return err
-	}
 	var subscriptionShares []SubscriptionShare
 	if err := tx.Where("subscription_id = ?", sub.ID).Find(&subscriptionShares).Error; err != nil {
 		tx.Rollback()
@@ -1160,9 +1172,6 @@ func (sub *Subcription) Del() error {
 
 	// 从缓存中删除
 	subcriptionCache.Delete(sub.ID)
-	for _, subLog := range subLogs {
-		subLogsCache.Delete(subLog.ID)
-	}
 	for _, subscriptionShare := range subscriptionShares {
 		invalidateSubscriptionShareCache(subscriptionShare.ID)
 	}

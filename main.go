@@ -523,9 +523,6 @@ func Run() {
 	if err := models.InitNodeCheckProfileCache(); err != nil {
 		utils.Error("加载节点检测策略到缓存失败: %v", err)
 	}
-	if err := models.InitSubLogsCache(); err != nil {
-		utils.Error("加载订阅日志到缓存失败: %v", err)
-	}
 	if err := models.InitSubcriptionCache(); err != nil {
 		utils.Error("加载订阅到缓存失败: %v", err)
 	}
@@ -542,9 +539,6 @@ func Run() {
 	}
 	// 设置标签组标签查询回调（用于节点重命名的 $TagGroup(xxx) 变量）
 	utils.SetTagGroupTagsFunc(models.GetTagNamesByGroupName)
-	if err := models.InitTaskCache(); err != nil {
-		utils.Error("加载任务到缓存失败: %v", err)
-	}
 	if err := models.InitIPInfoCache(); err != nil {
 		utils.Error("加载IP信息到缓存失败: %v", err)
 	}
