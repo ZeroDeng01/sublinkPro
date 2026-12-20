@@ -63,6 +63,9 @@ func TestRoutingSnapshotCombinesHealthLoadAndScore(t *testing.T) {
 	if len(filtered.Items) != 1 || filtered.Items[0].NodeID != 2 || filtered.Items[0].LatencySource != "stored" || filtered.Items[0].SmartScore != 250 {
 		t.Fatalf("unexpected filtered snapshot: %+v", filtered)
 	}
+	if filtered.Total != 1 || filtered.Summary != snapshot.Summary {
+		t.Fatalf("table filters changed the pool summary: %+v", filtered)
+	}
 
 	fallback, err := server.RoutingSnapshot(RoutingSnapshotQuery{Keyword: "Unknown", PageSize: 25})
 	if err != nil {

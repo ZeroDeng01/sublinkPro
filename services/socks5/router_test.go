@@ -25,6 +25,17 @@ func withCandidateNodes(t *testing.T, nodes []models.Node) {
 	t.Cleanup(func() { listCandidateNodesFunc = previous })
 }
 
+func matchingNodes(nodes []models.Node, cfg Config) []models.Node {
+	filter := newCandidateFilter(cfg)
+	var matches []models.Node
+	for _, node := range nodes {
+		if filter.matches(node) {
+			matches = append(matches, node)
+		}
+	}
+	return matches
+}
+
 func TestNormalizeConfigPhaseTwoValidation(t *testing.T) {
 	cfg, err := NormalizeConfig(Config{ListenAddress: "127.0.0.1", Selection: "round_robin"})
 	if err != nil {
@@ -62,7 +73,7 @@ func TestFilterCandidatePoolCombinesFields(t *testing.T) {
 		{ID: 5, Link: "e", Group: "premium", Source: "airport-a", Protocol: "ss", LinkCountry: "JP"},
 		{ID: 6, Group: "premium", Source: "airport-a", Protocol: "vless", LinkCountry: "JP"},
 	}
-	filtered := filterCandidatePool(nodes, Config{
+	filtered := matchingNodes(nodes, Config{
 		CandidateGroups:    []string{"premium", "backup"},
 		CandidateSources:   []string{"airport-a"},
 		CandidateProtocols: []string{"VLESS", "trojan"},
@@ -71,7 +82,7 @@ func TestFilterCandidatePoolCombinesFields(t *testing.T) {
 	if len(filtered) != 2 || !reflect.DeepEqual([]int{filtered[0].ID, filtered[1].ID}, []int{1, 2}) {
 		t.Fatalf("unexpected candidate pool: %+v", filtered)
 	}
-	manual := filterCandidatePool([]models.Node{{ID: 7, Link: "g"}}, Config{CandidateGroups: []string{candidateUngroupedValue}, CandidateSources: []string{"manual"}})
+	manual := matchingNodes([]models.Node{{ID: 7, Link: "g"}}, Config{CandidateGroups: []string{candidateUngroupedValue}, CandidateSources: []string{"manual"}})
 	if len(manual) != 1 {
 		t.Fatalf("ungrouped manual node did not match candidate pool: %+v", manual)
 	}
@@ -97,7 +108,7 @@ func TestFilterCandidatePoolMatchesAnyExactTag(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var ids []int
-			for _, node := range filterCandidatePool(nodes, Config{CandidateGroups: []string{"pool"}, CandidateTags: tc.tags}) {
+			for _, node := range matchingNodes(nodes, Config{CandidateGroups: []string{"pool"}, CandidateTags: tc.tags}) {
 				ids = append(ids, node.ID)
 			}
 			if !slices.Equal(ids, tc.want) {
@@ -218,10 +229,87 @@ func TestBestCandidateNodeStaysInsideFilteredPool(t *testing.T) {
 		{ID: 2, Link: "b", Group: "pool", DelayTime: 30, Speed: 20},
 		{ID: 3, Link: "c", Group: "pool", DelayTime: 60, Speed: 30},
 	}
-	filtered := filterCandidatePool(nodes, Config{CandidateGroups: []string{"pool"}})
-	best := bestCandidateNode(filtered)
-	if best == nil || best.ID != 2 {
-		t.Fatalf("best candidate escaped filtered pool: %+v", best)
+	filtered := matchingNodes(nodes, Config{CandidateGroups: []string{"pool"}})
+	best := bestCandidateIndex(filtered)
+	if best < 0 || filtered[best].ID != 2 {
+		t.Fatalf("unexpected best candidate index %d for pool %+v", best, filtered)
+	}
+}
+
+func TestCachedCandidatesPreserveOrderingAndProfileMembership(t *testing.T) {
+	setupSocks5SettingsDB(t)
+	db := database.DB
+	if err := db.AutoMigrate(&models.Node{}); err != nil {
+		t.Fatal(err)
+	}
+	nodes := []models.Node{
+		{ID: 1, Link: "a", LinkHash: "a", Tags: "selected", DelayTime: 60, Speed: 100},
+		{ID: 2, Link: "b", LinkHash: "b", Tags: "selected", DelayTime: 20, Speed: 100},
+		{ID: 3, Link: "c", LinkHash: "c", Tags: "selected", DelayTime: 20, Speed: 100},
+		{ID: 4, Link: "d", LinkHash: "d"},
+		{ID: 5, Link: "e", LinkHash: "e", Tags: "other"},
+		{ID: 6, Link: " ", LinkHash: "f", Tags: "selected"},
+	}
+	if err := db.Create(&nodes).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := models.InitNodeCache(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := db.Delete(&models.Node{}, []int{1, 2, 3, 4, 5, 6}).Error; err != nil {
+			t.Error(err)
+		}
+		if err := models.InitNodeCache(); err != nil {
+			t.Error(err)
+		}
+	})
+
+	check := func(nodes []models.Node, want ...int) {
+		t.Helper()
+		ids := make([]int, 0, len(nodes))
+		for _, node := range nodes {
+			ids = append(ids, node.ID)
+		}
+		if !slices.Equal(ids, want) {
+			t.Fatalf("candidate IDs = %v, want %v", ids, want)
+		}
+	}
+	base := Config{Selection: "best", CandidateTags: []string{"selected"}}
+	best, err := listCandidateNodes(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check(best, 2, 1, 3)
+
+	fixed := RoutingProfile{
+		ID: "fixed", Selection: "specific", Enabled: true, NodeID: 4,
+		SpecificFallback: true, CandidateTags: []string{"selected"},
+	}
+	missing := RoutingProfile{
+		ID: "missing", Selection: "specific", Enabled: true, NodeID: 99,
+		SpecificFallback: true, CandidateTags: []string{"other"},
+	}
+	disabled := RoutingProfile{ID: "disabled", CandidateTags: []string{"other"}}
+	store := &routingProfileStore{}
+	store.replace(base, []RoutingProfile{defaultRoutingProfile(base), fixed, missing, disabled})
+	server := &Server{profiles: store}
+	_, backup, err := server.candidateNodesForProfile("fixed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	check(backup, 4, 1, 2, 3)
+	check(server.allProfileCandidateNodes(), 2, 1, 3, 4)
+	monitored := store.monitoringCandidates()
+	slices.SortFunc(monitored, func(a, b models.Node) int { return compareInt(a.ID, b.ID) })
+	check(monitored, 1, 2, 3, 4)
+
+	fixed.NodeID = 2
+	if count := countRoutingProfileCandidates(fixed.apply(base)); count != 3 {
+		t.Fatalf("a matching fixed node was counted twice: %d", count)
+	}
+	if count := countRoutingProfileCandidates(missing.apply(base)); count != 0 {
+		t.Fatalf("missing fixed node should have no candidates: %d", count)
 	}
 }
 

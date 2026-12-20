@@ -248,39 +248,23 @@ func ListRoutingProfiles(base Config) ([]RoutingProfile, error) {
 	if err != nil {
 		return nil, err
 	}
-	var modelNode models.Node
-	nodes, listErr := modelNode.ListWithFilters(models.NodeFilter{})
-	if listErr != nil {
-		return profiles, nil
-	}
 	for index := range profiles {
 		cfg := base
 		if !profiles[index].IsDefault {
 			cfg = profiles[index].apply(base)
 		}
-		profiles[index].CandidateCount = countRoutingProfileCandidates(cfg, nodes)
+		profiles[index].CandidateCount = countRoutingProfileCandidates(cfg)
 	}
 	return profiles, nil
 }
 
-func countRoutingProfileCandidates(cfg Config, nodes []models.Node) int {
-	filtered := filterCandidatePool(nodes, cfg)
-	if cfg.Selection != "specific" {
-		return len(filtered)
-	}
-	specific, ok := models.GetNodeByID(cfg.NodeID)
-	if !ok || strings.TrimSpace(specific.Link) == "" {
+func countRoutingProfileCandidates(cfg Config) int {
+	pool, err := newCandidatePool(cfg)
+	if err != nil {
 		return 0
 	}
-	if !cfg.SpecificFallback {
-		return 1
-	}
-	count := 1
-	for _, node := range filtered {
-		if node.ID != specific.ID {
-			count++
-		}
-	}
+	count := 0
+	pool.visit(func(models.Node) { count++ })
 	return count
 }
 
@@ -458,49 +442,59 @@ func (s *Server) candidateNodesForProfile(id string) (RoutingProfile, []models.N
 	return profile, nodes, nil
 }
 
-func (s *routingProfileStore) monitoringCandidates() ([]models.Node, error) {
-	var model models.Node
-	pool, err := model.ListWithFilters(models.NodeFilter{})
-	if err != nil {
-		return nil, err
-	}
-	byID := make(map[int]models.Node, len(pool))
-	for _, node := range pool {
-		byID[node.ID] = node
-	}
-
-	seen := make(map[int]bool, len(pool))
-	candidates := make([]models.Node, 0, len(pool))
-	add := func(node models.Node) {
-		if strings.TrimSpace(node.Link) != "" && !seen[node.ID] {
-			seen[node.ID] = true
-			candidates = append(candidates, node)
-		}
-	}
-	for _, profile := range s.enabled() {
+func (s *routingProfileStore) monitoringCandidates() []models.Node {
+	profiles := s.enabled()
+	filters := make([]candidateFilter, 0, len(profiles))
+	fixed := make(map[int]models.Node)
+	unrestricted := false
+	for _, profile := range profiles {
 		_, cfg, ok := s.resolve(profile.ID)
 		if !ok {
 			continue
 		}
-		if cfg.Selection == "specific" {
-			node, found := byID[cfg.NodeID]
-			if !found || strings.TrimSpace(node.Link) == "" {
-				continue
-			}
-			add(node)
-			if !cfg.SpecificFallback {
-				continue
-			}
+		pool, err := newCandidatePool(cfg)
+		if err != nil {
+			continue
 		}
-		for _, node := range filterCandidatePool(pool, cfg) {
-			add(node)
+		if pool.fixed != nil {
+			fixed[pool.fixed.ID] = *pool.fixed
+		}
+		if pool.filter != nil {
+			filters = append(filters, *pool.filter)
+			unrestricted = unrestricted || pool.filter.unrestricted()
 		}
 	}
-	return candidates, nil
+
+	capacity := len(fixed)
+	if unrestricted {
+		capacity = models.CachedNodeCount()
+	}
+	candidates := make([]models.Node, 0, capacity)
+	for _, node := range fixed {
+		candidates = append(candidates, node)
+	}
+	if len(filters) != 0 {
+		models.VisitCachedNodes(func(node models.Node) {
+			if _, exists := fixed[node.ID]; exists {
+				return
+			}
+			for _, filter := range filters {
+				if filter.matches(node) {
+					candidates = append(candidates, node)
+					break
+				}
+			}
+		})
+	}
+	return candidates
 }
 
 func (s *Server) allProfileCandidateNodes() []models.Node {
 	profiles := s.profiles.enabled()
+	if len(profiles) == 1 {
+		_, nodes, _ := s.candidateNodesForProfile(profiles[0].ID)
+		return nodes
+	}
 	seen := make(map[string]struct{})
 	nodes := make([]models.Node, 0)
 	for _, profile := range profiles {

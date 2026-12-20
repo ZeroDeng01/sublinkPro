@@ -995,6 +995,17 @@ func (node *Node) List() ([]Node, error) {
 	return nodes, nil
 }
 
+// VisitCachedNodes visits the in-memory nodes under the cache read lock.
+// The callback must not call other node cache operations.
+func VisitCachedNodes(visit func(Node)) {
+	nodeCache.Visit(visit)
+}
+
+// CachedNodeCount returns the number of nodes currently in memory.
+func CachedNodeCount() int {
+	return nodeCache.Count()
+}
+
 type NodeFilter struct {
 	Search          string   // 搜索关键词（匹配节点名称或链接）
 	SearchNamesOnly bool     // Restrict matches to public names for callers without link access.

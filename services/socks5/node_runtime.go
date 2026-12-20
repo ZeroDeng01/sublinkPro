@@ -87,12 +87,14 @@ func (t *nodeRuntimeTable) metrics(node models.Node) nodeRuntimeState {
 	return *state
 }
 
-func (t *nodeRuntimeTable) snapshot(nodes []models.Node) map[string]nodeRuntimeState {
+func (t *nodeRuntimeTable) snapshot(keys []string) map[string]nodeRuntimeState {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	result := make(map[string]nodeRuntimeState, len(nodes))
-	for _, node := range nodes {
-		key := adapterKey(node)
+	if len(t.states) == 0 {
+		return nil
+	}
+	result := make(map[string]nodeRuntimeState, min(len(keys), len(t.states)))
+	for _, key := range keys {
 		if state := t.states[key]; state != nil {
 			result[key] = *state
 		}

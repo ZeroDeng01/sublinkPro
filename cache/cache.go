@@ -137,6 +137,16 @@ func (c *MapCache[K, V]) Count() int {
 	return len(c.data)
 }
 
+// Visit calls visit for each value under the cache read lock, in unspecified order.
+// The callback must not call back into the cache.
+func (c *MapCache[K, V]) Visit(visit func(V)) {
+	c.lock.RLock()
+	defer c.lock.RUnlock()
+	for _, value := range c.data {
+		visit(value)
+	}
+}
+
 // Clear 清空缓存
 func (c *MapCache[K, V]) Clear() {
 	c.lock.Lock()

@@ -1,8 +1,8 @@
 package socks5
 
 import (
-	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -119,26 +119,35 @@ func routingSnapshot(query RoutingSnapshotQuery, servers []*Server) (RoutingSnap
 	var nodes []models.Node
 	var err error
 	if query.AllProfiles {
-		nodes, err = servers[0].profiles.monitoringCandidates()
+		nodes = servers[0].profiles.monitoringCandidates()
 	} else {
 		profile, nodes, err = servers[0].candidateNodesForProfile(query.ProfileID)
 	}
 	if err != nil {
 		return emptyRoutingSnapshot(query), err
 	}
+
+	keys := make([]string, len(nodes))
+	for index, node := range nodes {
+		keys[index] = adapterKey(node)
+	}
 	runtimes := make([]map[string]nodeRuntimeState, 0, len(servers))
 	health := make([]map[string]nodeHealthState, 0, len(servers))
 	probeRunning := false
 	for _, server := range servers {
-		runtimes = append(runtimes, server.router.runtime.snapshot(nodes))
-		health = append(health, server.routingHealthStates(nodes))
+		runtimes = append(runtimes, server.router.runtime.snapshot(keys))
+		health = append(health, server.routingHealthStates(keys))
 		probeRunning = probeRunning || server.probeSchedule().Running
 	}
 	now := servers[0].router.health.now()
-	items := make([]NodeRoutingSnapshot, 0, len(nodes))
+	keyword := strings.ToLower(query.Keyword)
+	var items []NodeRoutingSnapshot
+	if keyword == "" && (query.Status == "" || query.Status == "all") {
+		items = make([]NodeRoutingSnapshot, 0, len(nodes))
+	}
 	summary := RoutingSnapshotSummary{TotalNodes: len(nodes)}
-	for _, node := range nodes {
-		key := adapterKey(node)
+	for index, node := range nodes {
+		key := keys[index]
 		var totals nodeRuntimeState
 		var source int
 		for index, states := range runtimes {
@@ -161,11 +170,12 @@ func routingSnapshot(query RoutingSnapshotQuery, servers []*Server) (RoutingSnap
 		item.SuccessfulConnections = totals.SuccessfulConnections
 		item.FailedConnections = totals.FailedConnections
 		item.LastSelectedAt = timePointer(totals.LastSelectedAt)
-		items = append(items, item)
 		accumulateRoutingSummary(&summary, item)
+		if matchesRoutingSnapshot(item, keyword, query.Status) {
+			items = append(items, item)
+		}
 	}
 
-	items = filterRoutingSnapshots(items, query)
 	sortRoutingSnapshots(items, query.SortBy, query.SortOrder)
 	total := len(items)
 	totalPages := 0
@@ -191,16 +201,19 @@ func routingSnapshot(query RoutingSnapshotQuery, servers []*Server) (RoutingSnap
 	}, nil
 }
 
-func (s *Server) routingHealthStates(nodes []models.Node) map[string]nodeHealthState {
-	states := make(map[string]nodeHealthState, len(nodes))
-	s.router.health.mu.Lock()
-	for _, node := range nodes {
-		key := adapterKey(node)
-		if state := s.router.health.states[key]; state != nil {
+func (s *Server) routingHealthStates(keys []string) map[string]nodeHealthState {
+	health := s.router.health
+	health.mu.Lock()
+	defer health.mu.Unlock()
+	if len(health.states) == 0 {
+		return nil
+	}
+	states := make(map[string]nodeHealthState, min(len(keys), len(health.states)))
+	for _, key := range keys {
+		if state := health.states[key]; state != nil {
 			states[key] = *state
 		}
 	}
-	s.router.health.mu.Unlock()
 	return states
 }
 
@@ -260,24 +273,17 @@ func accumulateRoutingSummary(summary *RoutingSnapshotSummary, item NodeRoutingS
 	summary.FailedConnections += item.FailedConnections
 }
 
-func filterRoutingSnapshots(items []NodeRoutingSnapshot, query RoutingSnapshotQuery) []NodeRoutingSnapshot {
-	keyword := strings.ToLower(query.Keyword)
-	filtered := make([]NodeRoutingSnapshot, 0, len(items))
-	for _, item := range items {
-		if query.Status != "" && query.Status != "all" && item.Status != query.Status {
-			continue
-		}
-		if keyword != "" {
-			haystack := strings.ToLower(strings.Join([]string{
-				item.ProfileID, item.ProfileName, item.NodeName, fmt.Sprintf("%d", item.NodeID), item.Group, item.Source, item.Protocol, item.Country,
-			}, " "))
-			if !strings.Contains(haystack, keyword) {
-				continue
-			}
-		}
-		filtered = append(filtered, item)
+func matchesRoutingSnapshot(item NodeRoutingSnapshot, keyword, status string) bool {
+	if status != "" && status != "all" && item.Status != status {
+		return false
 	}
-	return filtered
+	if keyword == "" {
+		return true
+	}
+	haystack := strings.ToLower(strings.Join([]string{
+		item.ProfileID, item.ProfileName, item.NodeName, strconv.Itoa(item.NodeID), item.Group, item.Source, item.Protocol, item.Country,
+	}, " "))
+	return strings.Contains(haystack, keyword)
 }
 
 func sortRoutingSnapshots(items []NodeRoutingSnapshot, sortBy, sortOrder string) {

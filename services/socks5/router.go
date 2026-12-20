@@ -391,59 +391,109 @@ func (r *nodeRouter) smartScore(node models.Node) float64 {
 }
 
 func listCandidateNodes(cfg Config) ([]models.Node, error) {
-	var first *models.Node
-	if cfg.Selection == "specific" {
-		specific, ok := models.GetNodeByID(cfg.NodeID)
-		if !ok || strings.TrimSpace(specific.Link) == "" {
-			return nil, errors.New("configured SOCKS5 node was not found")
-		}
-		if !cfg.SpecificFallback {
-			return []models.Node{*specific}, nil
-		}
-		first = specific
-	}
-
-	var modelNode models.Node
-	all, err := modelNode.ListWithFilters(models.NodeFilter{})
+	pool, err := newCandidatePool(cfg)
 	if err != nil {
 		return nil, err
 	}
-	all = filterCandidatePool(all, cfg)
-	if cfg.Selection == "best" {
-		first = bestCandidateNode(all)
+	var nodes []models.Node
+	if pool.filter != nil && pool.filter.unrestricted() {
+		nodes = make([]models.Node, 0, models.CachedNodeCount())
 	}
+	pool.visit(func(node models.Node) {
+		nodes = append(nodes, node)
+	})
 
-	available := make([]models.Node, 0, len(all)+1)
-	if first != nil {
-		available = append(available, *first)
+	start := 0
+	if pool.fixed != nil {
+		start = 1
 	}
-	for _, node := range all {
-		if strings.TrimSpace(node.Link) != "" && (first == nil || node.ID != first.ID) {
-			available = append(available, node)
+	ordered := nodes[start:]
+	sort.Slice(ordered, func(i, j int) bool { return ordered[i].ID < ordered[j].ID })
+	if cfg.Selection == "best" {
+		if index := bestCandidateIndex(nodes); index > 0 {
+			best := nodes[index]
+			copy(nodes[1:index+1], nodes[:index])
+			nodes[0] = best
 		}
 	}
-	if first == nil {
-		// Keep database results deterministic for round-robin and random seeds.
-		sort.SliceStable(available, func(i, j int) bool { return available[i].ID < available[j].ID })
-	}
-	return available, nil
+	return nodes, nil
 }
 
-func filterCandidatePool(nodes []models.Node, cfg Config) []models.Node {
-	filtered := make([]models.Node, 0, len(nodes))
-	for _, node := range nodes {
-		if strings.TrimSpace(node.Link) == "" {
-			continue
+type candidatePool struct {
+	fixed  *models.Node
+	filter *candidateFilter
+}
+
+func newCandidatePool(cfg Config) (candidatePool, error) {
+	var pool candidatePool
+	if cfg.Selection == "specific" {
+		specific, ok := models.GetNodeByID(cfg.NodeID)
+		if !ok || strings.TrimSpace(specific.Link) == "" {
+			return candidatePool{}, errors.New("configured SOCKS5 node was not found")
 		}
-		if !matchesCandidateGroup(node.Group, cfg.CandidateGroups) ||
-			!matchesCandidateSource(node.Source, cfg.CandidateSources) ||
-			!matchesCandidateValue(node.Protocol, cfg.CandidateProtocols) ||
-			!matchesCandidateValue(node.LinkCountry, cfg.CandidateCountries) {
-			continue
+		pool.fixed = specific
+		if !cfg.SpecificFallback {
+			return pool, nil
 		}
-		filtered = append(filtered, node)
 	}
-	return models.FilterNodesByTags(filtered, cfg.CandidateTags)
+	filter := newCandidateFilter(cfg)
+	pool.filter = &filter
+	return pool, nil
+}
+
+func (p candidatePool) visit(visit func(models.Node)) {
+	if p.fixed != nil {
+		visit(*p.fixed)
+	}
+	if p.filter == nil {
+		return
+	}
+	models.VisitCachedNodes(func(node models.Node) {
+		if (p.fixed == nil || node.ID != p.fixed.ID) && p.filter.matches(node) {
+			visit(node)
+		}
+	})
+}
+
+type candidateFilter struct {
+	groups, sources, protocols, countries []string
+	tags                                  map[string]struct{}
+}
+
+func newCandidateFilter(cfg Config) candidateFilter {
+	tags := make(map[string]struct{}, len(cfg.CandidateTags))
+	for _, tag := range cfg.CandidateTags {
+		if tag = strings.TrimSpace(tag); tag != "" {
+			tags[tag] = struct{}{}
+		}
+	}
+	return candidateFilter{
+		groups: cfg.CandidateGroups, sources: cfg.CandidateSources,
+		protocols: cfg.CandidateProtocols, countries: cfg.CandidateCountries, tags: tags,
+	}
+}
+
+func (f candidateFilter) unrestricted() bool {
+	return len(f.groups)+len(f.sources)+len(f.protocols)+len(f.countries)+len(f.tags) == 0
+}
+
+func (f candidateFilter) matches(node models.Node) bool {
+	if strings.TrimSpace(node.Link) == "" ||
+		!matchesCandidateGroup(node.Group, f.groups) ||
+		!matchesCandidateSource(node.Source, f.sources) ||
+		!matchesCandidateValue(node.Protocol, f.protocols) ||
+		!matchesCandidateValue(node.LinkCountry, f.countries) {
+		return false
+	}
+	if len(f.tags) == 0 {
+		return true
+	}
+	for tag := range strings.SplitSeq(node.Tags, ",") {
+		if _, ok := f.tags[strings.TrimSpace(tag)]; ok {
+			return true
+		}
+	}
+	return false
 }
 
 func matchesCandidateGroup(group string, allowed []string) bool {
@@ -488,15 +538,14 @@ func matchesCandidateValue(value string, allowed []string) bool {
 	return false
 }
 
-func bestCandidateNode(nodes []models.Node) *models.Node {
-	var best *models.Node
-	for index := range nodes {
-		node := &nodes[index]
+func bestCandidateIndex(nodes []models.Node) int {
+	best := -1
+	for index, node := range nodes {
 		if node.DelayTime <= 0 || node.Speed <= 0 {
 			continue
 		}
-		if best == nil || node.DelayTime < best.DelayTime {
-			best = node
+		if best < 0 || node.DelayTime < nodes[best].DelayTime {
+			best = index
 		}
 	}
 	return best
