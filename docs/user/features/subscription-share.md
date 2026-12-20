@@ -55,7 +55,7 @@ Case 3: Access tracking
 └── IP geolocation helps show user distribution
 ```
 
-The access logs dialog loads 20 records per page. Search and sorting apply to the full history of the selected subscription or share.
+The access logs dialog loads 20 records per page by default. Use the pagination controls to choose 10, 20, 50, or 100 records per page. Search and sorting apply to the full history of the selected subscription or share.
 
 ---
 

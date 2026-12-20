@@ -13,7 +13,6 @@ import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
-import TablePagination from '@mui/material/TablePagination';
 import TableRow from '@mui/material/TableRow';
 import TableSortLabel from '@mui/material/TableSortLabel';
 import Typography from '@mui/material/Typography';
@@ -23,6 +22,7 @@ import CardContent from '@mui/material/CardContent';
 import Stack from '@mui/material/Stack';
 import Chip from '@mui/material/Chip';
 import CircularProgress from '@mui/material/CircularProgress';
+import LinearProgress from '@mui/material/LinearProgress';
 import FormControl from '@mui/material/FormControl';
 import InputLabel from '@mui/material/InputLabel';
 import Select from '@mui/material/Select';
@@ -39,6 +39,7 @@ import SearchIcon from '@mui/icons-material/Search';
 import ClearIcon from '@mui/icons-material/Clear';
 import { getShareLogs } from 'api/shares';
 import { getSubscriptionAccessLogs } from 'api/subscriptions';
+import Pagination from 'components/Pagination';
 import useResolvedColorScheme from 'hooks/useResolvedColorScheme';
 import { getReadableTextTokens, getSurfaceTokens } from 'themes/surfaceTokens';
 import { withAlpha } from 'utils/colorUtils';
@@ -55,8 +56,6 @@ const SORT_ORDERS = {
   desc: 'desc'
 };
 
-const PAGE_SIZE = 20;
-
 export default function AccessLogsDialog({ subscriptionId, shareId, onClose, title }) {
   const theme = useTheme();
   const { t } = useTranslation();
@@ -66,6 +65,7 @@ export default function AccessLogsDialog({ subscriptionId, shareId, onClose, tit
   const [searchKeyword, setSearchKeyword] = useState('');
   const [keyword, setKeyword] = useState('');
   const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(20);
   const [result, setResult] = useState(null);
   const [retry, setRetry] = useState(0);
   const contentRef = useRef(null);
@@ -110,13 +110,13 @@ export default function AccessLogsDialog({ subscriptionId, shareId, onClose, tit
   const query = useMemo(
     () => ({
       page: page + 1,
-      pageSize: PAGE_SIZE,
+      pageSize,
       keyword,
       sortBy: sortField,
       sortOrder,
       includeUnknown: Boolean(keyword && unknownSourceLabel.toLowerCase().includes(keyword.toLowerCase()))
     }),
-    [page, keyword, sortField, sortOrder, unknownSourceLabel]
+    [page, pageSize, keyword, sortField, sortOrder, unknownSourceLabel]
   );
 
   useEffect(() => {
@@ -127,25 +127,27 @@ export default function AccessLogsDialog({ subscriptionId, shareId, onClose, tit
     load
       .then(({ data }) => {
         if (controller.signal.aborted) return;
-        const lastPage = Math.max(0, Math.ceil(data.filteredTotal / PAGE_SIZE) - 1);
+        const lastPage = Math.max(0, Math.ceil(data.filteredTotal / query.pageSize) - 1);
         if (query.page - 1 > lastPage) {
           setPage(lastPage);
           return;
         }
-        setResult({ query, retry, data });
+        setResult({ query, retry, loadedPage: { query, data } });
         if (contentRef.current) contentRef.current.scrollTop = 0;
       })
       .catch((error) => {
-        if (!controller.signal.aborted) setResult({ query, retry, error });
+        if (!controller.signal.aborted) {
+          setResult((previous) => ({ query, retry, error, loadedPage: previous?.loadedPage }));
+        }
       });
     return () => controller.abort();
   }, [query, retry, shareId, subscriptionId]);
 
   const loading = !result || result.query !== query || result.retry !== retry;
   const error = !loading && result.error;
-  const logs = loading ? [] : result.data?.items || [];
-  const total = result?.data?.total ?? 0;
-  const filteredTotal = result?.data?.filteredTotal ?? 0;
+  const loadedPage = result?.loadedPage;
+  const { total = 0, filteredTotal = 0 } = loadedPage?.data ?? {};
+  const logs = loadedPage?.data.items ?? [];
 
   const handleSort = (field) => {
     setPage(0);
@@ -172,6 +174,7 @@ export default function AccessLogsDialog({ subscriptionId, shareId, onClose, tit
   };
 
   const titleSx = {
+    position: 'relative',
     px: 2.5,
     py: 2,
     bgcolor: mutedPanelSurface,
@@ -181,10 +184,10 @@ export default function AccessLogsDialog({ subscriptionId, shareId, onClose, tit
   };
 
   const actionsSx = {
-    px: 2.5,
+    px: isMobile ? 1.5 : 2.5,
     pt: 1,
     pb: isMobile ? 'max(12px, env(safe-area-inset-bottom))' : 1,
-    justifyContent: filteredTotal > PAGE_SIZE ? 'space-between' : 'flex-end',
+    alignItems: isMobile ? 'flex-end' : 'center',
     bgcolor: mutedPanelSurface,
     borderTop: '1px solid',
     borderColor: panelBorder
@@ -555,11 +558,11 @@ export default function AccessLogsDialog({ subscriptionId, shareId, onClose, tit
           <Typography variant="h6" sx={{ color: primaryText }}>
             {title || t('subscriptions.accessLogs.title')}
           </Typography>
-          {!loading && !error && total > 0 && (
+          {total > 0 && (
             <Chip
               size="small"
               label={
-                keyword
+                loadedPage.query.keyword
                   ? t('subscriptions.accessLogs.filteredTotal', { filtered: filteredTotal, total })
                   : t('subscriptions.accessLogs.total', { count: total })
               }
@@ -567,18 +570,21 @@ export default function AccessLogsDialog({ subscriptionId, shareId, onClose, tit
             />
           )}
         </Stack>
+        {loadedPage && loading && (
+          <LinearProgress
+            aria-label={t('subscriptions.accessLogs.loading')}
+            sx={{ position: 'absolute', insetInline: 0, bottom: 0, height: 2 }}
+          />
+        )}
       </DialogTitle>
       <DialogContent ref={contentRef} sx={{ px: isMobile ? 1.5 : 2.5, bgcolor: dialogSurface }}>
         <Box sx={{ mt: 2 }}>
           {renderSearchField()}
           {isMobile && renderMobileSortControls()}
-          {loading ? (
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', py: 8 }}>
-              <CircularProgress size={28} aria-label={t('subscriptions.accessLogs.loading')} />
-            </Box>
-          ) : error ? (
+          {error && (
             <Alert
               severity="error"
+              sx={{ mb: loadedPage ? 1.5 : 0 }}
               action={
                 <Button color="inherit" size="small" onClick={() => setRetry((value) => value + 1)}>
                   {t('subscriptions.accessLogs.retry')}
@@ -587,7 +593,14 @@ export default function AccessLogsDialog({ subscriptionId, shareId, onClose, tit
             >
               {error.isBusinessError ? error.message : t('subscriptions.accessLogs.loadFailed')}
             </Alert>
-          ) : total === 0 && !keyword ? (
+          )}
+          {!loadedPage ? (
+            loading && (
+              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', py: 8 }}>
+                <CircularProgress size={28} aria-label={t('subscriptions.accessLogs.loading')} />
+              </Box>
+            )
+          ) : total === 0 && !loadedPage.query.keyword ? (
             <Box
               sx={{
                 display: 'flex',
@@ -615,21 +628,21 @@ export default function AccessLogsDialog({ subscriptionId, shareId, onClose, tit
         </Box>
       </DialogContent>
       <DialogActions sx={actionsSx}>
-        {filteredTotal > PAGE_SIZE && (
-          <TablePagination
-            component="div"
-            count={filteredTotal}
-            page={Math.min(page, Math.ceil(filteredTotal / PAGE_SIZE) - 1)}
-            onPageChange={(_, nextPage) => setPage(nextPage)}
-            rowsPerPage={PAGE_SIZE}
-            rowsPerPageOptions={[PAGE_SIZE]}
-            disabled={loading || Boolean(error)}
-            getItemAriaLabel={(type) => t('components.pagination.' + type)}
-            labelDisplayedRows={({ from, to, count }) => from + '–' + to + ' / ' + count}
-            sx={{ '& .MuiTablePagination-toolbar': { minHeight: 40, px: 0 } }}
-          />
-        )}
-        <Button onClick={onClose} variant="outlined">
+        <Pagination
+          page={(loadedPage?.query.page ?? 1) - 1}
+          pageSize={loadedPage?.query.pageSize ?? pageSize}
+          totalItems={filteredTotal}
+          onPageChange={(_, nextPage) => setPage(nextPage)}
+          onPageSizeChange={(event) => {
+            setPageSize(event.target.value);
+            setPage(0);
+          }}
+          disabled={loading || Boolean(error)}
+          showPageInput={!isMobile}
+          showFirstLast={!isMobile}
+          sx={{ flex: 1, minWidth: 0, px: 0, py: 0, flexDirection: 'row', justifyContent: 'flex-start' }}
+        />
+        <Button onClick={onClose} variant="outlined" sx={{ flexShrink: 0 }}>
           {t('common.close')}
         </Button>
       </DialogActions>
