@@ -29,10 +29,11 @@ export function getSubscriptions(params = {}) {
   });
 }
 
-export function getSubscriptionAccessLogs(id, signal) {
+export function getSubscriptionAccessLogs(id, params, signal) {
   return request({
     url: '/v1/subcription/' + id + '/access-logs',
     method: 'get',
+    params,
     signal
   });
 }

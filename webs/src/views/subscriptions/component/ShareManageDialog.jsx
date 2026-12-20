@@ -42,7 +42,6 @@ import {
   createShare,
   updateShare,
   deleteShare,
-  getShareLogs,
   refreshShareToken,
   batchCreateShares,
   batchDeleteShares,
@@ -148,10 +147,7 @@ export default function ShareManageDialog({ open, subscription, onClose, onCopy,
   const [qrUrl, setQrUrl] = useState('');
   const [qrTitle, setQrTitle] = useState('');
 
-  const [logsOpen, setLogsOpen] = useState(false);
-  const [logsLoading, setLogsLoading] = useState(false);
-  const [logs, setLogs] = useState([]);
-  const [logsShareName, setLogsShareName] = useState('');
+  const [logsShare, setLogsShare] = useState(null);
 
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [confirmInfo, setConfirmInfo] = useState({ title: '', content: '', onConfirm: null });
@@ -297,6 +293,7 @@ export default function ShareManageDialog({ open, subscription, onClose, onCopy,
   }, []);
 
   useEffect(() => {
+    setLogsShare(null);
     if (open && subscription?.ID) {
       // 重置状态
       setSearchQuery('');
@@ -417,20 +414,9 @@ export default function ShareManageDialog({ open, subscription, onClose, onCopy,
     setConfirmOpen(true);
   };
 
-  const handleViewLogs = async (share, e) => {
-    e?.stopPropagation();
-    setLogsShareName(share.name || t('subscriptions.share.unnamed'));
-    setLogsLoading(true);
-    setLogsOpen(true);
-    try {
-      const res = await getShareLogs(share.id);
-      setLogs(res.data || []);
-    } catch (error) {
-      console.error('Failed to get logs:', error);
-      setLogs([]);
-    } finally {
-      setLogsLoading(false);
-    }
+  const handleViewLogs = (share, event) => {
+    event?.stopPropagation();
+    setLogsShare(share);
   };
 
   const handleQrCode = (url, title) => {
@@ -1276,13 +1262,14 @@ export default function ShareManageDialog({ open, subscription, onClose, onCopy,
         </DialogActions>
       </Dialog>
 
-      <AccessLogsDialog
-        open={logsOpen}
-        logs={logs}
-        loading={logsLoading}
-        title={t('subscriptions.share.logsTitle', { name: logsShareName })}
-        onClose={() => setLogsOpen(false)}
-      />
+      {open && logsShare && (
+        <AccessLogsDialog
+          key={logsShare.id}
+          shareId={logsShare.id}
+          title={t('subscriptions.share.logsTitle', { name: logsShare.name || t('subscriptions.share.unnamed') })}
+          onClose={() => setLogsShare(null)}
+        />
+      )}
 
       <QrCodeDialog open={qrOpen} title={qrTitle} url={qrUrl} onClose={() => setQrOpen(false)} onCopy={onCopy} />
 

@@ -3099,7 +3099,10 @@
     "accessLogs": {
       "title": "Access Logs",
       "invalidSubscription": "Invalid subscription ID",
+      "invalidQuery": "Invalid access log query",
+      "loading": "Loading access logs",
       "loadFailed": "Failed to load access logs",
+      "retry": "Retry",
       "ip": "IP Address",
       "region": "Source Region",
       "visits": "Visits",

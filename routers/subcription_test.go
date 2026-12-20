@@ -2,6 +2,7 @@ package routers
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"sublink/database"
@@ -22,9 +23,11 @@ func TestSubscriptionAccessLogsAreReadOnDemand(t *testing.T) {
 	})
 	const loggedIP = "192.0.2.9"
 	const otherIP = "192.0.2.10"
+	Share(router)
 	for _, log := range []models.SubLogs{
-		{SubcriptionID: subscription.ID, IP: loggedIP, Count: 4},
-		{SubcriptionID: subscription.ID + 1, IP: otherIP, Count: 2},
+		{SubcriptionID: subscription.ID, ShareID: 11, IP: loggedIP, Count: 4},
+		{SubcriptionID: subscription.ID, ShareID: 12, IP: "192.0.2.11", Count: 9},
+		{SubcriptionID: subscription.ID + 1, ShareID: 13, IP: otherIP, Count: 2},
 	} {
 		if err := database.DB.Create(&log).Error; err != nil {
 			t.Fatal(err)
@@ -61,5 +64,27 @@ func TestSubscriptionAccessLogsAreReadOnDemand(t *testing.T) {
 	}
 	if !bytes.Contains(logs, []byte(loggedIP)) || bytes.Contains(logs, []byte(otherIP)) {
 		t.Fatal("access log endpoint did not return only the selected subscription's logs")
+	}
+
+	for _, test := range []struct {
+		path  string
+		total int64
+		ip    string
+	}{
+		{path + "?page=1&pageSize=1&sortBy=count&sortOrder=desc", 2, "192.0.2.11"},
+		{"/api/v1/shares/logs?shareId=11&page=1&pageSize=1", 1, loggedIP},
+	} {
+		var response struct {
+			Code int
+			Data models.AccessLogPage
+		}
+		if err := json.Unmarshal(get(test.path), &response); err != nil || response.Code != http.StatusOK ||
+			response.Data.Total != test.total || len(response.Data.Items) != 1 || response.Data.Items[0].IP != test.ip {
+			t.Fatalf("unexpected access log page for %s: %+v, err = %v", test.path, response, err)
+		}
+	}
+	var invalid struct{ Code int }
+	if err := json.Unmarshal(get(path+"?page=1&pageSize=101"), &invalid); err != nil || invalid.Code != http.StatusBadRequest {
+		t.Fatalf("oversized page returned %+v, err = %v", invalid, err)
 	}
 }

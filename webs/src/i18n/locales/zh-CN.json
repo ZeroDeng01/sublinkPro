@@ -3099,7 +3099,10 @@
     "accessLogs": {
       "title": "访问记录",
       "invalidSubscription": "无效的订阅 ID",
+      "invalidQuery": "访问日志查询参数无效",
+      "loading": "正在加载访问日志",
       "loadFailed": "获取访问日志失败",
+      "retry": "重试",
       "ip": "IP 地址",
       "region": "来源地区",
       "visits": "访问次数",

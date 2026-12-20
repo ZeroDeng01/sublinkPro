@@ -318,24 +318,6 @@ func ShareRefreshToken(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 200, "msg": "Token已刷新", "data": gin.H{"token": newToken}})
 }
 
-// ShareLogs 获取分享的访问日志
-func ShareLogs(c *gin.Context) {
-	shareIdStr := c.Query("shareId")
-	shareId, err := strconv.Atoi(shareIdStr)
-	if err != nil || shareId <= 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "msg": "无效的分享ID"})
-		return
-	}
-
-	logs, err := models.GetShareAccessLogs(c.Request.Context(), shareId)
-	if err != nil {
-		utils.Error("查询分享访问日志失败: %v", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "msg": "获取分享访问日志失败"})
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{"code": 200, "data": logs})
-}
-
 // ShareBatchAdd 批量创建分享
 func ShareBatchAdd(c *gin.Context) {
 	var req ShareBatchCreateReq

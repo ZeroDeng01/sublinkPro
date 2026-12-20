@@ -75,11 +75,12 @@ export function deleteShare(id) {
  * 获取分享的访问日志
  * @param {number} shareId 分享ID
  */
-export function getShareLogs(shareId) {
+export function getShareLogs(shareId, params, signal) {
   return request({
     url: '/v1/shares/logs',
     method: 'get',
-    params: { shareId }
+    params: { ...params, shareId },
+    signal
   });
 }
 

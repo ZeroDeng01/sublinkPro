@@ -55,6 +55,8 @@ Case 3: Access tracking
 └── IP geolocation helps show user distribution
 ```
 
+The access logs dialog loads 20 records per page. Search and sorting apply to the full history of the selected subscription or share.
+
 ---
 
 ## Upgrade Notes

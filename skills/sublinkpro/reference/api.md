@@ -237,6 +237,8 @@ Supported clients can pass `includeLogs=false` to skip reading `SubLogs`. Demo m
 ### Get Subscription Access Logs
 **GET** `/subcription/:id/access-logs` — returns the selected subscription's access log records, including client IP, region, visit count, and last visit. Requires authentication and is restricted in demo mode.
 
+Both this endpoint and `GET /shares/logs?shareId=123` return a legacy array when called without paging. Pass `page=1&pageSize=20` to receive `{items, total, filteredTotal}` inside `data`. `pageSize` accepts 1–100 and defaults to 20. The optional `keyword` filters IP and region across all records. `sortBy` accepts `ip`, `region`, `count`, and `date`, and `sortOrder` accepts `asc` and `desc`. The default sort is newest first.
+
 ### Delete Subscription
 **DELETE** `/subcription/delete` (query: `?id=123`)
 

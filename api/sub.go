@@ -139,22 +139,6 @@ func SubGet(c *gin.Context) {
 	utils.OkDetailed(c, "node get", subs)
 }
 
-func SubAccessLogs(c *gin.Context) {
-	id, err := strconv.Atoi(c.Param("id"))
-	if err != nil || id <= 0 {
-		utils.FailWithCodeI18n(c, http.StatusBadRequest, "无效的订阅ID", "subscriptions.accessLogs.invalidSubscription", nil)
-		return
-	}
-	c.Header("Cache-Control", "private, no-store")
-	logs, err := models.GetSubscriptionAccessLogs(c.Request.Context(), id)
-	if err != nil {
-		utils.Error("查询订阅访问日志失败: %v", err)
-		utils.FailWithCodeI18n(c, http.StatusInternalServerError, "获取订阅访问日志失败", "subscriptions.accessLogs.loadFailed", nil)
-		return
-	}
-	utils.OkDetailed(c, "获取成功", logs)
-}
-
 func validateSubscriptionNodeNameRule(c *gin.Context, rule string) bool {
 	invalid := models.ValidateNodeNameRule(rule)
 	if invalid == nil {

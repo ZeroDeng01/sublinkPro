@@ -26,7 +26,6 @@ import RefreshButton from 'components/RefreshButton';
 import Pagination from 'components/Pagination';
 import {
   getSubscriptions,
-  getSubscriptionAccessLogs,
   addSubscription,
   updateSubscription,
   deleteSubscription,
@@ -174,12 +173,7 @@ export default function SubscriptionList() {
   const [clientUrls] = useState({});
 
   // 访问记录对话框
-  const [logsDialogOpen, setLogsDialogOpen] = useState(false);
-  const [currentLogs, setCurrentLogs] = useState([]);
-  const [logsLoading, setLogsLoading] = useState(false);
-  const logsRequest = useRef(null);
-
-  useEffect(() => () => logsRequest.current?.abort(), []);
+  const [logsSubscriptionId, setLogsSubscriptionId] = useState(null);
 
   // 排序模式
   const [sortingSubId, setSortingSubId] = useState(null);
@@ -957,28 +951,7 @@ export default function SubscriptionList() {
   };
 
   // === 访问记录 ===
-  const handleLogs = async (sub) => {
-    logsRequest.current?.abort();
-    const controller = new AbortController();
-    logsRequest.current = controller;
-    setCurrentLogs([]);
-    setLogsLoading(true);
-    setLogsDialogOpen(true);
-    try {
-      const response = await getSubscriptionAccessLogs(sub.ID, controller.signal);
-      if (!controller.signal.aborted) setCurrentLogs(response.data || []);
-    } catch (error) {
-      if (!controller.signal.aborted) showMessage(error.message || t('subscriptions.accessLogs.loadFailed'), 'error');
-    } finally {
-      if (!controller.signal.aborted) setLogsLoading(false);
-    }
-  };
-
-  const closeLogs = () => {
-    logsRequest.current?.abort();
-    setLogsDialogOpen(false);
-    setCurrentLogs([]);
-  };
+  const handleLogs = (sub) => setLogsSubscriptionId(sub.ID);
 
   // === 排序功能 ===
   const handleStartSort = (sub) => {
@@ -1345,7 +1318,9 @@ export default function SubscriptionList() {
       <QrCodeDialog open={qrDialogOpen} title={qrTitle} url={qrUrl} onClose={() => setQrDialogOpen(false)} onCopy={copyToClipboard} />
 
       {/* 访问记录对话框 */}
-      <AccessLogsDialog open={logsDialogOpen} logs={currentLogs} loading={logsLoading} onClose={closeLogs} />
+      {logsSubscriptionId !== null && (
+        <AccessLogsDialog key={logsSubscriptionId} subscriptionId={logsSubscriptionId} onClose={() => setLogsSubscriptionId(null)} />
+      )}
 
       {/* 提示消息 */}
       <Snackbar
