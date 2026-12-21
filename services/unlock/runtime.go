@@ -106,3 +106,26 @@ func containsAny(text string, needles []string) bool {
 	}
 	return false
 }
+
+// cloudflareChallengeMarkers are signatures of a Cloudflare blocking
+// challenge page. The passive JSD detector script
+// (/cdn-cgi/challenge-platform/scripts/jsd/main.js) is deliberately absent:
+// normal 200 pages embed it and it does not indicate a challenge.
+var cloudflareChallengeMarkers = []string{
+	"just a moment",
+	"cf-chl",
+	"_cf_chl_opt",
+	"/cdn-cgi/challenge-platform/h/",
+	"orchestrate/chl_page",
+	"checking your browser",
+}
+
+// isCloudflareChallenge reports whether the response is a Cloudflare browser
+// challenge (WAF / TLS-fingerprint interstitial) rather than the target page.
+// Such responses carry no information about regional availability.
+func isCloudflareChallenge(resp *unlockHTTPResponse) bool {
+	if strings.Contains(strings.ToLower(resp.Header.Get("Cf-Mitigated")), "challenge") {
+		return true
+	}
+	return containsAny(resp.Body, cloudflareChallengeMarkers)
+}
