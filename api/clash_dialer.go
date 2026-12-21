@@ -1,6 +1,7 @@
 package api
 
 import (
+	"fmt"
 	"strings"
 
 	"sublink/models"
@@ -18,6 +19,7 @@ type clashDialerPlan struct {
 	aliases       map[string]string
 	intermediates map[string]clashDialer
 	targets       map[int]clashDialer
+	groups        []models.CustomProxyGroup
 }
 
 func buildClashDialerPlan(nodes []models.Node, rules []models.SubscriptionChainRule, names map[int]string) clashDialerPlan {
@@ -27,6 +29,7 @@ func buildClashDialerPlan(nodes []models.Node, rules []models.SubscriptionChainR
 		intermediates: make(map[string]clashDialer),
 		targets:       make(map[int]clashDialer),
 	}
+	groups := make(map[string]models.CustomProxyGroup)
 	for _, node := range nodes {
 		result, rule := models.MatchSubscriptionChainRule(node, rules, nodes, names)
 		if result == nil {
@@ -42,9 +45,22 @@ func buildClashDialerPlan(nodes []models.Node, rules []models.SubscriptionChainR
 				plan.addIntermediate(link.ProxyName, clashDialer{name: link.DialerProxy, rule: rule, entry: entry})
 			}
 		}
+		for _, group := range result.CustomGroups {
+			if _, exists := groups[group.Name]; !exists {
+				groups[group.Name] = group
+			}
+		}
 		for name, dialer := range result.GroupMemberDialerMap {
 			plan.addIntermediate(name, clashDialer{name: dialer, rule: rule, entry: entry})
 		}
+	}
+	for _, group := range models.CollectCustomProxyGroups(rules, nodes, names) {
+		if resolved, ok := groups[group.Name]; ok {
+			group = resolved
+		} else if len(group.Proxies) == 0 {
+			continue
+		}
+		plan.groups = append(plan.groups, group)
 	}
 	return plan
 }
@@ -72,6 +88,7 @@ func (p clashDialerPlan) nodeDefault(node models.Node) string {
 		if finalName, ok := p.names[node.DialerProxyNodeID]; ok {
 			return finalName
 		}
+		return fmt.Sprintf("#%d", node.DialerProxyNodeID)
 	}
 	return node.SubscriptionDialerName()
 }

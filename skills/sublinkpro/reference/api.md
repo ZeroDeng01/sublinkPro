@@ -305,6 +305,8 @@ Pass this rule as `NodeNameRule` in the existing subscription add, update, or pr
 - **GET** `/subcription/{id}/chain-options`
 - **GET** `/subcription/{id}/chain-rules/preview` — full chain graph and node matches in the existing `none` script context. Pass `?view=export-dialers` for the Clash/Mihomo node and chain settings before protocol link parsing and `subMod` scripts, including `exportDialer` and `exportSource` (`rule`, `node`, or `none`). In either view, `entryProxy` is the first hop.
 
+`/c?client=clash`, `/c?client=mihomo`, and `/c?client=stash` return HTTP `502` and a diagnostic when the dependency graph cannot be rendered safely. Depending on the group definition, this can report a cycle path, an unavailable reference, or a missing configured fallback. Automatic member lists exclude candidates that would close a cycle.
+
 ---
 
 ## Shares

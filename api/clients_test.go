@@ -100,7 +100,7 @@ func setupClientsAPITestDB(t *testing.T) {
 	})
 }
 
-func createClientSubscriptionFixture(t *testing.T, clashTemplatePath, surgeTemplatePath, subName, token, linkName string) {
+func createClientSubscriptionFixture(t *testing.T, clashTemplatePath, surgeTemplatePath, subName, token, linkName string) (models.Subcription, models.Node) {
 	t.Helper()
 
 	sub := models.Subcription{
@@ -140,6 +140,7 @@ func createClientSubscriptionFixture(t *testing.T, clashTemplatePath, surgeTempl
 	if err := share.Add(); err != nil {
 		t.Fatalf("add share for %s: %v", subName, err)
 	}
+	return sub, node
 }
 
 func expireClientSubscriptionShare(t *testing.T, token string) {

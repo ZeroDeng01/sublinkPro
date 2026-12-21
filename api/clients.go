@@ -753,7 +753,7 @@ func buildPreparedMihomoYAML(c *gin.Context, prepared preparedClientResponse) (m
 	nodeNamePlan := buildClientNodeNamePlan(sub)
 	nodeNameMap := nodeNamePlan.NodeNameMap
 	dialerPlan := buildClashDialerPlan(sub.Nodes, chainRules, nodeNameMap)
-	customGroups := models.CollectCustomProxyGroups(chainRules, sub.Nodes, nodeNameMap)
+	customGroups := dialerPlan.groups
 
 	preserveClashExtra := prepared.ClientType == "clash" || prepared.ClientType == "mihomo"
 	for idx, v := range sub.Nodes {
@@ -761,7 +761,7 @@ func buildPreparedMihomoYAML(c *gin.Context, prepared preparedClientResponse) (m
 		// 优先级：中间节点映射 > 目标节点映射 > 节点自身设置
 		finalNodeName := nodeNamePlan.NodeNameAt(idx, v.ID)
 		// 使用最终名称重写链接，确保 proxy.name 与代理组、dialer-proxy 引用一致。
-		nodeLink := utils.RenameNodeLink(v.Link, finalNodeName)
+		nodeLink := protocol.RenameNodeLink(v.Link, finalNodeName)
 		dialerProxy := dialerPlan.resolve(v, finalNodeName).name
 		omitDialer := dialerProxy == "" && v.OmitsSubscriptionDialer()
 
@@ -775,7 +775,7 @@ func buildPreparedMihomoYAML(c *gin.Context, prepared preparedClientResponse) (m
 				if i < len(splitNames) && splitNames[i] != "" {
 					linkName = splitNames[i]
 				}
-				renamedLink := utils.RenameNodeLink(link, linkName)
+				renamedLink := protocol.RenameNodeLink(link, linkName)
 				links[i] = renamedLink
 				urls = append(urls, protocol.Urls{
 					Url:             renamedLink,
@@ -850,10 +850,11 @@ func buildPreparedMihomoYAML(c *gin.Context, prepared preparedClientResponse) (m
 
 	DecodeClash, err := protocol.EncodeClash(urls, configs)
 	if err != nil {
-		_, _ = c.Writer.WriteString(err.Error())
+		c.String(http.StatusBadGateway, "%s", err)
 		return mihomoBridgeOutput{}, false, false
 	}
 	// 执行脚本
+	modified := false
 	for _, script := range sub.ScriptsWithSort {
 		res, err := utils.RunScript(script.Content, string(DecodeClash), "clash")
 		if err != nil {
@@ -861,6 +862,13 @@ func buildPreparedMihomoYAML(c *gin.Context, prepared preparedClientResponse) (m
 			continue
 		}
 		DecodeClash = []byte(res)
+		modified = true
+	}
+	if modified {
+		if err := protocol.CheckClashDependencies(DecodeClash); err != nil {
+			c.String(http.StatusBadGateway, "subMod: %s", err)
+			return mihomoBridgeOutput{}, false, false
+		}
 	}
 	return mihomoBridgeOutput{Body: DecodeClash, Resolved: resolved}, true, true
 }
@@ -885,6 +893,15 @@ func renderPreparedConvertedClient(c *gin.Context, prepared preparedClientRespon
 	if err != nil {
 		c.String(http.StatusBadGateway, "Sub-Store conversion failed: %s", err.Error())
 		return
+	}
+	switch prepared.ClientType {
+	case "stash", "clashmeta", "clash-meta":
+		body, err := protocol.CompleteClashProxyList(bridge.Body, []byte(converted.Body))
+		if err != nil {
+			c.String(http.StatusBadGateway, "Sub-Store: %s", err)
+			return
+		}
+		converted.Body = string(body)
 	}
 	c.Writer.Header().Set("Content-Type", converted.ContentType)
 	writeSubscriptionContent(c, converted.Body)

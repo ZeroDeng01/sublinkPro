@@ -3,6 +3,7 @@ package models
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sublink/cache"
 	"sublink/database"
 	"sublink/utils"
@@ -405,6 +406,9 @@ func (r *SubscriptionChainRule) ResolveChainLinks(allNodes []Node, nodeNameMap m
 
 			// 收集匹配的节点并生成自定义代理组
 			proxies := r.getMatchingNodeNames(allNodes, item.NodeConditions, nodeNameMap)
+			if i > 0 && !result.Links[i-1].IsGroup {
+				proxies = slices.DeleteFunc(proxies, func(name string) bool { return name == prevProxyName })
+			}
 			if len(proxies) == 0 {
 				utils.Warn("[ChainRule] 自定义代理组 %s 没有匹配的节点", item.GroupName)
 			}
@@ -562,56 +566,30 @@ func MatchSubscriptionChainRule(node Node, rules []SubscriptionChainRule, allNod
 
 // CollectCustomProxyGroups 收集所有规则中的自定义代理组
 func CollectCustomProxyGroups(rules []SubscriptionChainRule, allNodes []Node, nodeNameMap map[int]string) []CustomProxyGroup {
-	groupMap := make(map[string]CustomProxyGroup)
-
+	seen := make(map[string]bool)
+	var groups []CustomProxyGroup
 	for _, rule := range rules {
 		if !rule.Enabled {
 			continue
 		}
-
 		items, err := rule.ParseChainConfig()
 		if err != nil {
 			continue
 		}
-
 		for _, item := range items {
-			if item.Type == "custom_group" {
-				if _, exists := groupMap[item.GroupName]; exists {
-					continue // 已存在同名组，跳过
-				}
-
-				// 获取匹配的节点名称
-				var proxies []string
-				if item.NodeConditions != nil {
-					for _, node := range allNodes {
-						if item.NodeConditions.EvaluateNode(node) {
-							if name, ok := nodeNameMap[node.ID]; ok {
-								proxies = append(proxies, name)
-							}
-						}
-					}
-				}
-
-				if len(proxies) > 0 {
-					group := CustomProxyGroup{
-						Name:          item.GroupName,
-						Type:          item.GroupType,
-						Proxies:       proxies,
-						URLTestConfig: item.URLTestConfig,
-					}
-					if group.Type == "" {
-						group.Type = "select"
-					}
-					groupMap[item.GroupName] = group
-				}
+			if item.Type != "custom_group" || seen[item.GroupName] {
+				continue
 			}
+			seen[item.GroupName] = true
+			members := rule.getMatchingNodeNames(allNodes, item.NodeConditions, nodeNameMap)
+			groupType := item.GroupType
+			if groupType == "" {
+				groupType = "select"
+			}
+			groups = append(groups, CustomProxyGroup{
+				Name: item.GroupName, Type: groupType, Proxies: members, URLTestConfig: item.URLTestConfig,
+			})
 		}
-	}
-
-	// 转换为切片
-	groups := make([]CustomProxyGroup, 0, len(groupMap))
-	for _, g := range groupMap {
-		groups = append(groups, g)
 	}
 	return groups
 }

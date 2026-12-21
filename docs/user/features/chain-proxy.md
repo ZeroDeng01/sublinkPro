@@ -95,6 +95,14 @@ Unlock checks and speed tests resolve their dialer from the same node settings a
 
 When a node filter script reconstructs an existing node, keep its `ID` to retain its dialer settings.
 
+### Circular dependencies
+
+When exporting a Clash, Mihomo, or Stash subscription, SublinkPro checks the resolved `dialer-proxy` and proxy-group references. A node cannot use itself as its upstream, including through nested groups. An explicit loop such as `A → Upstream → B → A` blocks the export and displays the cycle path.
+
+When a template group expands an empty member list, `__ALL_PROXIES__`, or `include-all-proxies`, SublinkPro excludes the candidates that would close a loop. The same check applies to condition-generated chain groups. For a template group that would become empty, add a safe explicit member or set `empty-fallback` to a safe proxy such as `REJECT`. SublinkPro reports the fallback in the output. Export fails when the group cannot be made safe with its configured members or fallback.
+
+Inline provider payloads and provider dialer overrides are part of the check. For a client-managed HTTP or file provider in an upstream chain, use a fixed `override.dialer-proxy` to make the members' upstream verifiable. Remote templates and proxy lists can change between saves, so their contents are checked during export when available. SublinkPro checks the result of subscription scripts and restores any required upstream groups when Stash conversion returns only the proxy list. It verifies the restored dependencies against the converted nodes. [Mihomo proxy groups](https://wiki.metacubex.one/en/config/proxy-groups/), [Stash proxy chains](https://stash.wiki/en/proxy-protocols/dialer-proxy).
+
 ### Common examples
 
 | Goal | Intermediate node condition | Target node condition |

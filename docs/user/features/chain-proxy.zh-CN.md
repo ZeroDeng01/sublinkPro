@@ -95,6 +95,14 @@ SublinkPro 为链式代理提供了极致的配置灵活性：
 
 节点过滤脚本如果重建已有节点，请保留该节点的 `ID`，以沿用它的前置代理设置。
 
+### 循环依赖
+
+导出 Clash、Mihomo 或 Stash 订阅时，SublinkPro 会校验解析后的 `dialer-proxy` 和策略组引用。节点不能以自身作为前置，多层策略组嵌套也适用。显式循环会阻止导出，并显示完整路径，例如 `A → 前置组 → B → A`。
+
+模板组通过空成员列表、`__ALL_PROXIES__` 或 `include-all-proxies` 自动补充成员时，SublinkPro 会排除造成循环的候选节点。按条件生成的链式策略组也会执行此检查。模板组过滤后为空时，可配置安全的显式成员，或用 `empty-fallback` 指定安全代理，例如 `REJECT`。输出会提示实际使用的兜底。若现有成员和兜底均无法安全使用，订阅会生成失败。
+
+内联代理提供者的成员和提供者的前置覆盖也纳入校验。前置链路使用由客户端加载的 HTTP 或文件提供者时，可以通过固定的 `override.dialer-proxy` 让成员的前置可校验。服务端在导出时校验届时可获取的远程模板和代理列表，并检查订阅脚本的输出。当 Stash 转换只返回代理列表时，SublinkPro 补齐所需前置策略组，再依据转换后的节点校验依赖。[Mihomo 策略组](https://wiki.metacubex.one/config/proxy-groups/)、[Stash 代理链](https://stash.wiki/proxy-protocols/dialer-proxy)。
+
 ### 常见配置示例
 
 | 目标 | 中间节点条件 | 目标节点条件 |
