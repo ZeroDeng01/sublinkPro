@@ -2,14 +2,18 @@ package unlock
 
 import (
 	"fmt"
+	"net/url"
 	"regexp"
 	"strings"
 	"sublink/models"
 )
 
 var youtubePremiumRegionPattern = regexp.MustCompile(`(?i)"INNERTUBE_CONTEXT_GL"\s*:\s*"([^"]+)"`)
+var youtubePremiumContentRegionPattern = regexp.MustCompile(`(?i)"contentRegion"\s*:\s*"([A-Za-z]{2})"`)
 
-const youtubePremiumProbeBodyLimit = 1024 * 1024
+// The premium page is now ~1 MB with the ad-free marker near the 887 KB mark;
+// keep headroom so the tail of the document is not truncated.
+const youtubePremiumProbeBodyLimit = 2 * 1024 * 1024
 const youtubePremiumCookie = "YSC=FSCWhKo2Zgw; VISITOR_PRIVACY_METADATA=CgJERRIEEgAgYQ%3D%3D; PREF=f7=4000; __Secure-YEC=CgtRWTBGTFExeV9Iayjele2yBjIKCgJERRIEEgAgYQ%3D%3D; SOCS=CAISOAgDEitib3FfaWRlbnRpZnlmcm9udGVuZHVpc2VydmVyXzIwMjQwNTI2LjAxX3AwGgV6aC1DTiACGgYIgMnpsgY; VISITOR_INFO1_LIVE=Di84mAIbgKY; __Secure-BUCKET=CGQ"
 
 type youTubePremiumUnlockChecker struct{}
@@ -38,6 +42,9 @@ func (youTubePremiumUnlockChecker) Check(runtime UnlockRuntime) models.UnlockPro
 
 func evaluateYouTubePremiumUnlockProbe(runtime UnlockRuntime, resp *unlockHTTPResponse) models.UnlockProviderResult {
 	if resp.StatusCode >= 200 && resp.StatusCode < 400 {
+		if isYouTubeConsentURL(resp.FinalURL) {
+			return models.UnlockProviderResult{Provider: models.UnlockProviderYouTube, Status: models.UnlockStatusUnknown, Region: runtime.LandingCountry, Reason: "consent_required"}
+		}
 		if strings.Contains(resp.Body, "www.google.cn") {
 			return models.UnlockProviderResult{Provider: models.UnlockProviderYouTube, Status: models.UnlockStatusRestricted, Region: "CN", Reason: "google_cn"}
 		}
@@ -46,6 +53,9 @@ func evaluateYouTubePremiumUnlockProbe(runtime UnlockRuntime, resp *unlockHTTPRe
 		}
 		region := extractYouTubePremiumRegion(resp.RawBody)
 		if strings.Contains(resp.Body, "ad-free") {
+			if region == "" {
+				region = runtime.LandingCountry
+			}
 			return models.UnlockProviderResult{Provider: models.UnlockProviderYouTube, Status: models.UnlockStatusAvailable, Region: region}
 		}
 		return models.UnlockProviderResult{Provider: models.UnlockProviderYouTube, Status: models.UnlockStatusUnknown, Region: region, Reason: "page_marker_missing"}
@@ -54,11 +64,23 @@ func evaluateYouTubePremiumUnlockProbe(runtime UnlockRuntime, resp *unlockHTTPRe
 }
 
 func extractYouTubePremiumRegion(body string) string {
-	matches := youtubePremiumRegionPattern.FindStringSubmatch(body)
-	if len(matches) < 2 {
-		return ""
+	for _, pattern := range []*regexp.Regexp{youtubePremiumRegionPattern, youtubePremiumContentRegionPattern} {
+		if matches := pattern.FindStringSubmatch(body); len(matches) >= 2 {
+			return strings.ToUpper(strings.TrimSpace(matches[1]))
+		}
 	}
-	return strings.ToUpper(strings.TrimSpace(matches[1]))
+	return ""
+}
+
+// isYouTubeConsentURL reports whether the probe landed on the EU consent
+// interstitial instead of the premium page.
+func isYouTubeConsentURL(finalURL string) bool {
+	parsed, err := url.Parse(strings.TrimSpace(finalURL))
+	if err != nil {
+		return false
+	}
+	host := strings.ToLower(parsed.Hostname())
+	return host == "consent.youtube.com" || host == "consent.google.com"
 }
 
 func init() {
