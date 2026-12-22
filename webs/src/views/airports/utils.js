@@ -14,6 +14,35 @@ export const parseAirportPriority = (value) => {
   return priority >= -2147483648 && priority <= 2147483647 ? priority : null;
 };
 
+export const createAirportRetentionForm = (policy) => ({
+  delayMode: policy?.delayMode || 'off',
+  maxDelayMs: policy?.maxDelayMs > 0 ? String(policy.maxDelayMs) : '',
+  speedMode: policy?.speedMode || 'off',
+  minSpeedMBps: policy?.minSpeedMBps > 0 ? String(policy.minSpeedMBps) : '',
+  match: policy?.match || 'any',
+  maxAgeHours: String(policy?.maxAgeHours || 24),
+  unlimited: policy?.maxAgeHours === 0
+});
+
+export const parseAirportRetentionForm = (form) => {
+  const { delayMode, speedMode, match } = form;
+  const maxDelayMs = delayMode === 'below' ? Number(form.maxDelayMs) : 0;
+  const minSpeedMBps = speedMode === 'above' ? Number(form.minSpeedMBps) : 0;
+  const enabled = delayMode !== 'off' || speedMode !== 'off';
+  const maxAgeHours = enabled ? (form.unlimited ? 0 : Number(form.maxAgeHours)) : 24;
+
+  if (delayMode === 'below' && (!Number.isInteger(maxDelayMs) || maxDelayMs <= 0 || maxDelayMs > 2147483647)) {
+    return { error: 'delay' };
+  }
+  if (speedMode === 'above' && (!Number.isFinite(minSpeedMBps) || minSpeedMBps <= 0)) {
+    return { error: 'speed' };
+  }
+  if (enabled && !form.unlimited && (!Number.isInteger(maxAgeHours) || maxAgeHours <= 0 || maxAgeHours > 2147483647)) {
+    return { error: 'age' };
+  }
+  return { policy: { delayMode, maxDelayMs, speedMode, minSpeedMBps, match, maxAgeHours } };
+};
+
 const isHwidHeader = (header) => header.key.trim().toLowerCase() === 'x-hwid';
 
 export const getAirportHwidHeaderState = (requestHeaders) => {

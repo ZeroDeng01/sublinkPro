@@ -1,6 +1,36 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { getAirportHwidHeaderState, getAirportTestState, parseAirportPriority, withGeneratedAirportHwid } from './utils.js';
+import {
+  createAirportRetentionForm,
+  getAirportHwidHeaderState,
+  getAirportTestState,
+  parseAirportPriority,
+  parseAirportRetentionForm,
+  withGeneratedAirportHwid
+} from './utils.js';
+
+test('airport retention defaults to off and uses 24 hours when enabled', () => {
+  const form = createAirportRetentionForm();
+  assert.deepEqual(parseAirportRetentionForm(form).policy, {
+    delayMode: 'off',
+    maxDelayMs: 0,
+    speedMode: 'off',
+    minSpeedMBps: 0,
+    match: 'any',
+    maxAgeHours: 24
+  });
+  assert.equal(parseAirportRetentionForm({ ...form, delayMode: 'passed' }).policy.maxAgeHours, 24);
+});
+
+test('airport retention edits unlimited validity and validates thresholds and hours', () => {
+  const policy = { delayMode: 'below', maxDelayMs: 250, speedMode: 'above', minSpeedMBps: 1.25, match: 'all', maxAgeHours: 0 };
+  const form = createAirportRetentionForm(policy);
+  assert.deepEqual(parseAirportRetentionForm(form).policy, policy);
+  assert.equal(parseAirportRetentionForm({ ...form, maxDelayMs: '2.5' }).error, 'delay');
+  assert.equal(parseAirportRetentionForm({ ...form, minSpeedMBps: '' }).error, 'speed');
+  assert.equal(parseAirportRetentionForm({ ...form, unlimited: false, maxAgeHours: '0' }).error, 'age');
+  assert.equal(parseAirportRetentionForm({ ...form, unlimited: false, maxAgeHours: '36' }).policy.maxAgeHours, 36);
+});
 
 test('enabling X-HWID fills a blank header row and preserves other headers', () => {
   const blank = { key: '', value: '' };

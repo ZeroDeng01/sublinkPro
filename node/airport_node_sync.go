@@ -9,6 +9,7 @@ import (
 	"sublink/node/protocol"
 	"sublink/utils"
 	"sync"
+	"time"
 )
 
 // Serialize reconciliation and cache publication so concurrent airport updates
@@ -16,9 +17,9 @@ import (
 var airportNodeSyncMu sync.Mutex
 
 type airportNodeSyncResult struct {
-	added, updated, skipped, deleted, successCount int
-	changedIDs                                     []int
-	incomplete                                     bool
+	added, updated, skipped, deleted, retained, successCount int
+	changedIDs                                               []int
+	incomplete                                               bool
 }
 
 type syncNodeNames map[string]map[string]bool
@@ -30,7 +31,7 @@ func (names syncNodeNames) add(hash, name string) {
 	names[hash][name] = true
 }
 
-func syncAirportNodes(ctx context.Context, airport *models.Airport, subName string, proxies []protocol.Proxy, reporter TaskReporter, incomplete bool) (airportNodeSyncResult, error) {
+func syncAirportNodes(ctx context.Context, airport *models.Airport, subName string, proxies []protocol.Proxy, reporter TaskReporter, incomplete bool, retention *airportNodeRetentionInput) (airportNodeSyncResult, error) {
 	result := airportNodeSyncResult{incomplete: incomplete}
 	// Use pre-numbering names to identify deliberately distinct names sharing a config.
 	originalNames := make([]string, len(proxies))
@@ -56,6 +57,23 @@ func syncAirportNodes(ctx context.Context, airport *models.Airport, subName stri
 	if len(candidates) == 0 && result.incomplete {
 		return result, fmt.Errorf("订阅获取或转换不完整，未找到可导入的节点")
 	}
+	if result.incomplete {
+		retention = nil
+	}
+	var discardedHashes map[string]bool
+	var reconstructedHashes map[int]string
+	if retention != nil {
+		discardedHashes = make(map[string]bool, len(retention.discarded))
+		for _, proxy := range retention.discarded {
+			if err := ctx.Err(); err != nil {
+				return result, err
+			}
+			if hash := airportProxyContentHash(*proxy); hash != "" {
+				discardedHashes[hash] = true
+			}
+		}
+		reconstructedHashes = make(map[int]string)
+	}
 
 	airportNodeSyncMu.Lock()
 	defer airportNodeSyncMu.Unlock()
@@ -63,11 +81,12 @@ func syncAirportNodes(ctx context.Context, airport *models.Airport, subName stri
 	if err != nil {
 		return result, err
 	}
-	existingLinks, existingGroups := indexExistingSyncNodes(existing, candidates, requestedNames)
-	var unmatchedLinks []models.Node
+	snapshotTime := time.Now()
+	existingLinks, existingGroups := indexExistingSyncNodes(existing, candidates, requestedNames, reconstructedHashes)
+	var unmatchedLinks []models.AirportNodeIdentity
 	for _, candidate := range candidates {
 		if existingLinks[candidate.Link].ID == 0 {
-			unmatchedLinks = append(unmatchedLinks, candidate)
+			unmatchedLinks = append(unmatchedLinks, models.AirportNodeIdentity{Link: candidate.Link, ContentHash: candidate.ContentHash})
 		}
 	}
 	crossDedup, _ := models.GetSetting("cross_airport_dedup_enabled")
@@ -121,6 +140,7 @@ func syncAirportNodes(ctx context.Context, airport *models.Airport, subName stri
 				matched[old.ID] = true
 				result.skipped++
 				if !foreignLinks[candidate.Link] {
+					retention.recordAdmittedNode(i, &candidate, true)
 					if update, changed := buildAirportSyncUpdate(airport, old, candidate); changed || old.ContentHash != candidate.ContentHash {
 						change.Update = append(change.Update, update)
 						status = "updated"
@@ -128,11 +148,14 @@ func syncAirportNodes(ctx context.Context, airport *models.Airport, subName stri
 							result.changedIDs = append(result.changedIDs, old.ID)
 						}
 					}
+				} else {
+					retention.recordAdmittedNode(i, &old, false)
 				}
 			case foreignLinks[candidate.Link] || (foreignHashes[candidate.ContentHash] && crossDedup != "false" && !multi):
 				result.skipped++
 			default:
 				change.Add = append(change.Add, candidate)
+				retention.recordAdmittedNode(i, &candidate, true)
 				status = "added"
 			}
 		}
@@ -141,11 +164,24 @@ func syncAirportNodes(ctx context.Context, airport *models.Airport, subName stri
 		})
 	}
 	if !result.incomplete {
+		var retained map[int]bool
+		if retention != nil && len(matched) < len(existing) {
+			retained, err = retention.selectNodes(ctx, airport, existing, matched, requestedNames, discardedHashes, reconstructedHashes, crossDedup != "false", snapshotTime)
+			if err != nil {
+				return result, err
+			}
+		}
 		for _, old := range existing {
-			if !matched[old.ID] {
+			switch {
+			case retained[old.ID]:
+				if old.SourceSort != 0 {
+					change.ResetSourceSort = append(change.ResetSourceSort, old.ID)
+				}
+			case !matched[old.ID]:
 				change.Delete = append(change.Delete, old.ID)
 			}
 		}
+		result.retained = len(retained)
 	}
 	change.SuccessCount = len(matched) + len(change.Add)
 	addedIDs, err := models.ApplyAirportNodeSync(ctx, airport.ID, change)
@@ -183,7 +219,7 @@ func buildAirportSyncNode(airport *models.Airport, subName string, proxy protoco
 	return node, nil
 }
 
-func indexExistingSyncNodes(existing, candidates []models.Node, requested syncNodeNames) (map[string]models.Node, map[string]map[string][]models.Node) {
+func indexExistingSyncNodes(existing, candidates []models.Node, requested syncNodeNames, reconstructedHashes map[int]string) (map[string]models.Node, map[string]map[string][]models.Node) {
 	links := make(map[string]models.Node, len(existing))
 	groups := make(map[string]map[string][]models.Node, len(existing))
 	candidateHashes := make(map[string]string, len(candidates))
@@ -200,11 +236,12 @@ func indexExistingSyncNodes(existing, candidates []models.Node, requested syncNo
 		} else if len(requested) > 0 && requested[hash] == nil {
 			// Older rows may have hashed the YAML AST. Reuse a row for a renamed
 			// node only when its saved configuration reconstructs the current hash.
-			if proxy, err := protocol.LinkToProxy(protocol.Urls{Url: old.Link, ClashExtra: old.ClashExtra}, protocol.OutputConfig{}); err == nil {
-				proxy.Server = utils.WrapIPv6Host(proxy.Server)
-				if reconstructed := protocol.GenerateProxyContentHash(proxy); requested[reconstructed] != nil {
-					hash = reconstructed
-				}
+			reconstructed := reconstructAirportNodeHash(old)
+			if reconstructedHashes != nil {
+				reconstructedHashes[old.ID] = reconstructed
+			}
+			if requested[reconstructed] != nil {
+				hash = reconstructed
 			}
 		}
 		name := syncExistingNodeName(old)

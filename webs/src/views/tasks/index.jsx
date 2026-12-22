@@ -285,6 +285,14 @@ const parseTaskResult = (result) => {
   return result;
 };
 
+const getTaskMessage = (task, t) => {
+  if (task.type === 'sub_update') {
+    const result = parseTaskResult(task.result);
+    if (typeof result?.retained === 'number') return t('tasks.subscriptionRetentionSummary', result);
+  }
+  return task.message;
+};
+
 const getMigrationWarnings = (task) => {
   if (task?.type !== 'db_migration') return [];
   const parsedResult = parseTaskResult(task.result);
@@ -397,6 +405,7 @@ const TaskMobileCard = ({ task, onStop, canStop, theme, tokens }) => {
   const { t, i18n } = useTranslation();
   const migrationWarnings = useMemo(() => getMigrationWarnings(task), [task]);
   const unlockSummary = useMemo(() => getTaskUnlockSummary(task, t), [task, t]);
+  const taskMessage = getTaskMessage(task, t);
   const taskTypeMeta = getTaskTypeMeta(task.type, t);
   const durationAccent = task.status === 'running' ? theme.palette.primary.main : tokens.primaryText;
 
@@ -415,10 +424,10 @@ const TaskMobileCard = ({ task, onStop, canStop, theme, tokens }) => {
             <Typography variant="subtitle2" fontWeight={600} noWrap sx={{ color: tokens.primaryText }}>
               {task.name}
             </Typography>
-            {task.message && (
-              <Tooltip title={task.message} arrow placement="top">
+            {taskMessage && (
+              <Tooltip title={taskMessage} arrow placement="top">
                 <Typography variant="caption" noWrap display="block" sx={{ color: tokens.secondaryText }}>
-                  {task.message}
+                  {taskMessage}
                 </Typography>
               </Tooltip>
             )}
@@ -1199,6 +1208,7 @@ export default function TaskList() {
                 ) : (
                   tasks.map((task) => {
                     const taskUnlockSummary = getTaskUnlockSummary(task, t);
+                    const taskMessage = getTaskMessage(task, t);
 
                     return (
                       <TableRow key={task.id} hover sx={tableRowSx}>
@@ -1206,14 +1216,14 @@ export default function TaskList() {
                           <Typography variant="body2" sx={{ fontWeight: 500, color: tokens.primaryText }}>
                             {task.name}
                           </Typography>
-                          {task.message && (
-                            <Tooltip title={task.message} arrow placement="top-start">
+                          {taskMessage && (
+                            <Tooltip title={taskMessage} arrow placement="top-start">
                               <Typography
                                 variant="caption"
                                 noWrap
                                 sx={{ maxWidth: 200, display: 'block', cursor: 'help', color: tokens.secondaryText }}
                               >
-                                {task.message}
+                                {taskMessage}
                               </Typography>
                             </Tooltip>
                           )}

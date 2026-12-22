@@ -176,7 +176,7 @@ func TestApplyAirportNodeFilterDistinguishesHTTPAndHTTPS(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := applyAirportNodeFilter(&tt.airport, proxies)
+			got := applyAirportNodeFilter(&tt.airport, proxies, nil)
 			if len(got) != len(tt.want) {
 				t.Fatalf("filtered proxies = %v, want names %v", proxyNames(got), tt.want)
 			}
@@ -213,7 +213,7 @@ func TestApplyAirportDeduplicationDistinguishesHTTPAndHTTPS(t *testing.T) {
 		DeduplicationRule: `{"mode":"protocol","protocolRules":{"http":["Server","Port"],"https":["Server","Port"]}}`,
 	}
 
-	got := applyAirportDeduplication(airport, proxies)
+	got := applyAirportDeduplication(airportDeduplicationRules(airport), proxies, nil)
 
 	// 期望：HTTP 组去重为 1 个，HTTPS 组去重为 1 个，共 2 个。
 	gotProtoCount := map[string]int{}

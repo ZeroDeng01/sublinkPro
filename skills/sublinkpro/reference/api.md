@@ -653,6 +653,28 @@ List and detail responses include `priority`, a signed 32-bit integer. Lists are
 
 Pull endpoints enqueue a task. A partial upstream response can import usable entries while retaining unmatched existing nodes, and the task result identifies the partial refresh. A failed database write rolls the refresh back. See [airport subscription management](https://github.com/ZeroDeng01/sublinkPro/blob/main/docs/user/features/airport.md) for node preservation behavior.
 
+Airport create, update, list, and detail support the `nodeRetention` object:
+
+```json
+{
+  "nodeRetention": {
+    "delayMode": "below",
+    "maxDelayMs": 250,
+    "speedMode": "above",
+    "minSpeedMBps": 5,
+    "match": "any",
+    "maxAgeHours": 24
+  }
+}
+```
+
+- `delayMode`: `off`, `passed`, or `below`. `below` requires a positive integer `maxDelayMs`.
+- `speedMode`: `off`, `passed`, or `above`. `above` requires a positive `minSpeedMBps`. Both threshold modes require success and use strict comparisons.
+- `match`: `any` (default) or `all`. `maxAgeHours`: nonnegative integer, default `24`, with `0` meaning unlimited. The age limit is inclusive and applied to each test's saved timestamp.
+- Both modes default to `off`. An update that omits `nodeRetention` keeps the stored policy. Supplying the object replaces the policy, using defaults for omitted fields.
+
+Retention applies only during complete pulls and only to nodes missing from the original upstream list. Existing filter and deduplication results take precedence. Historical protocol-field deduplication uses the nodes actually synced to the same airport. When retention is enabled, the completed pull task reports the number kept as `retained`.
+
 Country-fill fields apply during airport pulls and use Country Rules against upstream node names:
 
 - `autoFillCountry`: fills the country code for newly imported nodes whose country is empty.

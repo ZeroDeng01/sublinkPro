@@ -38,6 +38,7 @@ import { getReadableTextTokens, getSurfaceTokens } from 'themes/surfaceTokens';
 import { withAlpha } from 'utils/colorUtils';
 import AirportDeduplicationConfig from './AirportDeduplicationConfig';
 import AirportDialogSection from './AirportDialogSection';
+import AirportNodeRetentionConfig from './AirportNodeRetentionConfig';
 
 import { getAirportHwidHeaderState, USER_AGENT_OPTIONS, withGeneratedAirportHwid } from '../utils';
 
@@ -744,6 +745,17 @@ export default function AirportFormDialog({
               />
             </Stack>
           </AirportDialogSection>
+          <AirportDialogSection
+            title={t('airports.form.retention.title')}
+            surface={nestedPanelSurface}
+            borderColor={panelBorder}
+            titleColor={primaryText}
+          >
+            <AirportNodeRetentionConfig
+              value={airportForm.nodeRetention}
+              onChange={(nodeRetention) => setAirportForm({ ...airportForm, nodeRetention })}
+            />
+          </AirportDialogSection>
         </Stack>
       </DialogContent>
       <DialogActions
@@ -798,6 +810,7 @@ AirportFormDialog.propTypes = {
     protocolBlacklist: PropTypes.string,
     nodeNamePreprocess: PropTypes.string,
     deduplicationRule: PropTypes.string,
+    nodeRetention: AirportNodeRetentionConfig.propTypes.value,
     nodeNameUniquify: PropTypes.bool,
     nodeNamePrefix: PropTypes.string,
     nodeNameIntraUniquify: PropTypes.bool,

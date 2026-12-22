@@ -503,6 +503,32 @@
         "backfillDescription": "拉取时也为该机场已存在的节点解析并填充国家代码",
         "alert": "国家信息从节点名称中的国家关键词或 Emoji 旗帜解析而来，根据系统配置的国家规则进行匹配"
       },
+      "retention": {
+        "title": "历史节点保留",
+        "description": "完整更新时，按已保存的检测结果保留本次上游已不再提供的节点。两项都不参与时关闭。",
+        "delay": "延迟检测",
+        "speed": "下载测速",
+        "off": "不参与",
+        "passed": "上次检测通过",
+        "below": "上次延迟低于阈值",
+        "above": "上次下载速度高于阈值",
+        "maxDelay": "延迟阈值（ms）",
+        "minSpeed": "速度阈值（MB/s）",
+        "match": "条件组合",
+        "any": "满足任一",
+        "all": "全部满足",
+        "age": "检测结果有效期",
+        "limited": "仅最近结果",
+        "unlimited": "不限",
+        "hours": "有效期（小时）",
+        "recheckHelp": "如需复测历史节点，可使用定时节点检测，或在「更新后检测」中检测整个机场。",
+        "errors": {
+          "delay": "延迟阈值必须为有效的正整数",
+          "speed": "下载速度阈值必须大于 0",
+          "age": "请填写有效的正整数小时数，或选择不限",
+          "condition": "请选择有效的历史节点保留条件"
+        }
+      },
       "nodeProcessing": {
         "alert": "以下规则在拉取订阅时立即生效，过滤的节点不会存储到数据库",
         "globalRulesLink": "全局节点处理规则"
@@ -4366,6 +4392,7 @@
     "viewMigrationWarnings": "查看 {{count}} 条迁移警告",
     "migrationWarningSummary": "{{count}} 条迁移警告",
     "unlockSummary": "解锁检测命中 {{matched}}/{{total}}",
+    "subscriptionRetentionSummary": "新增 {{added}} · 更新 {{updated}} · 已存在或跳过 {{skipped}} · 删除 {{deleted}} · 保留历史 {{retained}}",
     "fields": {
       "name": "名称",
       "type": "类型",

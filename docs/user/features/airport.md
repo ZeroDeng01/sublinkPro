@@ -37,6 +37,16 @@ Changing YAML formatting, comments, or node order preserves matching node IDs, r
 
 If a selected HTTP provider fails or some entries cannot be converted, the refresh imports the usable nodes and keeps unmatched existing nodes. The task result indicates that the snapshot was incomplete. A refresh with no usable nodes fails and keeps existing nodes. A database write failure rolls back the refresh.
 
+#### Keep historical nodes based on test results
+
+Configure **Historical node retention** in the airport editor. It is disabled by default. A complete refresh evaluates only saved nodes that disappeared from the original upstream subscription and would otherwise be removed. Usual filtering and deduplication still apply to entries that appear upstream. When a historical node conflicts with a node actually synced to the same airport, the synced node takes precedence. Upstream entries skipped by cross-airport deduplication do not participate in that airport's historical protocol-field deduplication.
+
+- The latency condition accepts a successful latest check, optionally below a threshold in ms. The download condition accepts a successful latest speed test, optionally above a threshold in MB/s. A value equal to the threshold does not qualify.
+- When both conditions are enabled, match either by default or choose to require both. Set both conditions to Off to disable retention.
+- Test results are valid for the last **24 hours** by default. Change the number of hours or select Unlimited. Each condition uses its own latest saved result.
+
+Kept nodes retain their IDs, tags, test results, and downstream subscription selections. The task summary shows how many historical nodes were kept. The next complete refresh reevaluates nodes after a settings change, failed retest, or result expiry. A scheduled node check or a post-update check of the entire airport can retest historical nodes. Post-update checks limited to changed and new nodes exclude nodes that were only kept.
+
 ### Clash / mihomo `proxy-providers` compatibility
 
 - Airport subscription import supports `proxy-providers` in Clash / mihomo YAML. If top level `proxies` is missing but providers contain nodes, those provider nodes are expanded and imported as normal nodes.

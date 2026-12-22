@@ -77,6 +77,76 @@ func decodeAirportAPIResponse(t *testing.T, recorder *httptest.ResponseRecorder)
 	return decodeAPIResponse(t, recorder)
 }
 
+func TestAirportNodeRetentionAPIPersistence(t *testing.T) {
+	setupAirportAPITestDB(t)
+	const base = "/api/v1/airports"
+	body := map[string]any{"name": "Test retention", "url": "https://example.test/retention", "cronExpr": "0 */12 * * *"}
+	request := func(handler gin.HandlerFunc, method, path string, body any, params ...gin.Param) json.RawMessage {
+		t.Helper()
+		recorder := performAirportJSONRequest(t, handler, method, path, body, params...)
+		response := decodeAirportAPIResponse(t, recorder)
+		if response.Code != 200 {
+			t.Fatalf("%s %s failed: %s", method, path, response.Msg)
+		}
+		return response.Data
+	}
+	request(AirportAdd, http.MethodPost, base, body)
+	var airports []models.Airport
+	if err := json.Unmarshal(request(AirportList, http.MethodGet, base, nil), &airports); err != nil {
+		t.Fatal(err)
+	}
+	if len(airports) != 1 || airports[0].NodeRetention != models.DefaultAirportNodeRetention() {
+		t.Fatalf("unexpected default retention: %+v", airports)
+	}
+	id := strconv.Itoa(airports[0].ID)
+	param := gin.Param{Key: "id", Value: id}
+	path := base + "/" + id
+	update := func() {
+		t.Helper()
+		request(func(c *gin.Context) {
+			synctest.Test(t, func(*testing.T) { AirportUpdate(c) })
+		}, http.MethodPut, path, body, param)
+	}
+	assertPolicy := func(want models.AirportNodeRetention) {
+		t.Helper()
+		var stored, detail models.Airport
+		if err := database.DB.First(&stored, airports[0].ID).Error; err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(request(AirportGet, http.MethodGet, path, nil, param), &detail); err != nil {
+			t.Fatal(err)
+		}
+		if stored.NodeRetention != want || detail.NodeRetention != want {
+			t.Fatalf("stored %+v, returned %+v, want %+v", stored.NodeRetention, detail.NodeRetention, want)
+		}
+	}
+	body["nodeRetention"] = map[string]any{"delayMode": "below", "maxDelayMs": 250, "speedMode": "above", "minSpeedMBps": 2.5, "match": "all"}
+	update()
+	want := models.AirportNodeRetention{DelayMode: "below", MaxDelayMs: 250, SpeedMode: "above", MinSpeedMBps: 2.5, Match: "all", MaxAgeHours: 24}
+	assertPolicy(want)
+	delete(body, "nodeRetention")
+	update()
+	assertPolicy(want)
+	body["nodeRetention"] = map[string]any{"speedMode": "above", "minSpeedMBps": 0}
+	recorder := performAirportJSONRequest(t, AirportUpdate, http.MethodPut, path, body, param)
+	var failure struct {
+		I18nKey string `json:"i18nKey"`
+	}
+	if err := json.Unmarshal(recorder.Body.Bytes(), &failure); err != nil {
+		t.Fatal(err)
+	}
+	if failure.I18nKey != "airports.form.retention.errors.speed" {
+		t.Fatalf("unexpected validation result: %s", recorder.Body.String())
+	}
+	assertPolicy(want)
+	body["nodeRetention"] = map[string]any{"delayMode": "passed", "maxAgeHours": 0}
+	update()
+	assertPolicy(models.AirportNodeRetention{DelayMode: "passed", SpeedMode: "off", Match: "any"})
+	body["nodeRetention"] = map[string]any{"delayMode": "off", "speedMode": "off"}
+	update()
+	assertPolicy(models.DefaultAirportNodeRetention())
+}
+
 func TestAirportAddPersistsUpdateAfterDetectSettings(t *testing.T) {
 	setupAirportAPITestDB(t)
 

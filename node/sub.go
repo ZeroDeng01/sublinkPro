@@ -738,11 +738,18 @@ func scheduleClashToNodeLinks(ctx context.Context, id int, proxys []protocol.Pro
 		NodeNamePreprocess: globalPreprocess,
 	}
 
+	var retention *airportNodeRetentionInput
+	var discard func(*protocol.Proxy)
+	if !incomplete && airport.NodeRetention.Enabled() {
+		retention = &airportNodeRetentionInput{}
+		discard = func(proxy *protocol.Proxy) { retention.discarded = append(retention.discarded, proxy) }
+	}
+
 	// 3. 先应用全局过滤规则
 	if globalWhitelist != "" || globalBlacklist != "" ||
 		globalProtocolWhitelist != "" || globalProtocolBlacklist != "" {
 		originalCount := len(proxys)
-		proxys = applyAirportNodeFilter(globalAirport, proxys)
+		proxys = applyAirportNodeFilter(globalAirport, proxys, discard)
 		if len(proxys) < originalCount {
 			utils.Info("🌐全局过滤后节点数量：%d（原始：%d，过滤掉：%d）",
 				len(proxys), originalCount, originalCount-len(proxys))
@@ -752,13 +759,13 @@ func scheduleClashToNodeLinks(ctx context.Context, id int, proxys []protocol.Pro
 	// 4. 再应用机场特定过滤规则
 	if airport != nil {
 		originalCount := len(proxys)
-		proxys = applyAirportNodeFilter(airport, proxys)
+		proxys = applyAirportNodeFilter(airport, proxys, discard)
 		if len(proxys) < originalCount {
 			utils.Info("📦机场【%s】过滤后节点数量：%d（原始：%d，过滤掉：%d）", subName, len(proxys), originalCount, originalCount-len(proxys))
 		}
 		// 应用高级去重规则
 		beforeDedup := len(proxys)
-		proxys = applyAirportDeduplication(airport, proxys)
+		proxys = applyAirportDeduplication(airportDeduplicationRules(airport), proxys, retention)
 		if len(proxys) < beforeDedup {
 			utils.Info("🔄机场【%s】去重后节点数量：%d（去重前：%d，去重掉：%d）", subName, len(proxys), beforeDedup, beforeDedup-len(proxys))
 		}
@@ -777,18 +784,22 @@ func scheduleClashToNodeLinks(ctx context.Context, id int, proxys []protocol.Pro
 		proxys = applyAirportNodeNamePrefix(airport, proxys)
 	}
 
-	result, err := syncAirportNodes(ctx, airport, subName, proxys, reporter, incomplete)
+	result, err := syncAirportNodes(ctx, airport, subName, proxys, reporter, incomplete, retention)
 	if err != nil {
 		return nil, err
 	}
 	summary := fmt.Sprintf("新增: %d, 更新: %d, 已存在或跳过: %d, 删除: %d", result.added, result.updated, result.skipped, result.deleted)
+	taskResult := map[string]any{
+		"added": result.added, "updated": result.updated, "skipped": result.skipped, "deleted": result.deleted,
+	}
 	if result.incomplete {
 		summary += "。本次获取或转换不完整，已保留未匹配的旧节点"
+	} else if airport.NodeRetention.Enabled() {
+		summary += fmt.Sprintf(", 保留历史: %d", result.retained)
+		taskResult["retained"] = result.retained
 	}
 	utils.Info("订阅【%s】节点同步完成，成功处理 %d 个节点，%s", subName, result.successCount, summary)
-	reporter.ReportComplete("订阅更新完成 ("+summary+")", map[string]any{
-		"added": result.added, "updated": result.updated, "skipped": result.skipped, "deleted": result.deleted,
-	})
+	reporter.ReportComplete("订阅更新完成 ("+summary+")", taskResult)
 
 	// 触发webhook的完成事件
 	duration := time.Since(startTime)
@@ -843,7 +854,7 @@ func formatDurationSub(d time.Duration) string {
 
 // applyAirportNodeFilter 应用机场节点过滤规则
 // 根据机场配置的白名单/黑名单规则过滤代理节点
-func applyAirportNodeFilter(airport *models.Airport, proxys []protocol.Proxy) []protocol.Proxy {
+func applyAirportNodeFilter(airport *models.Airport, proxys []protocol.Proxy, discard func(*protocol.Proxy)) []protocol.Proxy {
 	if airport == nil {
 		return proxys
 	}
@@ -882,31 +893,20 @@ func applyAirportNodeFilter(airport *models.Airport, proxys []protocol.Proxy) []
 
 	// 过滤节点
 	result := make([]protocol.Proxy, 0, len(proxys))
-	for _, proxy := range proxys {
+	for i := range proxys {
+		proxy := &proxys[i]
 		nodeName := strings.TrimSpace(proxy.Name)
-		nodeProto := proxyProtocolName(proxy)
-
-		// 1. 名称黑名单检查（优先级最高）
-		if hasNameBlacklist && utils.MatchesNodeNameFilter(nameBlacklist, nodeName) {
+		nodeProto := proxyProtocolName(*proxy)
+		if (hasNameBlacklist && utils.MatchesNodeNameFilter(nameBlacklist, nodeName)) ||
+			(hasNameWhitelist && !utils.MatchesNodeNameFilter(nameWhitelist, nodeName)) ||
+			protocolBlacklistMap[nodeProto] ||
+			(len(protocolWhitelistMap) > 0 && !protocolWhitelistMap[nodeProto]) {
+			if discard != nil {
+				discard(proxy)
+			}
 			continue
 		}
-
-		// 2. 名称白名单检查
-		if hasNameWhitelist && !utils.MatchesNodeNameFilter(nameWhitelist, nodeName) {
-			continue
-		}
-
-		// 3. 协议黑名单检查
-		if len(protocolBlacklistMap) > 0 && protocolBlacklistMap[nodeProto] {
-			continue
-		}
-
-		// 4. 协议白名单检查
-		if len(protocolWhitelistMap) > 0 && !protocolWhitelistMap[nodeProto] {
-			continue
-		}
-
-		result = append(result, proxy)
+		result = append(result, *proxy)
 	}
 
 	return result
@@ -939,61 +939,67 @@ func applyAirportNodeRename(airport *models.Airport, proxys []protocol.Proxy) []
 	return proxys
 }
 
-// applyAirportDeduplication 应用机场高级去重规则
-// 根据机场配置的去重规则对代理节点进行去重
-func applyAirportDeduplication(airport *models.Airport, proxys []protocol.Proxy) []protocol.Proxy {
+func airportDeduplicationRules(airport *models.Airport) map[string][]string {
 	if airport == nil || airport.DeduplicationRule == "" {
-		return proxys
+		return nil
 	}
 
 	// 解析去重配置
 	var config models.DeduplicationConfig
 	if err := json.Unmarshal([]byte(airport.DeduplicationRule), &config); err != nil {
 		utils.Warn("解析机场去重规则失败: %v", err)
-		return proxys
+		return nil
 	}
 
 	// 只有 protocol 模式才进行高级去重
-	if config.Mode != "protocol" || len(config.ProtocolRules) == 0 {
+	if config.Mode != "protocol" {
+		return nil
+	}
+	return config.ProtocolRules
+}
+
+// applyAirportDeduplication applies protocol fields before renaming. Retention
+// records the keys by output index so sync can reserve only the admitted ones.
+func applyAirportDeduplication(rules map[string][]string, proxys []protocol.Proxy, retention *airportNodeRetentionInput) []protocol.Proxy {
+	if len(rules) == 0 {
 		return proxys
+	}
+	if retention != nil {
+		retention.dedupRules = rules
+		retention.upstreamKeys = make([]airportUpstreamDedupKey, 0, len(proxys))
 	}
 
 	// 按协议字段去重
 	seen := make(map[string]bool)
 	var result []protocol.Proxy
 
-	for _, proxy := range proxys {
-		protoType := proxyProtocolName(proxy)
-		fields, exists := config.ProtocolRules[protoType]
-		if !exists || len(fields) == 0 {
-			// 该协议未配置去重规则，保留节点
-			result = append(result, proxy)
+	for i := range proxys {
+		proxy := &proxys[i]
+		protoType := proxyProtocolName(*proxy)
+		var key string
+		if fields := rules[protoType]; len(fields) > 0 {
+			key = airportLinkDeduplicationKey(GenerateProxyLink(*proxy), protoType, fields)
+		}
+		if key != "" && seen[key] {
+			if retention != nil {
+				retention.discarded = append(retention.discarded, proxy)
+			}
 			continue
 		}
-
-		// 生成去重Key（需传入协议类型用于解析）
-		key := generateProxyDeduplicationKey(proxy, protoType, fields)
-		if key == "" {
-			result = append(result, proxy)
-			continue
+		if key != "" {
+			seen[key] = true
 		}
-
-		// 加上协议类型前缀，避免不同协议间Key冲突
-		fullKey := protoType + ":" + key
-		if !seen[fullKey] {
-			seen[fullKey] = true
-			result = append(result, proxy)
+		result = append(result, *proxy)
+		if retention != nil {
+			retention.upstreamKeys = append(retention.upstreamKeys, airportUpstreamDedupKey{key: key, name: proxy.Name})
 		}
 	}
 
 	return result
 }
 
-// generateProxyDeduplicationKey 根据指定字段生成代理的去重Key
-// 需要先生成节点链接，再解析获取完整协议结构体，才能正确提取嵌套字段
-func generateProxyDeduplicationKey(proxy protocol.Proxy, protoType string, fields []string) string {
-	// 生成节点链接
-	link := GenerateProxyLink(proxy)
+// airportLinkDeduplicationKey 提取指定协议字段，并按协议区分去重键。
+func airportLinkDeduplicationKey(link string, protoType string, fields []string) string {
 	if link == "" {
 		return ""
 	}
@@ -1010,7 +1016,7 @@ func generateProxyDeduplicationKey(proxy protocol.Proxy, protoType string, field
 		value := protocol.GetProtocolFieldValue(protoObj, field)
 		parts = append(parts, field+":"+value)
 	}
-	return strings.Join(parts, "|")
+	return protoType + ":" + strings.Join(parts, "|")
 }
 
 const defaultImportedECHResolver = "https://dns.alidns.com/dns-query"

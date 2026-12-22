@@ -17,19 +17,26 @@ func ListAirportSyncNodes(ctx context.Context, airportID int) ([]Node, error) {
 	return nodes, err
 }
 
+type AirportNodeIdentity struct {
+	Link        string
+	ContentHash string
+}
+
 // FindAirportNodeConflicts checks the global link constraint and, when enabled,
 // cross-airport content deduplication against persisted nodes.
-func FindAirportNodeConflicts(ctx context.Context, airportID int, candidates []Node, crossDedup bool) (links, hashes map[string]bool, err error) {
+func FindAirportNodeConflicts(ctx context.Context, airportID int, candidates []AirportNodeIdentity, crossDedup bool) (links, hashes map[string]bool, err error) {
 	links, hashes = make(map[string]bool), make(map[string]bool)
-	for _, chunk := range chunkNodes(candidates, database.BatchSize) {
+	for chunk := range slices.Chunk(candidates, database.BatchSize) {
 		linkHashes := make([]string, 0, len(chunk))
 		contentHashes := make([]string, 0, len(chunk))
 		for _, node := range chunk {
 			linkHashes = append(linkHashes, hashNodeLink(node.Link))
-			contentHashes = append(contentHashes, node.ContentHash)
+			if node.ContentHash != "" {
+				contentHashes = append(contentHashes, node.ContentHash)
+			}
 		}
 		query := database.DB.WithContext(ctx).Select("link", "content_hash").Where("(source_id <> ? OR source_id IS NULL)", airportID)
-		if crossDedup {
+		if crossDedup && len(contentHashes) > 0 {
 			query = query.Where("(link_hash IN ? OR content_hash IN ?)", linkHashes, contentHashes)
 		} else {
 			query = query.Where("link_hash IN ?", linkHashes)
@@ -40,7 +47,9 @@ func FindAirportNodeConflicts(ctx context.Context, airportID int, candidates []N
 		}
 		for _, node := range conflicts {
 			links[node.Link] = true
-			hashes[node.ContentHash] = true
+			if node.ContentHash != "" {
+				hashes[node.ContentHash] = true
+			}
 		}
 	}
 	return links, hashes, nil
@@ -48,10 +57,11 @@ func FindAirportNodeConflicts(ctx context.Context, airportID int, candidates []N
 
 // AirportNodeSync holds the changes planned from a single subscription snapshot.
 type AirportNodeSync struct {
-	Add          []Node
-	Update       []NodeInfoUpdate
-	Delete       []int
-	SuccessCount int
+	Add             []Node
+	Update          []NodeInfoUpdate
+	Delete          []int
+	ResetSourceSort []int
+	SuccessCount    int
 }
 
 // ApplyAirportNodeSync commits the node changes and refresh metadata together.
@@ -97,6 +107,15 @@ func ApplyAirportNodeSync(ctx context.Context, airportID int, change AirportNode
 			}
 			if count != int64(len(ids)) {
 				return fmt.Errorf("失效订阅节点数量不匹配: %d/%d", count, len(ids))
+			}
+		}
+		for _, ids := range database.ChunkIntSlice(change.ResetSourceSort, database.BatchSize) {
+			result := tx.Model(&Node{}).Where("source_id = ? AND id IN ?", airportID, ids).UpdateColumn("source_sort", 0)
+			if result.Error != nil {
+				return fmt.Errorf("更新历史节点顺序失败: %w", result.Error)
+			}
+			if result.RowsAffected != int64(len(ids)) {
+				return fmt.Errorf("历史节点排序更新数量不匹配: %d/%d", result.RowsAffected, len(ids))
 			}
 		}
 		result := tx.Model(&Airport{}).Where("id = ?", airportID).UpdateColumns(map[string]any{

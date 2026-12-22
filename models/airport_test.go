@@ -125,7 +125,7 @@ func TestAirportUpdatePersistsUpdateAfterDetectSettings(t *testing.T) {
 	airport.UpdateAfterDetectProfileID = 0
 	airport.UpdateAfterDetectChangedOnly = false
 
-	if err := airport.Update(nil, nil); err != nil {
+	if err := airport.Update(nil, nil, nil); err != nil {
 		t.Fatalf("update airport: %v", err)
 	}
 
@@ -169,7 +169,7 @@ func TestAirportBackfillCountryImpliesAutoFillCountryOnSave(t *testing.T) {
 
 	stored.AutoFillCountry = false
 	stored.BackfillExistingCountry = true
-	if err := stored.Update(nil, nil); err != nil {
+	if err := stored.Update(nil, nil, nil); err != nil {
 		t.Fatalf("update airport: %v", err)
 	}
 

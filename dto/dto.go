@@ -28,6 +28,15 @@ type UserAccessKey struct {
 	Description string     `json:"description"`
 }
 
+type AirportNodeRetentionRequest struct {
+	DelayMode    string  `json:"delayMode"`
+	MaxDelayMs   int32   `json:"maxDelayMs"`
+	SpeedMode    string  `json:"speedMode"`
+	MinSpeedMBps float64 `json:"minSpeedMBps"`
+	Match        string  `json:"match"`
+	MaxAgeHours  *int32  `json:"maxAgeHours"`
+}
+
 // AirportRequest 机场添加/更新请求体结构
 type AirportRequest struct {
 	ID                           int                    `json:"id"`
@@ -57,7 +66,8 @@ type AirportRequest struct {
 	// 节点重命名规则（拉取时生效）
 	NodeNamePreprocess string `json:"nodeNamePreprocess"` // 原名预处理规则 (JSON数组)
 	// 去重规则
-	DeduplicationRule string `json:"deduplicationRule"` // 去重规则配置(JSON)
+	DeduplicationRule string                       `json:"deduplicationRule"` // 去重规则配置(JSON)
+	NodeRetention     *AirportNodeRetentionRequest `json:"nodeRetention"`
 	// 节点名称唯一化
 	NodeNameUniquify      bool   `json:"nodeNameUniquify"`      // 是否开启节点名称唯一化
 	NodeNamePrefix        string `json:"nodeNamePrefix"`        // 自定义名称前缀（可选）

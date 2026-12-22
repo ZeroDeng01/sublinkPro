@@ -104,7 +104,8 @@ type Airport struct {
 	// 节点重命名规则（拉取时生效）
 	NodeNamePreprocess string `json:"nodeNamePreprocess"` // 原名预处理规则 (JSON数组)
 	// 节点去重规则（拉取时生效）
-	DeduplicationRule string `json:"deduplicationRule"` // 去重规则配置(JSON)
+	DeduplicationRule string               `json:"deduplicationRule"` // 去重规则配置(JSON)
+	NodeRetention     AirportNodeRetention `gorm:"serializer:json;type:text" json:"nodeRetention"`
 	// 节点名称唯一化（拉取时生效）
 	NodeNameUniquify      bool   `gorm:"default:false" json:"nodeNameUniquify"`      // 是否开启节点名称唯一化
 	NodeNamePrefix        string `json:"nodeNamePrefix"`                             // 自定义名称前缀（可选）
@@ -155,7 +156,7 @@ func (a *Airport) Add() error {
 }
 
 // Update 更新机场 (Write-Through)
-func (a *Airport) Update(priority *int32, testDialerNodeID *int) error {
+func (a *Airport) Update(priority *int32, testDialerNodeID *int, retention *AirportNodeRetention) error {
 	a.normalizeCountryFillSettings()
 	fields := []string{
 		"Name", "URL", "CronExpr", "Enabled", "LastRunTime", "NextRunTime",
@@ -173,6 +174,10 @@ func (a *Airport) Update(priority *int32, testDialerNodeID *int) error {
 	if testDialerNodeID != nil {
 		a.TestDialerNodeID = *testDialerNodeID
 		fields = append(fields, "TestDialerNodeID")
+	}
+	if retention != nil {
+		a.NodeRetention = *retention
+		fields = append(fields, "NodeRetention")
 	}
 	err := database.DB.Model(a).Select(fields).Updates(a).Error
 	if err != nil {
@@ -552,7 +557,7 @@ func GetAirportNodeStats(airportID int) AirportNodeStats {
 		}
 
 		// 延迟测试通过：DelayStatus 为 success 且 DelayTime > 0
-		if node.DelayStatus == "success" && node.DelayTime > 0 {
+		if node.LatencyTestPassed() {
 			stats.DelayPassCount++
 
 			// 寻找延迟最低且速度有效的节点
@@ -564,7 +569,7 @@ func GetAirportNodeStats(airportID int) AirportNodeStats {
 		}
 
 		// 速度测试通过：SpeedStatus 为 success 且 Speed > 0
-		if node.SpeedStatus == "success" && node.Speed > 0 {
+		if node.DownloadTestPassed() {
 			stats.SpeedPassCount++
 
 			// 寻找速度最高的节点

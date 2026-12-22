@@ -67,7 +67,7 @@ import {
 
 // utils
 import { withAlpha } from 'utils/colorUtils';
-import { parseAirportPriority, validateCronExpression } from './utils';
+import { createAirportRetentionForm, parseAirportPriority, parseAirportRetentionForm, validateCronExpression } from './utils';
 
 // ==============================|| 机场管理 ||============================== //
 
@@ -159,6 +159,7 @@ const createAirportFormState = (overrides = {}) => ({
   protocolBlacklist: '',
   nodeNamePreprocess: '',
   deduplicationRule: '',
+  nodeRetention: createAirportRetentionForm(),
   nodeNameUniquify: false,
   nodeNamePrefix: '',
   nodeNameIntraUniquify: false,
@@ -199,7 +200,10 @@ export default function AirportList() {
       if (!!before[key] !== !!after[key]) return true;
     }
 
-    return false;
+    return (
+      JSON.stringify(parseAirportRetentionForm(before.nodeRetention).policy) !==
+      JSON.stringify(parseAirportRetentionForm(after.nodeRetention).policy)
+    );
   };
 
   const createBatchFormState = () => ({
@@ -550,6 +554,7 @@ export default function AirportList() {
       protocolBlacklist: airport.protocolBlacklist || '',
       nodeNamePreprocess: airport.nodeNamePreprocess || '',
       deduplicationRule: airport.deduplicationRule || '',
+      nodeRetention: createAirportRetentionForm(airport.nodeRetention),
       nodeNameUniquify: airport.nodeNameUniquify || false,
       nodeNamePrefix: airport.nodeNamePrefix || '',
       nodeNameIntraUniquify: airport.nodeNameIntraUniquify || false,
@@ -785,12 +790,18 @@ export default function AirportList() {
       showMessage(requestHeadersError, 'warning');
       return;
     }
+    const { policy: nodeRetention, error: retentionError } = parseAirportRetentionForm(airportForm.nodeRetention);
+    if (retentionError) {
+      showMessage(t(`airports.form.retention.errors.${retentionError}`), 'warning');
+      return;
+    }
 
     try {
       const normalizedAirportForm = {
         ...airportForm,
         priority,
-        requestHeaders
+        requestHeaders,
+        nodeRetention
       };
 
       // 在提交前计算配置变更状态（提交后 snapshot 会被清空）

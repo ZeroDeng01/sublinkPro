@@ -2453,11 +2453,11 @@ func getSourceStatLabel(node Node) string {
 	return node.Source
 }
 
-func isNodeDelayPass(node Node) bool {
+func (node Node) LatencyTestPassed() bool {
 	return node.DelayStatus == constants.StatusSuccess && node.DelayTime > 0
 }
 
-func isNodeSpeedPass(node Node) bool {
+func (node Node) DownloadTestPassed() bool {
 	return node.SpeedStatus == constants.StatusSuccess && node.Speed > 0
 }
 
@@ -2485,8 +2485,8 @@ func GetDashboardGroupedStats() DashboardGroupedStats {
 	noTagStat := &TagStat{Name: "无标签", Color: "#9e9e9e"}
 
 	for _, node := range allNodes {
-		delayPass := isNodeDelayPass(node)
-		speedPass := isNodeSpeedPass(node)
+		delayPass := node.LatencyTestPassed()
+		speedPass := node.DownloadTestPassed()
 
 		addDashboardGroupedBucket(protocolStats, getProtocolStatLabel(node), delayPass, speedPass)
 		addDashboardGroupedBucket(groupStats, getGroupStatLabel(node), delayPass, speedPass)

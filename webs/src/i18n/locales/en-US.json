@@ -503,6 +503,32 @@
         "backfillDescription": "Also parse and fill country code for this airport's existing nodes when pulling",
         "alert": "Country information is parsed from country keywords or emoji flags in node names, matched according to system-configured country rules"
       },
+      "retention": {
+        "title": "Historical node retention",
+        "description": "On a complete update, keep nodes missing from the upstream subscription based on their saved test results. Set both conditions to Off to disable retention.",
+        "delay": "Latency check",
+        "speed": "Download speed test",
+        "off": "Off",
+        "passed": "Latest test passed",
+        "below": "Latest latency below threshold",
+        "above": "Latest download speed above threshold",
+        "maxDelay": "Latency threshold (ms)",
+        "minSpeed": "Speed threshold (MB/s)",
+        "match": "Combine conditions",
+        "any": "Match any",
+        "all": "Match all",
+        "age": "Test result validity",
+        "limited": "Recent results only",
+        "unlimited": "Unlimited",
+        "hours": "Validity (hours)",
+        "recheckHelp": "To retest historical nodes, use a scheduled node check or configure post-update checks to test the entire airport.",
+        "errors": {
+          "delay": "Enter a valid positive integer for the latency threshold",
+          "speed": "The download speed threshold must be greater than 0",
+          "age": "Enter a positive whole number of hours or select Unlimited",
+          "condition": "Select a valid historical node retention condition"
+        }
+      },
       "nodeProcessing": {
         "alert": "The following rules take effect immediately when pulling subscriptions. Filtered nodes are not stored in the database.",
         "globalRulesLink": "global node processing rules"
@@ -4366,6 +4392,7 @@
     "viewMigrationWarnings": "View {{count}} migration warnings",
     "migrationWarningSummary": "{{count}} migration warnings",
     "unlockSummary": "{{matched}}/{{total}} unlock checks matched",
+    "subscriptionRetentionSummary": "Added {{added}} · Updated {{updated}} · Existing or skipped {{skipped}} · Deleted {{deleted}} · Historical nodes kept {{retained}}",
     "fields": {
       "name": "Name",
       "type": "Type",
