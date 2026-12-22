@@ -1,6 +1,6 @@
-[English](code-standards.md) | 简体中文
+简体中文 | [English](code-standards.md)
 
-[返回指南目录](README.zh-CN.md)
+[返回指南目录](README.md)
 
 # 代码规范
 

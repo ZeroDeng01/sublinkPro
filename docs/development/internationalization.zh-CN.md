@@ -1,6 +1,6 @@
-[English](internationalization.md) | 简体中文
+简体中文 | [English](internationalization.md)
 
-[返回指南目录](README.zh-CN.md)
+[返回指南目录](README.md)
 
 # 国际化实施契约
 
@@ -144,4 +144,4 @@ MUI locale 配置必须由当前应用语言决定：
 
 i18n 相关文档必须成对维护英文和简体中文版本。如果修改 `docs/development/internationalization.md`，必须在同一次变更中同步修改 `docs/development/internationalization.zh-CN.md`，并保持语言切换链接有效。
 
-后续 README 或功能文档如果涉及国际化，也遵循同一规则：英文 canonical 文档和对应 `*.zh-CN.md` 文件必须保持一致。
+README 和功能指南也应同步更新两种语言版本，并在语言切换入口将简体中文放在首位。

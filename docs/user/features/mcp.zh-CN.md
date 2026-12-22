@@ -1,4 +1,4 @@
-[English](mcp.md) | 简体中文
+简体中文 | [English](mcp.md)
 
 # 使用 MCP 连接 AI 客户端
 

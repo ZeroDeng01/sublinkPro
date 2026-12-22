@@ -87,7 +87,7 @@ cat docs/user/configuration.zh-CN.md | grep -i "新配置项"
 
 | Feature Change | Must Update |
 |---|---|
-| New feature added | `README.md` + `.zh-CN.md` + `docs/user/features/*.md` + `.zh-CN.md` |
+| New feature added | `README.md` + `README.en.md`, both versions under `docs/user/features/` |
 | Feature behavior changed | Relevant feature docs (both languages) |
 | Feature removed | Remove from docs, add migration guide |
 | Screenshots needed | Update/add screenshots in both language versions |

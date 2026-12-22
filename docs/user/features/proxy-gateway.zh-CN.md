@@ -1,6 +1,6 @@
-[English](proxy-gateway.md) | 简体中文
+简体中文 | [English](proxy-gateway.md)
 
-[返回指南目录](../README.zh-CN.md)
+[返回指南目录](../README.md)
 
 # 代理网关
 

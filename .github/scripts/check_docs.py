@@ -118,9 +118,12 @@ def link_target(source, url):
 
 
 def language_peer(filename):
-    specific = filename.removesuffix(".md").removesuffix(".zh-CN")
-    if specific in ROOT_PAIRS or filename.startswith("docs/"):
-        return specific + (".md" if filename.endswith(".zh-CN.md") else ".zh-CN.md")
+    stem = filename.removesuffix(".md")
+    base = stem.removesuffix(".zh-CN").removesuffix(".en")
+    if base in ROOT_PAIRS or filename.startswith("docs/"):
+        is_entry = base in ROOT_PAIRS or PurePosixPath(base).name == "README"
+        suffix = ".en.md" if is_entry else ".zh-CN.md"
+        return base + (suffix if stem == base else ".md")
     return None
 
 

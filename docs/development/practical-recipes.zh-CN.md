@@ -1,6 +1,6 @@
-[English](practical-recipes.md) | 简体中文
+简体中文 | [English](practical-recipes.md)
 
-[返回指南目录](README.zh-CN.md)
+[返回指南目录](README.md)
 
 # 实用开发模式
 

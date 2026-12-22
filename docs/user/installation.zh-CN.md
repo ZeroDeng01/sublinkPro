@@ -1,6 +1,6 @@
-[English](installation.md) | 简体中文
+简体中文 | [English](installation.md)
 
-[返回指南目录](README.zh-CN.md)
+[返回指南目录](README.md)
 
 # 安装部署指南
 

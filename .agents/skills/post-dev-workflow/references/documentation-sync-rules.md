@@ -22,7 +22,7 @@ Documentation synchronization is **mandatory** when changes affect:
 
 | Change Type | Documentation to Update |
 |---|---|
-| New feature | `README.md` + `.zh-CN.md`, `docs/user/features/*.md` + `.zh-CN.md` |
+| New feature | `README.md` + `README.en.md`, both versions under `docs/user/features/` |
 | Feature behavior changed | Relevant `docs/user/features/*.md` + `.zh-CN.md` |
 | Feature removed | Remove from docs, add deprecation/migration guide |
 | UI changed | Update screenshots in both language versions |
@@ -69,9 +69,9 @@ Documentation synchronization is **mandatory** when changes affect:
 |---|---|
 | Build process changed | `docs/development/getting-started.md` + `.zh-CN.md`, `docs/development/build-and-deployment.md` + `.zh-CN.md` |
 | Development setup changed | `docs/development/getting-started.md` + `.zh-CN.md` |
-| Testing requirements changed | `docs/development/getting-started.md` + `.zh-CN.md`, `CONTRIBUTING.md` + `.zh-CN.md` |
+| Testing requirements changed | `docs/development/getting-started.md` + `.zh-CN.md`, `CONTRIBUTING.md` + `CONTRIBUTING.en.md` |
 | Code standards changed | `docs/development/getting-started.md` + `.zh-CN.md` |
-| PR process changed | `CONTRIBUTING.md` + `.zh-CN.md` |
+| PR process changed | `CONTRIBUTING.md` + `CONTRIBUTING.en.md` |
 | New protocol extension pattern | `docs/development/getting-started.md` + `.zh-CN.md`, `docs/development/practical-recipes.md` + `.zh-CN.md` |
 
 ### Architecture Documentation
@@ -92,8 +92,7 @@ Documentation synchronization is **mandatory** when changes affect:
 
 ### Language Versions
 
-- English: `*.md`
-- Chinese: `*.zh-CN.md`
+Project and directory READMEs, the contribution guide, the code of conduct, and the security policy use `.md` for Simplified Chinese and `.en.md` for English. Detailed guides use `.zh-CN.md` for Simplified Chinese and `.md` for English.
 
 ### Consistency Requirements
 
@@ -106,16 +105,18 @@ Documentation synchronization is **mandatory** when changes affect:
 
 ### Language Switch Links
 
-Each bilingual document should have language switch links at the top:
+List Simplified Chinese first and link to the other language near the top of each bilingual document.
 
-**English version**:
+**Simplified Chinese README**
+
 ```markdown
-[中文](./README.zh-CN.md) | English
+简体中文 | [English](README.en.md)
 ```
 
-**Chinese version**:
+**English README**
+
 ```markdown
-中文 | [English](./README.md)
+[简体中文](README.md) | English
 ```
 
 ---
@@ -132,7 +133,7 @@ Each bilingual document should have language switch links at the top:
 
 ### While Updating Docs
 
-- [ ] Update English version first (or Chinese if more natural)
+- [ ] Update the Simplified Chinese version first
 - [ ] Update corresponding language version immediately
 - [ ] Keep content semantically equivalent
 - [ ] Update code examples with tested, working code
@@ -355,54 +356,13 @@ Reason: Internal refactoring, no user-visible behavior changed.
 
 ## Verification Commands
 
-### Check Documentation Completeness
+Run the repository documentation checker from the project root to validate language pairs, links, and anchors.
 
 ```bash
-# List all .md files without .zh-CN.md counterpart
-for f in docs/*.md; do
-  if [[ ! -f "${f%.md}.zh-CN.md" ]]; then
-    echo "Missing Chinese version: $f"
-  fi
-done
-
-# List all .zh-CN.md files without .md counterpart
-for f in docs/*.zh-CN.md; do
-  if [[ ! -f "${f%.zh-CN.md}.md" ]]; then
-    echo "Missing English version: $f"
-  fi
-done
+python3 .github/scripts/check_docs.py
 ```
 
-### Check for Broken Links
-
-```bash
-# Check for broken internal links
-grep -r "\[.*\](\./" docs/ | while read -r line; do
-  file=$(echo "$line" | cut -d: -f1)
-  link=$(echo "$line" | grep -o "(\./[^)]*)" | tr -d "()")
-  dir=$(dirname "$file")
-  target="$dir/$link"
-  if [[ ! -f "$target" ]]; then
-    echo "Broken link in $file: $link"
-  fi
-done
-```
-
-### Check Documentation Synchronization
-
-```bash
-# Compare English and Chinese file modification times
-for f in docs/*.md; do
-  zh="${f%.md}.zh-CN.md"
-  if [[ -f "$zh" ]]; then
-    en_time=$(stat -f %m "$f")
-    zh_time=$(stat -f %m "$zh")
-    if (( en_time - zh_time > 3600 )); then
-      echo "Warning: $f modified but not $zh"
-    fi
-  fi
-done
-```
+Review both versions together for content and example parity.
 
 ---
 

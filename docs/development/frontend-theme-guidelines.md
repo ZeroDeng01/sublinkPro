@@ -1,6 +1,6 @@
-English | [简体中文](frontend-theme-guidelines.zh-CN.md)
+[简体中文](frontend-theme-guidelines.zh-CN.md) | English
 
-[Guide index](README.md)
+[Guide index](README.en.md)
 
 # Frontend Theme Guidelines
 

@@ -1,6 +1,6 @@
-[English](telegram-bot.md) | 简体中文
+简体中文 | [English](telegram-bot.md)
 
-[返回指南目录](../README.zh-CN.md)
+[返回指南目录](../README.md)
 
 # Telegram 机器人
 

@@ -1,6 +1,6 @@
-English | [简体中文](unlock-check.zh-CN.md)
+[简体中文](unlock-check.zh-CN.md) | English
 
-[Guide index](../README.md)
+[Guide index](../README.en.md)
 
 # Unlock Checks
 
@@ -272,7 +272,7 @@ Extra frontend changes are needed only when:
 After adding a Provider, update as needed:
 
 - “Current Built In Checks” in this document, if you want docs to reflect the latest built in Providers
-- Feature description in `README.md`, usually no need to list each Provider
+- Feature descriptions in `README.md` and `README.en.md`, usually no need to list each Provider
 - Development notes in `docs/development/getting-started.md`, if the extension mechanism itself changes
 
 > [!TIP]

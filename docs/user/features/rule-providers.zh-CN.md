@@ -1,6 +1,6 @@
-[English](rule-providers.md) | 简体中文
+简体中文 | [English](rule-providers.md)
 
-[用户指南](../README.zh-CN.md)
+[用户指南](../README.md)
 
 # 规则集
 

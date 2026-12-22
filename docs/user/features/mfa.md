@@ -1,6 +1,6 @@
-English | [简体中文](mfa.zh-CN.md)
+[简体中文](mfa.zh-CN.md) | English
 
-[Guide index](../README.md)
+[Guide index](../README.en.md)
 
 # Multi-Factor Authentication (TOTP MFA) & Passkeys
 

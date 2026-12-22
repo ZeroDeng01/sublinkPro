@@ -9,7 +9,7 @@ Control your SublinkPro instance through natural language. This skill lets an AI
 
 ## Installation
 
-1. **Install the sublinkpro/ directory** using [the installation guide](README.md#installation). The download unpacks to sublinkpro/. The source directory in the repository is skills/sublinkpro/.
+1. **Install the sublinkpro/ directory** using the installation guide ([简体中文](README.md#安装) | [English](README.en.md#installation)). The download unpacks to sublinkpro/. The source directory in the repository is skills/sublinkpro/.
 
 2. **Set environment variables**:
    ```bash
@@ -92,7 +92,7 @@ When the user asks how a feature works, how to configure something, what a featu
 **How to use the docs:**
 
 1. Match the user's question to a topic in `reference/docs.md` (the documentation map).
-2. Fetch the relevant doc's raw URL from GitHub using your web-fetch capability.
+2. Use the language rules in the map and fetch the relevant raw URL from GitHub.
 3. Read it and answer in the user's language — summarize and quote the doc directly.
 4. Cite the human-readable GitHub page URL so the user can read the full doc themselves.
 5. If you can't fetch the doc (offline / no web access), tell the user and give them the GitHub link to read it themselves — never fabricate the content.

@@ -1,6 +1,6 @@
-[English](security-guidelines.md) | 简体中文
+简体中文 | [English](security-guidelines.md)
 
-[返回指南目录](README.zh-CN.md)
+[返回指南目录](README.md)
 
 # 安全指南
 
@@ -470,7 +470,7 @@ yarn upgrade-interactive
 
 ## 安全报告
 
-按[安全政策](../../SECURITY.zh-CN.md)查找私密报告渠道。
+按[安全政策](../../SECURITY.md)查找私密报告渠道。
 
 ## MCP 凭证
 

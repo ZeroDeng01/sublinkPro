@@ -1,22 +1,22 @@
-English | [简体中文](README.zh-CN.md)
+简体中文 | [English](README.en.md)
 
-# Coding Agent Guide
+# 编码 Agent 指南
 
-[Documentation home](../README.md) · [Repository instructions](../../AGENTS.md)
+[文档首页](../README.md) · [仓库指令](../../AGENTS.md)
 
-Start with AGENTS.md for commands, boundaries, and the validation policy. Use the paths below to find the relevant implementation before editing.
+先读 AGENTS.md，获取命令、代码边界和验证规则，再根据任务定位实际实现。
 
-Before declaring work complete, staging, committing, or opening or updating a PR, read the pre-commit skill's [required checks](../../.agents/skills/pre-commit-check/SKILL.md#required-checks) and [hard stops](../../.agents/skills/pre-commit-check/SKILL.md#hard-stops).
+在宣布完成、暂存、提交，以及创建或更新 PR 之前，先读提交前技能里的[必做检查](../../.agents/skills/pre-commit-check/SKILL.md#required-checks)和[阻断条件](../../.agents/skills/pre-commit-check/SKILL.md#hard-stops)。
 
-| Task | Start here | Read when needed |
+| 任务 | 从哪里开始 | 按需阅读 |
 | --- | --- | --- |
-| Change an API or permission | Route registration in routers/, handlers in api/, request clients in webs/src/api/ | [Cross-layer sync](../../.agents/skills/cross-layer-sync/SKILL.md) and [security review](../../.agents/skills/security-review/SKILL.md) |
-| Change UI components | Owning page in webs/src/views/ and reusable components in webs/src/components/ | [Theme rules](../development/frontend-theme-guidelines.md) and [translations](../development/internationalization.md) |
-| Change scheduling, routing, or proxy traffic | services/scheduler/, services/socks5/, services/mihomo/, utils/proxy_client.go | [Development recipes](../development/practical-recipes.md) |
-| Add, change, or extend a protocol | The owning file in `node/protocol/` and its registration | [Protocol development and upstream references](../development/protocol-development.md) |
-| Move or edit documentation | [User guide](../user/README.md) or [developer guide](../development/README.md) | [Documentation sync](../../.agents/skills/doc-sync-check/SKILL.md) |
-| Validate a change | [Development workflow](../development/development-workflow.md) | [Post-development workflow](../../.agents/skills/post-dev-workflow/SKILL.md) and [pre-commit check](../../.agents/skills/pre-commit-check/SKILL.md) |
+| 修改 API 或权限 | routers/ 路由、api/ 处理器、webs/src/api/ 请求客户端 | [跨层同步](../../.agents/skills/cross-layer-sync/SKILL.md)和[安全审查](../../.agents/skills/security-review/SKILL.md) |
+| 修改 UI 组件 | webs/src/views/ 下的所属页面和 webs/src/components/ 下的共享组件 | [主题规范](../development/frontend-theme-guidelines.zh-CN.md)和[国际化](../development/internationalization.zh-CN.md) |
+| 修改调度、路由或代理流量 | services/scheduler/、services/socks5/、services/mihomo/、utils/proxy_client.go | [开发实践](../development/practical-recipes.zh-CN.md) |
+| 新增、修改或扩展协议 | `node/protocol/` 中各协议所属的实现文件与注册项 | [协议开发与上游参考](../development/protocol-development.zh-CN.md) |
+| 移动或编辑文档 | [用户指南](../user/README.md)或[开发指南](../development/README.md) | [文档同步](../../.agents/skills/doc-sync-check/SKILL.md) |
+| 验证改动 | [开发工作流](../development/development-workflow.zh-CN.md) | [开发后验证](../../.agents/skills/post-dev-workflow/SKILL.md)和[提交前检查](../../.agents/skills/pre-commit-check/SKILL.md) |
 
-Repository skills live in .agents/skills/. Open the relevant SKILL.md directly if the coding agent does not discover it. Claude Code discovers these same files through the tracked .claude/skills symlink.
+仓库技能位于 .agents/skills/。如果编码 Agent 未自动加载技能，可直接阅读对应的 SKILL.md。Claude Code 通过 Git 已跟踪的 .claude/skills 软链接发现同一套技能。
 
-The [SublinkPro Skill](../../skills/sublinkpro/README.md) is the installable tool for users who want an AI assistant to operate their instance. Its [API reference](../../skills/sublinkpro/reference/api.md) is bundled with the download.
+可安装的 [SublinkPro Skill](../../skills/sublinkpro/README.md) 用于让 AI 助手操作运行中的实例。下载包附带 [API 参考](../../skills/sublinkpro/reference/api.md)。

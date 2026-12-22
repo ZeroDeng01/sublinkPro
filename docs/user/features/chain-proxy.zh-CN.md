@@ -1,6 +1,6 @@
-[English](chain-proxy.md) | 简体中文
+简体中文 | [English](chain-proxy.md)
 
-[返回指南目录](../README.zh-CN.md)
+[返回指南目录](../README.md)
 
 # 链式代理 (Chain Proxy)
 

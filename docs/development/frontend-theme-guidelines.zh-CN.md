@@ -1,6 +1,6 @@
-[English](frontend-theme-guidelines.md) | 简体中文
+简体中文 | [English](frontend-theme-guidelines.md)
 
-[返回指南目录](README.zh-CN.md)
+[返回指南目录](README.md)
 
 # 前端主题适配规范
 

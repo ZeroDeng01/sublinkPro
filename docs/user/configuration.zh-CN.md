@@ -1,6 +1,6 @@
-[English](configuration.md) | 简体中文
+简体中文 | [English](configuration.md)
 
-[返回指南目录](README.zh-CN.md)
+[返回指南目录](README.md)
 
 # 配置说明
 

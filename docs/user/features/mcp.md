@@ -1,4 +1,4 @@
-English | [简体中文](mcp.zh-CN.md)
+[简体中文](mcp.zh-CN.md) | English
 
 # Connect AI clients with MCP
 

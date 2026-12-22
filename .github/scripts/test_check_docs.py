@@ -20,5 +20,15 @@ class DocumentationChecks(unittest.TestCase):
         self.assertEqual(check_docs.link_target("README.md", "https://example.com/docs/README.md"), (None, "", False))
 
     def test_language_pair_is_required_for_public_docs(self):
-        self.assertEqual(check_docs.language_peer("docs/user/README.zh-CN.md"), "docs/user/README.md")
+        pairs = [
+            ("README.md", "README.en.md"),
+            ("CONTRIBUTING.md", "CONTRIBUTING.en.md"),
+            ("docs/user/README.md", "docs/user/README.en.md"),
+            ("skills/sublinkpro/README.md", "skills/sublinkpro/README.en.md"),
+            ("docs/user/installation.zh-CN.md", "docs/user/installation.md"),
+        ]
+        for chinese, english in pairs:
+            with self.subTest(chinese=chinese, english=english):
+                self.assertEqual(check_docs.language_peer(chinese), english)
+                self.assertEqual(check_docs.language_peer(english), chinese)
         self.assertIsNone(check_docs.language_peer("skills/sublinkpro/reference/api.md"))

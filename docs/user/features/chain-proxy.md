@@ -1,6 +1,6 @@
-English | [简体中文](chain-proxy.zh-CN.md)
+[简体中文](chain-proxy.zh-CN.md) | English
 
-[Guide index](../README.md)
+[Guide index](../README.en.md)
 
 # Chain Proxy
 

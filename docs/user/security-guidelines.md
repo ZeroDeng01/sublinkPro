@@ -1,6 +1,6 @@
-English | [简体中文](security-guidelines.zh-CN.md)
+[简体中文](security-guidelines.zh-CN.md) | English
 
-[Guide index](README.md)
+[Guide index](README.en.md)
 
 # Security Guidelines
 
@@ -470,7 +470,7 @@ Do not attempt to:
 
 ## Security reports
 
-See the [security policy](../../SECURITY.md) for private vulnerability reporting.
+See the [security policy](../../SECURITY.en.md) for private vulnerability reporting.
 
 ## MCP credentials
 

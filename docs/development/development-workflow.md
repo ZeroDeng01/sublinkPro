@@ -1,6 +1,6 @@
-English | [简体中文](development-workflow.zh-CN.md)
+[简体中文](development-workflow.zh-CN.md) | English
 
-[Guide index](README.md)
+[Guide index](README.en.md)
 
 # Development Workflow
 
@@ -36,4 +36,4 @@ When the change crosses layers, verify the normal user flow end to end. Coding a
 
 ## 4. Submit for review
 
-Follow [CONTRIBUTING.md](../../CONTRIBUTING.md). Open PRs against dev, describe how the change was verified, and review the automation report. After pushing fixes, use /recheck as described in [PR automated checks](getting-started.md#6-pr-automated-checks).
+Follow [the contribution guide](../../CONTRIBUTING.en.md). Open PRs against dev, describe how the change was verified, and review the automation report. After pushing fixes, use /recheck as described in [PR automated checks](getting-started.md#6-pr-automated-checks).

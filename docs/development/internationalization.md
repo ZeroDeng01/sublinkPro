@@ -1,6 +1,6 @@
-English | [简体中文](internationalization.zh-CN.md)
+[简体中文](internationalization.zh-CN.md) | English
 
-[Guide index](README.md)
+[Guide index](README.en.md)
 
 # Internationalization Contract
 
@@ -144,4 +144,4 @@ Do not add a locale unless all user-visible strings in the initial namespace set
 
 Documentation changes for i18n must be made in English and Simplified Chinese pairs. If `docs/development/internationalization.md` changes, update `docs/development/internationalization.zh-CN.md` in the same work, and keep language switch links valid.
 
-The same rule applies to future README or feature documentation updates: English canonical docs and matching `*.zh-CN.md` files must stay aligned.
+Keep both versions of README and feature guides in sync as well, with Simplified Chinese first in the language switch.

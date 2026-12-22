@@ -1,20 +1,20 @@
-English | [简体中文](README.zh-CN.md)
+简体中文 | [English](README.en.md)
 
-# Developer guide
+# 开发指南
 
-[Documentation home](../README.md)
+[文档首页](../README.md)
 
-## Develop locally
+## 本地开发
 
-- [Follow the required code standards](code-standards.md)
-- [Set up Go and Vite and write tests](getting-started.md)
-- [Develop protocols and verify import, export, and client compatibility](protocol-development.md)
-- [Follow examples for common changes](practical-recipes.md)
-- [Adapt frontend components across themes](frontend-theme-guidelines.md)
-- [Add or update translations](internationalization.md)
+- [代码规范与提交前自查](code-standards.zh-CN.md)
+- [搭建 Go 和 Vite 环境并编写测试](getting-started.zh-CN.md)
+- [开发协议并验证导入、导出和客户端兼容性](protocol-development.zh-CN.md)
+- [按示例完成常见修改](practical-recipes.zh-CN.md)
+- [适配前端组件的主题](frontend-theme-guidelines.zh-CN.md)
+- [添加或更新国际化文案](internationalization.zh-CN.md)
 
-## Validate and contribute
+## 验证与贡献
 
-- [Follow the development and validation workflow](development-workflow.md)
-- [Build artifacts and understand CI and releases](build-and-deployment.md)
-- [Open a pull request](../../CONTRIBUTING.md)
+- [按流程开发并验证修改](development-workflow.zh-CN.md)
+- [构建产物并了解 CI 和发布](build-and-deployment.zh-CN.md)
+- [提交 Pull Request](../../CONTRIBUTING.md)

@@ -36,11 +36,11 @@ Before running this checklist:
 
 | Change Type | Docs to Check |
 |---|---|
-| User-facing feature | `README.md` + `.zh-CN.md`, `docs/user/features/*.md` + `.zh-CN.md` |
+| User-facing feature | `README.md` + `README.en.md`, both versions under `docs/user/features/` |
 | Configuration option | `docs/user/configuration.md` + `.zh-CN.md`, example configs |
 | Installation/deployment | `docs/user/installation.md` + `.zh-CN.md`, `skills/sublinkpro/reference/deploy.md` |
 | API endpoint | `skills/sublinkpro/reference/api.md` |
-| Developer workflow | `docs/development/getting-started.md` + `.zh-CN.md`, `CONTRIBUTING.md` + `.zh-CN.md` |
+| Developer workflow | `docs/development/getting-started.md` + `.zh-CN.md`, `CONTRIBUTING.md` + `CONTRIBUTING.en.md` |
 | Architecture/guidelines | `AGENTS.md` |
 | New documentation | `skills/sublinkpro/reference/docs.md` (documentation map) |
 
@@ -49,8 +49,8 @@ Before running this checklist:
 ### When user-facing features change:
 
 #### README updates
-- [ ] Updated `README.md` if feature overview affected
-- [ ] Updated `README.zh-CN.md` (Chinese version)
+- [ ] Updated `README.md` (Simplified Chinese) if the feature overview changed
+- [ ] Updated `README.en.md` (English)
 - [ ] Updated feature list if new feature added
 - [ ] Updated screenshots/GIFs if UI changed significantly
 
@@ -107,7 +107,7 @@ Before running this checklist:
 
 #### Skill README
 - [ ] Updated `skills/sublinkpro/README.md` if needed
-- [ ] Updated `skills/sublinkpro/README.zh-CN.md`
+- [ ] Updated `skills/sublinkpro/README.en.md`
 
 ## Installation/Deployment Documentation Checklist
 
@@ -147,7 +147,7 @@ Before running this checklist:
 
 #### Contributing guide
 - [ ] Updated `CONTRIBUTING.md`
-- [ ] Updated `CONTRIBUTING.zh-CN.md`
+- [ ] Updated `CONTRIBUTING.en.md`
 - [ ] Updated branch conventions
 - [ ] Updated PR process
 - [ ] Updated testing requirements
@@ -166,15 +166,15 @@ Before running this checklist:
 ### For every documentation change:
 
 #### Both languages
-- [ ] Updated English canonical file (`.md`)
-- [ ] Updated Chinese translation file (`.zh-CN.md`)
+- [ ] Updated both Simplified Chinese and English versions
+- [ ] Used `.md` for Simplified Chinese entry points and `.en.md` for their English versions
+- [ ] Used `.zh-CN.md` and `.md` for Simplified Chinese and English detailed guides
 - [ ] Content semantically equivalent (not just machine-translated)
 - [ ] Examples work in both language contexts
 
 #### Language switches
 - [ ] Language switch links at top of document work
-- [ ] Links use correct format: `English | [简体中文](filename.zh-CN.md)`
-- [ ] Chinese version links back: `[English](filename.md) | 简体中文`
+- [ ] Listed Simplified Chinese first and linked to the other language in both versions
 
 #### Internal links
 - [ ] Relative links work in both language files
@@ -223,9 +223,10 @@ Before running this checklist:
 ## Common Documentation Files
 
 ### Project-level
-- `README.md` / `README.zh-CN.md` - Project overview
-- `CONTRIBUTING.md` / `CONTRIBUTING.zh-CN.md` - How to contribute
-- `CODE_OF_CONDUCT.md` / `CODE_OF_CONDUCT.zh-CN.md` - Community standards
+- `README.md` / `README.en.md` - Project overview
+- `CONTRIBUTING.md` / `CONTRIBUTING.en.md` - How to contribute
+- `CODE_OF_CONDUCT.md` / `CODE_OF_CONDUCT.en.md` - Community standards
+- `SECURITY.md` / `SECURITY.en.md` - Security policy
 - `AGENTS.md` - AI agent architectural guide
 
 ### Core documentation
@@ -241,7 +242,7 @@ Before running this checklist:
 
 ### Skill documentation
 - `skills/sublinkpro/SKILL.md` - Skill definition
-- `skills/sublinkpro/README.md` / `.zh-CN.md` - Skill overview
+- `skills/sublinkpro/README.md` / `skills/sublinkpro/README.en.md` - Skill overview
 - `skills/sublinkpro/reference/api.md` - API reference
 - `skills/sublinkpro/reference/deploy.md` - Deployment guide
 - `skills/sublinkpro/reference/docs.md` - Documentation map
@@ -298,7 +299,7 @@ Avoid these common mistakes:
 
 Before marking documentation changes complete:
 
-1. **Bilingual verification**: Both `.md` and `.zh-CN.md` updated
+1. **Bilingual verification**: Both Simplified Chinese and English versions updated
 2. **Link verification**: All links tested and working
 3. **Accuracy verification**: Examples/commands tested
 4. **Consistency verification**: No conflicts with code behavior

@@ -1,6 +1,6 @@
-[English](mfa.md) | 简体中文
+简体中文 | [English](mfa.md)
 
-[返回指南目录](../README.zh-CN.md)
+[返回指南目录](../README.md)
 
 # 双重验证（TOTP MFA）与通行密钥（Passkey）
 

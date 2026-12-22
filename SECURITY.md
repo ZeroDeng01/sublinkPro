@@ -1,11 +1,11 @@
-English | [简体中文](SECURITY.zh-CN.md)
+简体中文 | [English](SECURITY.en.md)
 
-# Security Policy
+# 安全政策
 
-## Report a vulnerability
+## 报告漏洞
 
-Sign in to GitHub and open the project's [Security Advisories](https://github.com/ZeroDeng01/sublinkPro/security/advisories). If GitHub displays **Report a vulnerability**, use it to send a private report. If the button is unavailable, open an [issue](https://github.com/ZeroDeng01/sublinkPro/issues) asking maintainers for a private contact and leave vulnerability details out of the issue.
+登录 GitHub，打开项目的 [Security Advisories](https://github.com/ZeroDeng01/sublinkPro/security/advisories)。如果页面有 **Report a vulnerability** 按钮，请用它提交私密报告。如果没有该按钮，可在 [Issue](https://github.com/ZeroDeng01/sublinkPro/issues) 中向维护者索取私密联系方式。公开 Issue 中只说明需要联系渠道。
 
-In the private report, include the affected version, deployment method, impact, and relevant details. Remove live credentials, tokens, subscription links, and personal data from any attachments.
+私密报告请注明受影响的版本、部署方式、影响和相关细节。附件中的有效凭据、令牌、订阅链接和个人信息请先脱敏。
 
-Check [Releases](https://github.com/ZeroDeng01/sublinkPro/releases) for fixes and update guidance. For instance hardening and recovery, see the [operator security guide](docs/user/security-guidelines.md).
+修复及升级说明见[发布页](https://github.com/ZeroDeng01/sublinkPro/releases)。实例加固与应急恢复见[安全运维指南](docs/user/security-guidelines.zh-CN.md)。

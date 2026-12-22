@@ -1,6 +1,6 @@
-English | [简体中文](rule-providers.zh-CN.md)
+[简体中文](rule-providers.zh-CN.md) | English
 
-[User guide](../README.md)
+[User guide](../README.en.md)
 
 # Rule providers
 

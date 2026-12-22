@@ -1,6 +1,6 @@
-[English](subscription-share.md) | 简体中文
+简体中文 | [English](subscription-share.md)
 
-[返回指南目录](../README.zh-CN.md)
+[返回指南目录](../README.md)
 
 # 订阅分享管理
 

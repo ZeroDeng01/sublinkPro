@@ -1,6 +1,6 @@
-[English](script-support.md) | 简体中文
+简体中文 | [English](script-support.md)
 
-[返回指南目录](../README.zh-CN.md)
+[返回指南目录](../README.md)
 
 # 脚本执行环境支持
 

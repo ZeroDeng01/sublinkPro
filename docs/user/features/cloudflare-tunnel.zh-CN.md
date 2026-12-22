@@ -1,6 +1,6 @@
-[English](cloudflare-tunnel.md) | 简体中文
+简体中文 | [English](cloudflare-tunnel.md)
 
-[返回指南目录](../README.zh-CN.md)
+[返回指南目录](../README.md)
 
 # Cloudflare Tunnel 远程访问
 

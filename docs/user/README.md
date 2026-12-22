@@ -1,36 +1,36 @@
-English | [简体中文](README.zh-CN.md)
+简体中文 | [English](README.en.md)
 
-# User guide
+# 用户指南
 
-[Documentation home](../README.md)
+[文档首页](../README.md)
 
-## Install and operate
+## 安装与运维
 
-- [Install, update, or uninstall](installation.md)
-- [Configure the instance](configuration.md)
-- [Secure and recover an instance](security-guidelines.md)
-- [System backup and restore](features/backup.md)
-- [Set up Cloudflare Tunnel](features/cloudflare-tunnel.md)
-- [Set up MFA and recovery codes](features/mfa.md)
+- [安装、更新和卸载](installation.zh-CN.md)
+- [实例配置](configuration.zh-CN.md)
+- [实例安全与应急恢复](security-guidelines.zh-CN.md)
+- [系统备份与恢复](features/backup.zh-CN.md)
+- [配置 Cloudflare Tunnel](features/cloudflare-tunnel.zh-CN.md)
+- [启用双重验证和恢复码](features/mfa.zh-CN.md)
 
-## Manage nodes and subscriptions
+## 管理节点与订阅
 
-- [Import and refresh airport subscriptions](features/airport.md)
-- [Share subscriptions and control access](features/subscription-share.md)
-- [Host rule providers and refresh remote files](features/rule-providers.md)
-- [Choose proxy routes and configure sticky sessions](features/proxy-gateway.md)
-- [Build a proxy chain](features/chain-proxy.md)
-- [Automatically tag nodes](features/tags.md)
-- [Manage host mappings](features/host.md)
+- [导入和刷新机场订阅](features/airport.zh-CN.md)
+- [分享订阅和管理访问](features/subscription-share.zh-CN.md)
+- [托管规则集和更新远程文件](features/rule-providers.zh-CN.md)
+- [代理网关选路与粘性会话](features/proxy-gateway.zh-CN.md)
+- [配置链式代理](features/chain-proxy.zh-CN.md)
+- [自动为节点打标签](features/tags.zh-CN.md)
+- [管理 Host 映射](features/host.zh-CN.md)
 
-## Test and automate
+## 检测与自动化
 
-- [Test node speed and IP quality](features/speedtest.md)
-- [Run detection plans and unlock checks](features/unlock-check.md)
-- [Edit templates with AI](features/template-ai.md)
-- [Filter nodes and process subscriptions with scripts](features/script-support.md)
-- [Operate SublinkPro from Telegram](features/telegram-bot.md)
-- [Connect an AI client with MCP](features/mcp.md)
-- [Install the AI Skill for a running instance](../../skills/sublinkpro/README.md)
+- [节点测速和 IP 质量检测](features/speedtest.zh-CN.md)
+- [检测计划和解锁检测](features/unlock-check.zh-CN.md)
+- [用 AI 编辑模板](features/template-ai.zh-CN.md)
+- [用脚本过滤节点和处理订阅](features/script-support.zh-CN.md)
+- [在 Telegram 中操作 SublinkPro](features/telegram-bot.zh-CN.md)
+- [使用 MCP 连接 AI 客户端](features/mcp.zh-CN.md)
+- [安装 AI Skill 来操作 SublinkPro](../../skills/sublinkpro/README.md)
 
-- [Order airports within a group](features/subscription-share.md#order-airports-within-a-group)
+- [分组排序](features/subscription-share.zh-CN.md#调整分组内机场顺序)

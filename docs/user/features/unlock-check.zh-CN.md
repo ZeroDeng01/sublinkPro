@@ -1,6 +1,6 @@
-[English](unlock-check.md) | 简体中文
+简体中文 | [English](unlock-check.md)
 
-[返回指南目录](../README.zh-CN.md)
+[返回指南目录](../README.md)
 
 # 解锁检测
 
@@ -272,7 +272,7 @@ func init() {
 新增 Provider 后，应按需同步更新：
 
 - 本文档中的“当前内置检查项”（如果你希望文档反映最新内置 Provider）
-- `README.md` 中的功能说明（通常不需要逐个 Provider 更新）
+- `README.md` 和 `README.en.md` 中的功能说明（通常无需逐个列出 Provider）
 - `docs/development/getting-started.md` 中的开发说明（如果扩展方式本身变化）
 
 > [!TIP]

@@ -1,6 +1,6 @@
-[English](tags.md) | 简体中文
+简体中文 | [English](tags.md)
 
-[返回指南目录](../README.zh-CN.md)
+[返回指南目录](../README.md)
 
 # 智能标签系统
 

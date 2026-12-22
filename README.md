@@ -4,7 +4,7 @@
     <img src="webs/src/assets/images/logo.svg" alt="SublinkPro" width="280" />
   </picture>
   
-  **✨ Powerful proxy subscription management and conversion ✨**
+  **✨ 强大的代理订阅管理与转换工具 ✨**
 
   <p>
     <img src="https://img.shields.io/github/go-mod/go-version/ZeroDeng01/sublinkPro?style=flat-square&logo=go&logoColor=white" alt="Go Version"/>
@@ -29,84 +29,87 @@
   </p>
   <p>
     <a href="https://github.com/ZeroDeng01/sublinkPro/issues">
-      <img src="https://img.shields.io/badge/Feedback-Issues-blue?style=flat-square&logo=github" alt="Issues"/>
+      <img src="https://img.shields.io/badge/问题反馈-Issues-blue?style=flat-square&logo=github" alt="Issues"/>
     </a>
     <a href="https://github.com/ZeroDeng01/sublinkPro/releases">
-      <img src="https://img.shields.io/badge/Download-Releases-green?style=flat-square&logo=github" alt="Releases"/>
+      <img src="https://img.shields.io/badge/版本下载-Releases-green?style=flat-square&logo=github" alt="Releases"/>
     </a>
   </p>
 </div>
 
-English | [简体中文](README.zh-CN.md)
+简体中文 | [English](README.en.md)
 
 ---
 
-## 📖 Project Overview
+## 📖 项目简介
 
-`SublinkPro` is a deeply refactored and enhanced project based on the excellent open source projects [sublinkX](https://github.com/gooaclok819/sublinkX) and [sublinkE](https://github.com/eun1e/sublinkE). Thanks to the original authors for their work and contributions.
+`SublinkPro` 是基于优秀的开源项目 [sublinkX](https://github.com/gooaclok819/sublinkX) / [sublinkE](https://github.com/eun1e/sublinkE) 进行二次开发，在原项目基础上做了彻底的重构与优化，并添加了更多功能。感谢原作者的付出与贡献。
 
-- 🎨 **Frontend framework**: Based on [Berry Free React Material UI Admin Template](https://github.com/codedthemes/berry-free-react-admin-template)
-- ⚡ **Backend stack**: Go + Gin + Gorm
-- 🔐 **Default account**: `admin` / `123456`, change it immediately after installation
-- 💻 **Demo**: [https://demo.sublinkpro.dpdns.org/](https://demo.sublinkpro.dpdns.org/), username: admin, password: 123456
+- 🎨 **前端框架**：基于 [Berry Free React Material UI Admin Template](https://github.com/codedthemes/berry-free-react-admin-template)
+- ⚡ **后端技术**：Go + Gin + Gorm
+- 🔐 **默认账号**：`admin` / `123456`（请安装后务必修改）
+- 💻 **演示系统**: [https://demo.sublinkpro.dpdns.org/](https://demo.sublinkpro.dpdns.org/) 用户名：admin 密码：123456
 
 > [!WARNING]
-> ⚠️ This project is not database compatible with the original projects. Don't mix their databases.
+> ⚠️ 本项目和原项目数据库不兼容，请不要混用。
 >
-> ⚠️ Don't use this project, or any derivative of it, for activities that violate the laws and regulations of your location or the location of the users you serve. This project is for personal development, learning, and exchange only.
+> ⚠️ 请不要使用本项目以及任何本项目的衍生项目进行违反您以及您所服务用户的所在地法律法规的活动。本项目仅供个人开发和学习交流使用。
 
 ---
 
-## ✨ Highlights
+## 🌐 代理资源
+[![IPWO 住宅代理](docs/images/ipwo-banner.jpg)](https://www.ipwo.net/?ref=githubsublinkPro)
 
-| Feature | Description | Details |
+**IPWO 全球住宅代理**提供**纯净住宅出口 IP**，适配 **OpenAI 等多家 AI 服务商**，适合作为优质稳定的的落地节点或者IP使用。[**注册 IPWO 即送免费体验额度**](https://www.ipwo.net/?ref=githubsublinkPro)。
+
+动态、静态和不限量住宅代理均支持 HTTP(S)、SOCKS5，IP可以按照国家和城市级定位选择，以及灵活的会话设置。也适用于 TikTok 账号运营、跨境电商、合规数据采集和跨区域连接。
+
+**静态 IP 低至 9.9 元/月/条** · **稳定落地IP的优质选择** · **优惠码** `0205`
+
+SublinkPro质量检测情况：**原生住宅 IP**，欺诈评分为 **10（极佳）**。OpenAI、Claude 和 Gemini 均显示美国区可用。
+
+<a href="docs/images/ipwo-ip-quality.png"><img src="docs/images/ipwo-ip-quality.png" alt="IP 质量检测截图，显示原生住宅 IP、欺诈评分和服务可用性" width="340" /></a>
+
+---
+
+## ✨ 功能亮点
+
+| 功能 | 说明 | 详情 |
 |:---|:---|:---:|
-| 🧭 **Detection center** | Reusable detection plans and automatic jobs with schedules, airport-update triggers and selected node scopes | [📖](docs/user/features/unlock-check.md#detection-center) |
-| 🏷️ **Smart tag system** | Automatic rule based tagging, no code filtering, IP quality conditions | [📖](docs/user/features/tags.md) |
-| ⚡ **Professional speed test system** | Two stage tests, smart latency measurement, IP quality and unlock checks | [📖](docs/user/features/speedtest.md) |
-| 🔗 **Chain proxy** | Native Dialer-Proxy support, visual configuration, IP quality based node selection | [📖](docs/user/features/chain-proxy.md) |
-| 🤖 **AI template editing** | Generate operation based previews from natural language, review read-only diffs, accept into the editor, then save normally | [📖](docs/user/features/template-ai.md) |
-| ✈️ **Airport management** | Multi format import, scheduled updates, traffic monitoring, node test summaries, one click full refresh | [📖](docs/user/features/airport.md) |
-| 🗂️ **Group ordering** | Drag airport priority within a group to control node order in subscription output | [📖](docs/user/features/subscription-share.md#order-airports-within-a-group) |
-| 📋 **Subscription sharing** | Multiple links, expiration policies, access statistics, share link device limits | [📖](docs/user/features/subscription-share.md) |
-| 🌐 **Host management** | Domain mappings, DNS configuration, CDN preferred IPs | [📖](docs/user/features/host.md) |
-| ☁️ **Cloudflare Tunnel** | Expose the admin UI without a public IP, with cloudflared managed from the page | [📖](docs/user/features/cloudflare-tunnel.md) |
-| 💾 **System backup** | Download current backups, retain local ZIPs, and schedule WebDAV or S3-compatible storage backups | [📖](docs/user/features/backup.md) |
-| 🔌 **Proxy gateway** | SOCKS5/HTTP/Mixed listeners with independent accounts, username-selected routing policies, sticky sessions, health-aware node selection, and live statistics | [📖](docs/user/features/proxy-gateway.md) |
-| 🤖 **Telegram Bot** | Remote speed tests, subscription management, system monitoring | [📖](docs/user/features/telegram-bot.md) |
-| 📜 **Script system** | Node filtering, content post processing, chained scripts | [📖](docs/user/features/script-support.md) |
-| 🔔 **Webhooks** | Supports PushDeer, Bark, DingTalk, ServerChan, and other notification platforms | [📖](docs/user/configuration.md) |
-| 🔐 **Security features** | Token authorization, API Key, IP allow and block lists, access logs | [📖](docs/user/configuration.md) |
-| 🧩 **MCP access** | Connect AI clients with module-level read and write grants | [📖](docs/user/features/mcp.md) |
-| 🦾 **AI agent skill** | Drive the whole system in natural language via the REST API — add nodes, build and share subscriptions, manage airports and templates. Portable `SKILL.md` format, works with any compatible AI agent | [📖](skills/sublinkpro/README.md) |
+| 🧭 **检测中心** | 管理检测方案与自动任务，支持指定节点范围、定时检测及机场更新后检测 | [📖](docs/user/features/unlock-check.zh-CN.md#检测中心) |
+| 🏷️ **智能标签系统** | 自动规则打标签、零代码筛选、支持 IP 质量条件 | [📖](docs/user/features/tags.zh-CN.md) |
+| ⚡ **专业测速系统** | 双阶段测试、智能延迟测量、支持 IP 质量检测与解锁检测 | [📖](docs/user/features/speedtest.zh-CN.md) |
+| 🔗 **链式代理** | Dialer-Proxy 原生支持、可视化配置、支持按 IP 质量选节点 | [📖](docs/user/features/chain-proxy.zh-CN.md) |
+| 🤖 **AI 模板编辑** | 用自然语言生成操作式预览，审阅只读对比，接受到编辑器后再正常保存 | [📖](docs/user/features/template-ai.zh-CN.md) |
+| ✈️ **机场管理** | 多格式导入、定时更新、流量监控、节点测试概览、一键全量拉取 | [📖](docs/user/features/airport.zh-CN.md) |
+| 🗂️ **分组排序** | 分组内机场优先级拖拽排序，控制订阅输出中的节点顺序 | [📖](docs/user/features/subscription-share.zh-CN.md#调整分组内机场顺序) |
+| 📋 **订阅分享** | 多链接管理、过期策略、访问统计、分享链接设备限额 | [📖](docs/user/features/subscription-share.zh-CN.md) |
+| 🌐 **Host 管理** | 域名映射、DNS 配置、CDN 优选 | [📖](docs/user/features/host.zh-CN.md) |
+| ☁️ **Cloudflare Tunnel** | 无公网 IP 暴露管理界面、页面托管 cloudflared | [📖](docs/user/features/cloudflare-tunnel.zh-CN.md) |
+| 💾 **系统备份** | 即时下载、本地定时保留、WebDAV / S3 定时备份与恢复、S3 文件下载 | [📖](docs/user/features/backup.zh-CN.md) |
+| 🔌 **代理网关** | 支持 SOCKS5/HTTP/Mixed 监听入口、独立账号、按用户名选策略、粘性会话、健康感知选路和实时统计 | [📖](docs/user/features/proxy-gateway.zh-CN.md) |
+| 🤖 **Telegram Bot** | 远程测速、订阅管理、系统监控 | [📖](docs/user/features/telegram-bot.zh-CN.md) |
+| 📜 **脚本系统** | 节点过滤、内容后处理、多脚本链式执行 | [📖](docs/user/features/script-support.zh-CN.md) |
+| 🔔 **Webhooks** | 支持 PushDeer、Bark、钉钉、方糖等多平台通知 | [📖](docs/user/configuration.zh-CN.md) |
+| 🔐 **安全特性** | Token 授权、API Key、IP 黑/白名单、访问日志 | [📖](docs/user/configuration.zh-CN.md) |
+| 🧩 **MCP 接入** | 使用按模块配置的读写权限连接 AI 客户端 | [📖](docs/user/features/mcp.zh-CN.md) |
+| 🦾 **AI agent 技能** | 通过 REST API 用自然语言驱动整个系统——添加节点、创建与分享订阅、管理机场与模板。采用可移植的 `SKILL.md` 格式，任何兼容的 AI agent 均可使用 | [📖](skills/sublinkpro/README.md) |
 
 ---
 
-## 🌐 Proxy Resources
+## 🚀 快速开始
 
-[![IPWO residential proxies](docs/images/ipwo-banner.jpg)](https://www.ipwo.net/?ref=githubsublinkPro)
-
-[**IPWO Global Residential Proxies**](https://www.ipwo.net/?ref=githubsublinkPro) offers dynamic, static, and unlimited residential proxies with HTTP(S) and SOCKS5 support, country- and city-level targeting, and flexible session settings.
-
-IPWO provides SublinkPro users with **high-quality residential exit IPs** for registering and maintaining accounts on AI platforms and TikTok, managing cross-border e-commerce accounts, compliant data collection, and cross-region connectivity.
-
-**Static IPs from ¥9.90 per IP per month** · Free trial for dynamic IPs · **Promo code** `0205`
-
----
-
-## 🚀 Quick Start
-
-### Docker Compose, recommended
+### Docker Compose（推荐）
 
 > [!IMPORTANT]
-> Runtime data is stored in these directories by default. Keep them during upgrades and migrations:
+> 运行时数据默认保存在以下目录中，请在升级和迁移时保留：
 >
-> - `./db`: database, configuration files, GeoIP, and other local data
-> - `./template`: template files
-> - `./logs`: runtime logs
-> - `./backups`: server-local system backup ZIPs
+> - `./db`：数据库、配置文件、GeoIP 等本地数据
+> - `./template`：模板文件
+> - `./logs`：运行日志
+> - `./backups`：服务器本地系统备份 ZIP
 
-Create `docker-compose.yml`:
+创建 `docker-compose.yml`：
 
 ```yaml
 services:
@@ -123,105 +126,105 @@ services:
     restart: unless-stopped
 ```
 
-Start the service:
+启动服务：
 
 ```bash
 docker compose up -d
 ```
 
-Open `http://localhost:8000` and sign in with `admin` / `123456`.
+访问 `http://localhost:8000`，使用默认账号 `admin` / `123456` 登录。
 
-SQLite is used by default. To switch to MySQL or PostgreSQL, set the database connection through `SUBLINK_DSN`, `dsn:` in the config file, or the `--dsn` command line flag. See [⚙️ Configuration](docs/user/configuration.md) for examples.
+默认使用 SQLite；如需切换到 MySQL 或 PostgreSQL，可通过 `SUBLINK_DSN`、配置文件 `dsn:` 或命令行 `--dsn` 指定数据库连接，示例见 [⚙️ 配置说明](docs/user/configuration.zh-CN.md)。
 
 > [!NOTE]
-> Even when `SUBLINK_WEB_BASE_PATH` is configured to hide the admin UI entry, API paths (`/api/*`) and subscription or share paths (`/c/*`) stay at the root path. This is a project specific frontend and backend integration rule.
+> 即使配置了 `SUBLINK_WEB_BASE_PATH` 隐藏管理界面入口，API (`/api/*`) 与订阅/分享访问路径 (`/c/*`) 仍保持在根路径下，这是本项目特有的前后端集成行为。
 
 > [!TIP]
-> Set the image to `zerodeng/sublink-pro:preview` to follow published Preview builds. For fixed tags, one-line installation, and upgrades, see the [📦 Installation Guide](docs/user/installation.md).
+> 将镜像改为 `zerodeng/sublink-pro:preview` 可跟随已发布的预发布版本。固定版本、一键脚本和升级方式见 [📦 安装部署指南](docs/user/installation.zh-CN.md)。
 
 > [!TIP]
-> The Docker image includes `cloudflared`. After signing in, open `User Center -> Cloudflare Tunnel`, enter the token, and start it. With auto-connect enabled, SublinkPro starts the tunnel with the service and retries if the connector exits unexpectedly.
+> Docker 镜像已内置 `cloudflared`。登录后可在 `用户中心 -> Cloudflare Tunnel` 填写 token 并启动；启用自动连接后，SublinkPro 会随服务启动连接 Tunnel，并在连接器意外退出后重试。
 
-### Migrate from SQLite to MySQL / PostgreSQL
+### 从 SQLite 迁移到 MySQL / PostgreSQL
 
-If your earlier instance used SQLite and you now want to migrate to MySQL or PostgreSQL, use this flow:
+如果您早期使用的是 SQLite，现在希望迁移到 MySQL 或 PostgreSQL，建议按以下流程操作：
 
-1. Sign in to the old SQLite instance, open **System Backup** from the avatar menu in the upper right, and download a system backup ZIP.
-2. Configure the `DSN` for MySQL or PostgreSQL in the new instance, and make sure the target database is a fresh empty database.
-3. Start the new instance and open `Settings -> Data Migration`.
-4. Upload the system backup ZIP exported from the old instance.
-5. Choose whether to migrate `AccessKey` and subscription access logs, then start the migration.
-6. After migration completes, **manually restart the project instance**, then sign in again and check the data.
+1. 在旧的 SQLite 实例中登录后台，点击右上角头像菜单中的 **系统备份**，下载系统备份 ZIP
+2. 在新实例中配置好 MySQL 或 PostgreSQL 的 `DSN`，并确保目标库是一个全新的空库
+3. 启动新实例后，进入 `设置 -> 数据迁移`
+4. 上传旧实例导出的系统备份 ZIP
+5. 根据需要选择是否迁移 `AccessKey`、订阅访问日志，然后开始迁移
+6. 迁移完成后，**请手动重启项目实例**，再重新登录检查数据
 
 > [!IMPORTANT]
-> SQLite, MySQL and PostgreSQL instances can all export and import [system backup ZIPs](docs/user/features/backup.md). Uploading a `.db` file directly migrates database records only and won't restore the template directory.
+> SQLite、MySQL 和 PostgreSQL 实例均可导出和导入[系统备份 ZIP](docs/user/features/backup.zh-CN.md)。直接上传 `.db` 只会迁移数据库记录，不会恢复模板目录。
 
 > [!NOTE]
-> If you migrate `AccessKey`, make sure both old and new instances use the same `API encryption key`; otherwise old API Keys may no longer work.
+> 如果迁移了 `AccessKey`，请确保新旧实例使用相同的 `API 加密密钥`；否则旧 API Key 可能无法继续使用。
 
 > [!TIP]
-> If migration finishes with “N warnings”, open the corresponding “Database Migration” task in `Task Center` to view details.
+> 如果迁移完成后提示“有 N 条警告”，可以到 `任务中心` 打开对应的“数据库迁移”任务查看详细警告内容。
 
 ---
 
-## 📖 Documentation
+## 📖 文档导航
 
-[Full documentation index](docs/README.md)
+[完整文档目录](docs/README.md)
 
-- [User guide](docs/user/README.md) · Install, configure, and use SublinkPro
-- [Developer guide](docs/development/README.md) · Run locally, test changes, and contribute
-- [Coding agent guide](docs/agents/README.md) · Find implementation boundaries, rules, and skills
+- [用户指南](docs/user/README.md) · 安装、配置和使用 SublinkPro
+- [开发指南](docs/development/README.md) · 本地开发、验证和贡献
+- [编码 Agent 指南](docs/agents/README.md) · 定位代码、项目规则和专项技能
 
 ---
 
-## 📡 Multi Protocol Support
+## 📡 多协议支持
 
-Hysteria2 links support both `hy2://` and `hysteria2://`. For userpass authentication,
-`hy2://user:pass@example.invalid:443` and `hy2://user%3Apass@example.invalid:443`
-both preserve the complete `user:pass` credential. Percent-encode reserved characters
-in credentials; URI components are decoded once, including when links are re-exported.
+Hysteria2 链接支持 `hy2://` 和 `hysteria2://`。使用 userpass 认证时，
+`hy2://user:pass@example.invalid:443` 与 `hy2://user%3Apass@example.invalid:443`
+都会保留完整的 `user:pass` 认证信息。认证信息中的保留字符应进行百分号编码；
+URI 各部分只解码一次，重新导出链接时也会保留其原始含义。
 
-| Client | Supported protocols |
+| 客户端 | 支持协议 |
 |:---|:---|
-| **v2ray** | base64 common format, without Clash/mihomo specific protocols such as Mieru, Snell, OpenVPN, and Sudoku |
-| **URI** | Plain-text list of stored node links, one per line, built into SublinkPro |
-| **clash / mihomo** | ss, ssr, trojan, vmess, vless, hy, hy2, tuic, AnyTLS, Socks5, HTTP, HTTPS, Mieru, Snell, OpenVPN, Sudoku, [MASQUE](docs/user/features/subscription-share.md#masque-support) |
+| **v2ray** | base64 通用格式（不输出 Clash/mihomo 专属协议，如 Mieru、Snell、OpenVPN、Sudoku） |
+| **URI** | SublinkPro 内置的纯文本格式，逐行输出保存的节点链接 |
+| **clash / mihomo** | ss, ssr, trojan, vmess, vless, hy, hy2, tuic, AnyTLS, Socks5, HTTP, HTTPS, Mieru, Snell, OpenVPN, Sudoku, [MASQUE](docs/user/features/subscription-share.zh-CN.md#masque-支持) |
 | **surge** | ss, trojan, vmess, VLESS, hy2, tuic, AnyTLS, Snell |
 
-> VLESS and Trojan REALITY `spx` / `pqv` parameters are preserved through share links, field editing and Clash YAML import/export (`spider-x` / `mldsa65-verify`). Xray clients use the existing `v2ray` output. Execution requires a compatible core; Surge skips settings it cannot represent. See [REALITY compatibility](docs/user/features/subscription-share.md#vless-reality-compatibility).
+> VLESS、Trojan REALITY 的 `spx` / `pqv` 支持分享链接、字段编辑及 Clash YAML 导入导出（对应 `spider-x` / `mldsa65-verify`）；Xray 客户端使用现有 `v2ray` 输出。实际执行需要兼容内核；Surge 会跳过无法表达的配置。参见 [REALITY 兼容说明](docs/user/features/subscription-share.zh-CN.md#vless-reality-兼容说明)。
 
 > [!NOTE]
-> Mieru nodes can be imported from official standard (`mieru://`) and simple (`mierus://`) share links or Clash/mihomo YAML. Clash/mihomo subscriptions include Mieru nodes. See [Mieru compatibility](docs/user/features/subscription-share.md#mieru-output-notes).
+> Mieru 节点支持从官方标准分享链接（`mieru://`）、简单分享链接（`mierus://`）及 Clash/mihomo YAML 导入。Clash/mihomo 订阅可输出 Mieru 节点。参见 [Mieru 兼容说明](docs/user/features/subscription-share.zh-CN.md#mieru-输出说明)。
 
-> Sudoku nodes can be imported from official `sudoku://` short links and Clash/mihomo YAML. Use a Mihomo-based client for exported Sudoku nodes. See [Sudoku support](docs/user/features/subscription-share.md#sudoku-support).
-
-> [!NOTE]
-> Snell has native Clash/mihomo and Surge configuration output. SublinkPro uses its own editable link form for Snell, `snell://server:port?psk=xxx&version=3&obfs=http&obfs-host=xxx#name`, which appears in the URI output. The v2ray output skips Snell.
+> Sudoku 节点支持从官方 `sudoku://` 短链和 Clash/mihomo YAML 导入。请使用基于 Mihomo 的客户端加载导出的 Sudoku 节点。参见 [Sudoku 支持](docs/user/features/subscription-share.zh-CN.md#sudoku-支持)。
 
 > [!NOTE]
-> OpenVPN supports importing and exporting Mihomo/Clash `proxies:` YAML entries. SublinkPro stores them in an internal round-trip form, `openvpn://server:port?...#name`; this is not an official OpenVPN share-link standard and does not add direct `.ovpn` file import. Certificate and private-key material is URL-encoded, not encrypted, in the stored node link, so protect database access and do not share the internal link.
+> Snell 支持原生 Clash/mihomo 与 Surge 配置输出。SublinkPro 使用自有的可编辑链接格式 `snell://server:port?psk=xxx&version=3&obfs=http&obfs-host=xxx#name`，URI 输出会包含这种链接。v2ray 输出会跳过 Snell。
+
+> [!NOTE]
+> OpenVPN 支持导入和导出 Mihomo/Clash `proxies:` YAML 节点。SublinkPro 会将其保存为内部往返格式 `openvpn://server:port?...#name`；这不是 OpenVPN 官方分享链接规范，也不代表已支持直接导入 `.ovpn` 文件。证书与私钥会经过 URL 编码（并非加密）后保存在节点链接中，请保护数据库访问权限且不要分享该内部链接。
 
 ---
 
-## 🖼️ Preview
+## 🖼️ 项目预览
 
 <details open>
-<summary><b>Show or hide screenshots</b></summary>
+<summary><b>点击展开/收起预览图</b></summary>
 
 | | |
 |:---:|:---:|
-| ![Preview 1](docs/images/1.jpg) | ![Preview 2](docs/images/2.jpg) |
-| ![Preview 3](docs/images/3.jpg) | ![Preview 4](docs/images/4.jpg) |
-| ![Preview 5](docs/images/5.jpg) | ![Preview 6](docs/images/6.jpg) |
-| ![Preview 7](docs/images/7.jpg) | ![Preview 8](docs/images/8.jpg) |
-| ![Preview 9](docs/images/9.jpg) | ![Preview 10](docs/images/10.jpg) |
-| ![Preview 11](docs/images/11.jpg) | ![Preview 12](docs/images/12.jpg) |
+| ![预览1](docs/images/1.jpg) | ![预览2](docs/images/2.jpg) |
+| ![预览3](docs/images/3.jpg) | ![预览4](docs/images/4.jpg) |
+| ![预览5](docs/images/5.jpg) | ![预览6](docs/images/6.jpg) |
+| ![预览7](docs/images/7.jpg) | ![预览8](docs/images/8.jpg) |
+| ![预览9](docs/images/9.jpg) | ![预览10](docs/images/10.jpg) |
+| ![预览11](docs/images/11.jpg) | ![预览12](docs/images/12.jpg) |
 
 </details>
 
 ---
 
-## 📊 Project Stats
+## 📊 项目统计
 
 <div align="center">
 
@@ -232,33 +235,33 @@ in credentials; URI components are decoded once, including when links are re-exp
 
 ---
 
-## 🤝 Contributing and Support
+## 🤝 贡献与支持
 
-If this project helps you, you are welcome to:
+如果这个项目对您有帮助，欢迎：
 
-- ⭐ Star the project
-- 🐛 Open an [Issue](https://github.com/ZeroDeng01/sublinkPro/issues) for bugs or suggestions
-- 🔧 Submit a Pull Request
-- 📖 Improve the docs and tutorials
-- 💬 Join the official Telegram group [@SublinkPro](https://t.me/SublinkPro)
+- ⭐ **Star** 这个项目表示支持
+- 🐛 提交 [Issue](https://github.com/ZeroDeng01/sublinkPro/issues) 反馈问题或建议
+- 🔧 提交 Pull Request 贡献代码
+- 📖 完善文档和使用教程
+- 💬 加入 Telegram 官方交流群 [@SublinkPro](https://t.me/SublinkPro)
 
-See the [contribution guide](CONTRIBUTING.md), [security policy](SECURITY.md), and [MIT license](LICENSE).
+参阅[贡献指南](CONTRIBUTING.md)、[安全政策](SECURITY.md)和 [MIT 许可](LICENSE)。
 
-### 🌟 Recommended services
+### 🌟 优质推荐
 
-If you need to buy a server, you can support the maintainer through the links below. Purchases through these links may provide commission rewards to the maintainer. Check official pages for exact pricing, promotion eligibility, network performance, and renewal rules.
+如果需要购买服务器，可以通过以下链接支持维护者。请注意，点击购买可能会为维护者带来佣金奖励；具体价格、活动资格、线路表现与续费规则请以官方页面为准。
 
-- **[BandwagonHost](https://bandwagonhost.com/aff.php?aff=19245)**: premium routes, multiple data centers, and CN2 GIA options. Good for high quality route servers, or as a stable landing server with other nodes. Highlights: many VPS locations, CN2 GIA optimized routes, quality route machines.
-- **[Vultr](https://www.vultr.com/?ref=8055869)**: many regions, hourly billing, IP and region changes, starting at $2.5 per month. Good for websites, AI service hosting, route servers, and landing servers. Highlights: many regions, hourly billing, low price, stable service, IPv6 only machines.
-- **[Aliyun](https://www.aliyun.com/minisite/goods?userCode=brje0cbs)**: 99 RMB per year server offer with the same price for new purchase and renewal. Good for domestic deployment and testing, including newapi and SublinkPro. Registration through the link may provide discounts, including AI related discounts. Highlights: suitable for China based deployment and development testing, 99 RMB per year new purchase and renewal, discount coupons.
+- **[BandwagonHost (搬瓦工)](https://bandwagonhost.com/aff.php?aff=19245)**：精品线路，提供多机房与 CN2 GIA 等线路方案，适合优质线路机。也可以当作稳定落地机结合打野节点使用。亮点：多机房 VPS 方案、可关注 CN2 GIA 优化线路、高质量线路机。
+- **[Vultr](https://www.vultr.com/?ref=8055869)**：海量机房可选，按小时结算收费，IP随时更换、地区可随时更换，最低$2.5/月，适合建站和 AI 服务托管等，也可作为线路机和落地机使用。亮点：多机房地区可选、按小时计费、低价稳定、有纯 V6 机器。
+- **[阿里云 (Aliyun)](https://www.aliyun.com/minisite/goods?userCode=brje0cbs)**：99 元/年服务器新购续费同价，适合日常建站和测试，可部署 newapi 和 sublinkPro 等服务，通过链接注册可享受优惠（AI 等均可使用折扣）。亮点：适合国内部署与开发测试、99 元/年服务器新购续费同价、可领折扣券。
 
-### 🙏 Acknowledgements
+### 🙏 致谢
 
-Thanks to these open source projects:
+感谢以下项目的开源贡献：
 
-- [sublinkX](https://github.com/gooaclok819/sublinkX) / [sublinkE](https://github.com/eun1e/sublinkE), original projects
-- [Berry Free React Admin Template](https://github.com/codedthemes/berry-free-react-admin-template), frontend template
-- [Mihomo](https://github.com/MetaCubeX/mihomo), proxy core
+- [sublinkX](https://github.com/gooaclok819/sublinkX) / [sublinkE](https://github.com/eun1e/sublinkE) - 原始项目
+- [Berry Free React Admin Template](https://github.com/codedthemes/berry-free-react-admin-template) - 前端模板
+- [Mihomo](https://github.com/MetaCubeX/mihomo) - 代理核心
 
 ---
 

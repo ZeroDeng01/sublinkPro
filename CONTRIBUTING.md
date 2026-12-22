@@ -1,187 +1,187 @@
-English | [简体中文](CONTRIBUTING.zh-CN.md)
+简体中文 | [English](CONTRIBUTING.en.md)
 
-# Contributing to SublinkPro
+# 贡献指南
 
-Thank you for your interest in contributing to SublinkPro! This guide will help you get started.
+感谢你对 SublinkPro 的关注!本指南将帮助你开始贡献。
 
-## Quick Start
+## 快速开始
 
-1. **Fork and clone** the repository
-2. **Set up your environment** - see [Development Guide](docs/development/getting-started.md)
-3. **Create a branch** from `dev` for your changes
-4. **Make your changes** following our guidelines below
-5. **Test your changes** - see [Testing](#testing)
-6. **Submit a pull request** to the `dev` branch
+1. **Fork 并克隆**仓库
+2. **设置开发环境** - 参考 [开发指南](docs/development/getting-started.zh-CN.md)
+3. **从 `dev` 分支创建**你的功能分支
+4. **进行修改**并遵循下面的规范
+5. **测试你的改动** - 参考 [测试](#测试)
+6. **提交 PR** 到 `dev` 分支
 
-## Branch and Commit Conventions
+## 分支与提交规范
 
-### Branches
+### 分支
 
-- `main` - Stable release branch
-- `dev` - Development branch (target for PRs)
-- `feature/*` - Feature branches
-- `fix/*` - Bug fix branches
+- `main` - 稳定发布分支
+- `dev` - 开发分支(PR 目标分支)
+- `feature/*` - 功能分支
+- `fix/*` - 修复分支
 
-[Dependabot version update PRs](docs/development/getting-started.md#dependabot) also target `dev`.
+[Dependabot 版本更新 PR](docs/development/getting-started.zh-CN.md#dependabot) 也以 `dev` 为目标分支。
 
-### Commit Messages
+### 提交信息
 
-Use semantic commit prefixes:
+使用语义化提交前缀:
 
-- `feat:` - New features
-- `fix:` - Bug fixes
-- `docs:` - Documentation changes
-- `refactor:` - Code refactoring
-- `test:` - Test additions or updates
-- `chore:` - Build process, dependency updates, or tooling changes
+- `feat:` - 新功能
+- `fix:` - 修复问题
+- `docs:` - 文档变更
+- `refactor:` - 代码重构
+- `test:` - 测试相关
+- `chore:` - 构建、依赖或工具变更
 
-Examples:
+示例:
 ```
-feat(airports): add batch subscription update support
-fix(auth): enhance SSE authentication error handling
-docs(i18n): update internationalization requirements
+feat(airports): 支持批量拉取选中机场订阅
+fix(auth): 增强 SSE 认证错误处理
+docs(i18n): 更新国际化要求
 ```
 
-## Cross-Layer Synchronization
+## 跨层同步
 
-**Critical rule**: When a change affects multiple layers of the application, all impacted layers must be updated together in the same PR.
+**关键规则**:当改动影响应用的多个层次时,所有受影响的层必须在同一个 PR 中一起更新。
 
-### When Backend Changes:
+### 后端改动时:
 
-If your backend change affects APIs, fields, permissions, response structures, routes, or task results:
+如果后端改动影响 API、字段、权限、响应结构、路由或任务结果:
 
-- ✅ Update frontend request layer (`webs/src/api/`)
-- ✅ Update frontend views (`webs/src/views/`)
-- ✅ Update documentation
-- ✅ Update skill API reference (`skills/sublinkpro/reference/api.md`)
+- ✅ 更新前端请求层(`webs/src/api/`)
+- ✅ 更新前端页面(`webs/src/views/`)
+- ✅ 更新文档
+- ✅ 更新 skill API 参考(`skills/sublinkpro/reference/api.md`)
 
-### When Frontend Changes:
+### 前端改动时:
 
-If your frontend change affects API dependencies, auth behavior, field semantics, page flows, or routing:
+如果前端改动影响 API 依赖、鉴权行为、字段语义、页面流程或路由:
 
-- ✅ Verify backend implementation matches
-- ✅ Update documentation if user-facing behavior changes
+- ✅ 验证后端实现是否匹配
+- ✅ 如果用户可见行为变化,更新文档
 
-### When Documentation Changes:
+### 文档改动时:
 
-- ✅ Update both English and Chinese (`*.zh-CN.md`) versions together
-- ✅ Keep language switches and relative links consistent
+- ✅ 同时更新简体中文和英文版本，语言切换链接按简体中文、英文排列
+- ✅ 保持语言切换和相对链接一致
 
-### When Configuration Changes:
+### 配置改动时:
 
-- ✅ Update code, documentation, and example files together
-- ✅ Update `skills/sublinkpro/reference/deploy.md` if deployment-related
+- ✅ 同时更新代码、文档和示例文件
+- ✅ 如果涉及部署,更新 `skills/sublinkpro/reference/deploy.md`
 
-## Testing
+## 测试
 
-### Frontend
+### 前端
 
-Run from `webs/` directory:
+在 `webs/` 目录执行:
 
 ```bash
-yarn run lint          # Required for all frontend changes
-yarn run build         # Required when affecting build, routing, or assets
-yarn run lint:fix      # Auto-fix linting issues
-yarn run prettier      # Format code
+yarn run lint          # 所有前端改动必须执行
+yarn run build         # 影响构建、路由或资源时必须执行
+yarn run lint:fix      # 自动修复 lint 问题
+yarn run prettier      # 格式化代码
 ```
 
-### Backend
+### 后端
 
-From the repository root, use `gofmt -w` on the changed Go files before running the checks below.
+在仓库根目录先用 `gofmt -w` 格式化改动的 Go 文件，再运行以下检查。
 
 ```bash
-golangci-lint run           # Run linter
-go test ./...               # Run all tests
+golangci-lint run        # 运行 linter
+go test ./...            # 运行所有测试
 ```
 
-### Documentation
+### 文档
 
-From the repository root, run `python3 .github/scripts/check_docs.py` to check bilingual links and paths.
+在仓库根目录运行 `python3 .github/scripts/check_docs.py`，检查双语链接和路径。
 
-### Theme Changes
+### 主题改动
 
-When modifying frontend UI colors, surfaces, or visual elements:
+当修改前端 UI 颜色、表面或视觉元素时:
 
-- ✅ Check both light and dark modes
-- ✅ Check desktop and mobile views
-- ✅ Check hover, active, disabled, and focus states
-- ✅ See [Frontend Theme Guidelines](docs/development/frontend-theme-guidelines.md) for comprehensive rules
+- ✅ 检查浅色和深色模式
+- ✅ 检查桌面端和移动端视图
+- ✅ 检查 hover、active、disabled 和 focus 状态
+- ✅ 参考 [前端主题适配规范](docs/development/frontend-theme-guidelines.zh-CN.md) 查看完整规则
 
-## Internationalization
+## 国际化
 
-This project maintains bilingual support (Chinese and English):
+本项目维护中英双语支持:
 
-- ✅ New user-facing frontend text requires translations in both `zh-CN` and `en-US`
-- ✅ Use `useTranslation()` / `Trans` components in React
-- ✅ Backend responses for Web UI should include `i18nKey` + `i18nParams`
-- ✅ Update both English and Chinese documentation versions
+- ✅ 新增用户可见的前端文本需要同时提供 `zh-CN` 和 `en-US` 翻译
+- ✅ React 中使用 `useTranslation()` / `Trans` 组件
+- ✅ 后端为 Web UI 的响应应包含 `i18nKey` + `i18nParams`
+- ✅ 同时更新简体中文和英文文档版本
 
-See [Internationalization Guide](docs/development/internationalization.md) for complete requirements.
+参考 [国际化指南](docs/development/internationalization.zh-CN.md) 查看完整要求。
 
-## Code Quality Standards
+## 代码质量标准
 
-All contributions must follow the [code standards](docs/development/code-standards.md). Complete the [review checklist](docs/development/code-standards.md#review-checklist) before opening a PR. Reviewers must require fixes for unresolved violations before merge.
+所有贡献必须遵守[代码规范](docs/development/code-standards.zh-CN.md)。创建 PR 前必须完成[提交前自查](docs/development/code-standards.zh-CN.md#提交前自查)，评审发现的违规必须修正后才能合并。
 
-### Commenting
+### 注释规范
 
-- Add comments for complex business logic, cross-layer contracts, and non-obvious algorithms
-- Comments should explain intent and constraints, not restate code
-- Update comments when changing nearby code
-- See [Development Guide](docs/development/getting-started.md) for detailed standards
+- 为复杂业务逻辑、跨层契约和非显而易见的算法添加注释
+- 注释应解释意图和约束,而不是重复代码
+- 修改代码时同步更新附近注释
+- 参考 [开发指南](docs/development/getting-started.zh-CN.md) 查看详细标准
 
-### Testing
+### 测试规范
 
-- Add or update tests when changing key business logic, APIs, or protocols
-- Test names should describe scenario and expected outcome
-- Tests must be isolated and not depend on execution order or external state
-- See [Development Guide](docs/development/getting-started.md) for detailed standards
+- 修改关键业务逻辑、API 或协议时添加或更新测试
+- 测试名称应描述场景和期望结果
+- 测试必须相互隔离,不依赖执行顺序或外部状态
+- 参考 [开发指南](docs/development/getting-started.zh-CN.md) 查看详细标准
 
-## Pull Request Process
+## PR 流程
 
-1. **Set the PR base branch to `dev`.** The bot explains and closes PRs targeting other branches.
-2. **Fill out the PR template** completely
-3. **Link related issues** if applicable
-4. **Verify all checks pass**:
-   - Frontend: `yarn run lint` and `yarn run build`
-   - Backend: `go build ./...`, `golangci-lint run`, and `go test ./...`
-   - Documentation: `python3 .github/scripts/check_docs.py`
-5. **Request review** from maintainers
-6. **Address feedback** promptly
+1. **将 PR 目标分支设为 `dev`。** 机器人会留言说明并关闭指向其他分支的 PR。
+2. **完整填写 PR 模板**
+3. **关联相关 issue**(如果有)
+4. **验证所有检查通过**:
+   - 前端:`yarn run lint` 和 `yarn run build`
+   - 后端：`go build ./...`、`golangci-lint run` 和 `go test ./...`
+   - 文档：`python3 .github/scripts/check_docs.py`
+5. **请求 review**
+6. **及时处理反馈**
 
-### PR Checks
+### PR 检查
 
-New PRs targeting `dev` get an automatic check and a report in the PR conversation. After pushing fixes, the PR author or a repository administrator can comment `/recheck` to check the latest commit and receive a new report. A fork author can request a recheck once the automatic check has finished. See [PR automated checks](docs/development/getting-started.md#6-pr-automated-checks) for the checks and approval flow.
+新建以 `dev` 为目标的 PR 时会自动运行检查，并在 PR 对话发布报告。推送修复后，PR 作者或仓库管理员可评论 `/recheck`，检查最新提交并获取新报告。来自 fork 的 PR 作者可以在首轮检查结束后发起复查。检查项和审批流程见 [PR 自动检查](docs/development/getting-started.zh-CN.md#6-pr-自动检查)。
 
-## Documentation Updates
+## 文档更新
 
-When your change affects behavior visible to users or developers:
+当改动影响用户或开发者可见的行为时:
 
-- ✅ Update relevant files in `docs/`
-- ✅ Update `README.md` if appropriate
-- ✅ Update feature documentation in `docs/user/features/` if applicable
-- ✅ Keep bilingual consistency (English and `*.zh-CN.md`)
+- ✅ 更新 `docs/` 中的相关文件
+- ✅ 按需更新 `README.md`（简体中文）和 `README.en.md`（英文）
+- ✅ 更新 `docs/user/features/` 中的功能文档(如适用)
+- ✅ 保持简体中文和英文版本内容一致
 
-## Architecture Deep Dive
+## 架构深入
 
-For architectural guidance and detailed contribution requirements, see [AGENTS.md](AGENTS.md), which covers:
+关于架构指导和详细贡献要求,参考 [AGENTS.md](AGENTS.md),其中涵盖:
 
-- Project structure and boundaries
-- Tech stack and mihomo integration
-- Configuration rules
-- Frontend-backend contracts
-- High-value areas to inspect before changes
+- 项目结构与边界
+- 技术栈与 mihomo 集成
+- 配置规则
+- 前后端契约
+- 改动前应检查的关键区域
 
-## Code of Conduct
+## 行为准则
 
-Please read our [Code of Conduct](CODE_OF_CONDUCT.md) before contributing.
+贡献前请阅读我们的 [行为准则](CODE_OF_CONDUCT.md)。
 
-## Getting Help
+## 获取帮助
 
-- 📖 Read the [Development Guide](docs/development/getting-started.md)
-- 🐛 Report bugs via [GitHub Issues](https://github.com/ZeroDeng01/sublinkPro/issues)
-- 💬 Join discussions on [GitHub Discussions](https://github.com/ZeroDeng01/sublinkPro/discussions)
-- 📱 Chat on Telegram: [SublinkPro Community](https://t.me/sublinkpro)
+- 📖 阅读 [开发指南](docs/development/getting-started.zh-CN.md)
+- 🐛 通过 [GitHub Issues](https://github.com/ZeroDeng01/sublinkPro/issues) 报告问题
+- 💬 在 [GitHub Discussions](https://github.com/ZeroDeng01/sublinkPro/discussions) 参与讨论
+- 📱 加入 Telegram: [SublinkPro 社区](https://t.me/sublinkpro)
 
-## License
+## 许可证
 
-By contributing to SublinkPro, you agree that your contributions will be licensed under the same license as the project.
+向 SublinkPro 贡献即表示你同意你的贡献将采用与项目相同的许可证。

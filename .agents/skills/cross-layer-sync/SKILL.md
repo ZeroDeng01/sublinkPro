@@ -119,13 +119,13 @@ Before running this checklist:
 ### When behavior changes require doc updates:
 
 #### User-facing features
-- [ ] Updated `README.md` + `README.zh-CN.md` (if feature overview affected)
+- [ ] Updated `README.md` + `README.en.md` (if feature overview affected)
 - [ ] Updated relevant `docs/user/features/*.md` + `.zh-CN.md`
 - [ ] Updated screenshots/examples if needed
 
 #### Developer workflows
 - [ ] Updated `docs/development/getting-started.md` + `.zh-CN.md`
-- [ ] Updated `CONTRIBUTING.md` + `.zh-CN.md` (if contribution flow affected)
+- [ ] Updated `CONTRIBUTING.md` + `CONTRIBUTING.en.md` (if contribution flow affected)
 
 #### Configuration or deployment
 - [ ] Updated `docs/user/configuration.md` + `.zh-CN.md`
@@ -140,7 +140,7 @@ Before running this checklist:
 - [ ] Updated `skills/sublinkpro/reference/docs.md` if new docs added or paths changed
 
 ### Bilingual consistency
-- [ ] Updated both English and `*.zh-CN.md` versions
+- [ ] Updated both Simplified Chinese and English versions
 - [ ] Verified language switch links work
 - [ ] Verified relative links are consistent
 

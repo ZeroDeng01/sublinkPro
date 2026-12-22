@@ -1,6 +1,6 @@
-English | [简体中文](build-and-deployment.zh-CN.md)
+[简体中文](build-and-deployment.zh-CN.md) | English
 
-[Guide index](README.md)
+[Guide index](README.en.md)
 
 # Build and Deployment Guide
 

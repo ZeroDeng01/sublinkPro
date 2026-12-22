@@ -1,6 +1,6 @@
-[English](backup.md) | 简体中文
+简体中文 | [English](backup.md)
 
-[返回指南目录](../README.zh-CN.md)
+[返回指南目录](../README.md)
 
 # 系统备份
 

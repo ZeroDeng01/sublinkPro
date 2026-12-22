@@ -1,6 +1,6 @@
-[English](development-workflow.md) | 简体中文
+简体中文 | [English](development-workflow.md)
 
-[返回指南目录](README.zh-CN.md)
+[返回指南目录](README.md)
 
 # 开发工作流
 
@@ -36,4 +36,4 @@
 
 ## 4. 提交评审
 
-遵循[贡献指南](../../CONTRIBUTING.zh-CN.md)。PR 以 dev 为目标分支，说明验证结果并查看自动检查报告。推送修复后，按[PR 自动检查](getting-started.zh-CN.md#6-pr-自动检查)使用 /recheck。
+遵循[贡献指南](../../CONTRIBUTING.md)。PR 以 dev 为目标分支，说明验证结果并查看自动检查报告。推送修复后，按[PR 自动检查](getting-started.zh-CN.md#6-pr-自动检查)使用 /recheck。

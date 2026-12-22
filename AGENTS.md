@@ -66,7 +66,7 @@ Open the relevant specialist skill for [theme changes](.agents/skills/theme-chec
 - Frontend requests go through `webs/src/api/request.js`. `SUBLINK_WEB_BASE_PATH` changes only the Web UI path. Keep `/api/*` and `/c/*` independent of it.
 - In the same change, update affected frontend clients and views for backend API changes, verify frontend contract changes against the backend, and update the [Skill API reference](skills/sublinkpro/reference/api.md) for `/api/v1/*` or `/c/*` changes.
 - Synchronize configuration and deployment changes across implementation, examples, both documentation languages, and the [Skill deployment guide](skills/sublinkpro/reference/deploy.md).
-- Update affected English and Simplified Chinese guides together. For new or moved guides, update indexes, incoming links, and the [Skill documentation map](skills/sublinkpro/reference/docs.md). Use the [documentation checklist](.agents/skills/doc-sync-check/SKILL.md).
+- Use Simplified Chinese for default documentation entry points and list it first in language links. Update both language versions together. For new or moved guides, update indexes, incoming links, and the [Skill documentation map](skills/sublinkpro/reference/docs.md). Use the [documentation checklist](.agents/skills/doc-sync-check/SKILL.md).
 
 ## Configuration and operations
 
