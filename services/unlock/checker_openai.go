@@ -48,7 +48,7 @@ func evaluateOpenAIUnlockProbe(runtime UnlockRuntime, complianceResp *unlockHTTP
 	iosBlocked := iosCountryBlocked || isOpenAIMobileBlocked(iosResp)
 
 	// Both endpoints rejecting the region is a hard block, even when they also
-	// report a data-center or WAF failure (the ios endpoint does so with 403).
+	// report a device-challenge or WAF failure (the ios endpoint does so with 403).
 	if complianceCountryBlocked && (iosBlocked || !isOpenAISuccess(iosResp)) {
 		return models.UnlockProviderResult{Provider: models.UnlockProviderOpenAI, Status: models.UnlockStatusRestricted, Region: runtime.LandingCountry, Reason: "unsupported_country"}
 	}
@@ -76,7 +76,7 @@ func evaluateOpenAIUnlockProbe(runtime UnlockRuntime, complianceResp *unlockHTTP
 	if iosBlocked {
 		return models.UnlockProviderResult{Provider: models.UnlockProviderOpenAI, Status: models.UnlockStatusPartial, Region: runtime.LandingCountry, Detail: "web_only"}
 	}
-	if !isOpenAISuccess(iosResp) {
+	if !isOpenAISuccess(iosResp) && !isOpenAIDeviceChallenge(iosResp) {
 		return models.UnlockProviderResult{Provider: models.UnlockProviderOpenAI, Status: models.UnlockStatusUnknown, Region: runtime.LandingCountry, Reason: openAIProbeReason(complianceResp, iosResp)}
 	}
 	return models.UnlockProviderResult{Provider: models.UnlockProviderOpenAI, Status: models.UnlockStatusAvailable, Region: runtime.LandingCountry}
@@ -92,9 +92,29 @@ func isOpenAICountryBlocked(resp *unlockHTTPResponse) bool {
 	return strings.Contains(resp.Body, "unsupported_country") || resp.StatusCode == http.StatusUnavailableForLegalReasons
 }
 
-// isOpenAIMobileBlocked reports whether the ios endpoint refused the client as
-// a VPN/data-center exit (a vpn marker, or a 401/403 carrying a "type":"dc"
-// cf_details payload). The web product is still usable from such exits.
+type openAIIOSChallengePayload struct {
+	Type      string `json:"type"`
+	CFDetails string `json:"cf_details"`
+}
+
+func parseOpenAIIOSChallenge(resp *unlockHTTPResponse) (openAIIOSChallengePayload, bool) {
+	if resp.StatusCode != http.StatusForbidden && resp.StatusCode != http.StatusUnauthorized {
+		return openAIIOSChallengePayload{}, false
+	}
+	var payload openAIIOSChallengePayload
+	if json.Unmarshal([]byte(resp.RawBody), &payload) != nil {
+		return openAIIOSChallengePayload{}, false
+	}
+	payload.Type = strings.TrimSpace(payload.Type)
+	payload.CFDetails = strings.TrimSpace(payload.CFDetails)
+	return payload, true
+}
+
+// isOpenAIMobileBlocked reports whether the ios endpoint explicitly refused the
+// IP as a VPN or disallowed ISP (a vpn marker, or a cf_details payload with an
+// ISP block marker such as "(1)", "(2)", or "disallowed"). Generic non-native
+// client device challenges ({"type":"dc","cf_details":"Request is not allowed..."})
+// are returned even on clean residential IPs and are not mobile IP blocks.
 func isOpenAIMobileBlocked(resp *unlockHTTPResponse) bool {
 	// A challenge page carries random base64 that can happen to contain "vpn";
 	// it is a WAF verdict, never a mobile block.
@@ -104,17 +124,23 @@ func isOpenAIMobileBlocked(resp *unlockHTTPResponse) bool {
 	if strings.Contains(resp.Body, "vpn") {
 		return true
 	}
-	if resp.StatusCode != http.StatusForbidden && resp.StatusCode != http.StatusUnauthorized {
+	payload, ok := parseOpenAIIOSChallenge(resp)
+	if !ok || payload.CFDetails == "" {
 		return false
 	}
-	var payload struct {
-		Type      string `json:"type"`
-		CFDetails string `json:"cf_details"`
+	details := strings.ToLower(payload.CFDetails)
+	return strings.Contains(details, "(1)") || strings.Contains(details, "(2)") || strings.Contains(details, "disallowed")
+}
+
+// isOpenAIDeviceChallenge reports whether the ios endpoint returned OpenAI's
+// generic native-client JSON device challenge ({"type":"dc","cf_details":"..."})
+// without a VPN or disallowed-ISP signal.
+func isOpenAIDeviceChallenge(resp *unlockHTTPResponse) bool {
+	if isCloudflareChallenge(resp) || isOpenAIMobileBlocked(resp) {
+		return false
 	}
-	if json.Unmarshal([]byte(resp.RawBody), &payload) == nil {
-		return strings.EqualFold(strings.TrimSpace(payload.Type), "dc") && strings.TrimSpace(payload.CFDetails) != ""
-	}
-	return false
+	payload, ok := parseOpenAIIOSChallenge(resp)
+	return ok && strings.EqualFold(payload.Type, "dc") && payload.CFDetails != ""
 }
 
 func openAIProbeReason(complianceResp *unlockHTTPResponse, iosResp *unlockHTTPResponse) string {
