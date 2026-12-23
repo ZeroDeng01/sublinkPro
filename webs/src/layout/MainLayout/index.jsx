@@ -21,7 +21,7 @@ import Loader from 'ui-component/Loader';
 import Breadcrumbs from 'ui-component/extended/Breadcrumbs';
 
 import useConfig from 'hooks/useConfig';
-import { handlerDrawerOpen, useGetMenuMaster } from 'api/menu';
+import { getSavedDrawerOpen, handlerDrawerOpen, useGetMenuMaster } from 'api/menu';
 
 // ==============================|| MAIN LAYOUT ||============================== //
 
@@ -35,12 +35,8 @@ export default function MainLayout() {
   const { menuMasterLoading } = useGetMenuMaster();
 
   useEffect(() => {
-    handlerDrawerOpen(!miniDrawer);
-  }, [miniDrawer]);
-
-  useEffect(() => {
-    downMD && handlerDrawerOpen(false);
-  }, [downMD]);
+    handlerDrawerOpen(downMD ? false : getSavedDrawerOpen(!miniDrawer));
+  }, [downMD, miniDrawer]);
 
   // horizontal menu-list bar : drawer
 

@@ -1,5 +1,8 @@
 import useSWR, { mutate } from 'swr';
 import { useMemo } from 'react';
+import { saveDrawerOpen } from './menuStorage';
+
+export { getSavedDrawerOpen } from './menuStorage';
 
 const initialState = {
   isDashboardDrawerOpened: false
@@ -28,8 +31,10 @@ export function useGetMenuMaster() {
   return memoizedValue;
 }
 
-export function handlerDrawerOpen(isDashboardDrawerOpened) {
+export function handlerDrawerOpen(isDashboardDrawerOpened, { persist = false } = {}) {
   // to update local state based on key
+
+  if (persist) saveDrawerOpen(isDashboardDrawerOpened);
 
   mutate(
     endpoints.key + endpoints.master,
