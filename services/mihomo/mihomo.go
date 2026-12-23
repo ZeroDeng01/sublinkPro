@@ -219,7 +219,7 @@ func MihomoDelayWithAdapter(proxyAdapter constant.Proxy, testUrl string, timeout
 // detectLandingIP: 是否检测落地IP
 // landingIPUrl: IP查询服务URL，空则使用默认值 https://api.ipify.org
 // detectQuality: 是否检测 IP 质量
-// qualityURL: 质量查询服务 URL，空则使用默认值 https://my.123169.xyz/v1/info
+// qualityURL: 质量查询服务 URL，空则使用默认值 https://my.123169.xyz/v1/info；ip.net.coffee 会自动拼接落地 IP
 // 返回: latency(ms), landingIP(若未检测或失败则为空), quality(若未检测或失败则为nil), error
 func MihomoDelayTest(
 	nodeLink string,
@@ -266,7 +266,7 @@ func MihomoDelayTest(
 
 	// 延迟测试成功后，如果需要检测 IP 质量
 	if detectQuality {
-		quality = FetchQualityWithAdapter(proxyAdapter, qualityURL)
+		quality = fetchQualityForNode(proxyAdapter, qualityURL, landingIP, landingIPUrl)
 	}
 
 	return latency, landingIP, quality, nil
@@ -276,7 +276,7 @@ func MihomoDelayTest(
 // detectLandingIP: 是否检测落地IP
 // landingIPUrl: IP查询服务URL，空则使用默认值 https://api.ipify.org
 // detectQuality: 是否检测 IP 质量
-// qualityURL: 质量查询服务 URL，空则使用默认值 https://my.123169.xyz/v1/info
+// qualityURL: 质量查询服务 URL，空则使用默认值 https://my.123169.xyz/v1/info；ip.net.coffee 会自动拼接落地 IP
 // speedRecordMode: 速度记录模式 "average"=平均速度, "peak"=峰值速度
 // peakSampleInterval: 峰值采样间隔（毫秒），仅在peak模式下生效，范围50-200
 // 返回: speed(MB/s), latency(ms), bytesDownloaded, landingIP(若未检测或失败则为空), quality(若未检测或失败则为nil), error
@@ -493,7 +493,7 @@ CalculateSpeed:
 	}
 
 	if detectQuality && speed > 0 {
-		quality = FetchQualityWithAdapter(proxyAdapter, qualityURL)
+		quality = fetchQualityForNode(proxyAdapter, qualityURL, landingIP, landingIPUrl)
 	}
 
 	return speed, latency, totalRead, landingIP, quality, nil
@@ -554,6 +554,111 @@ type QualityCheckResult struct {
 	Reason        string `json:"reason,omitempty"`
 }
 
+const (
+	ipNetCoffeeLookupURL    = "https://ip.net.coffee/api/ip/lookup"
+	maxQualityResponseBytes = 1 << 20
+)
+
+type qualityAPIResponse struct {
+	IP                    string `json:"ip"`
+	IsBroadcast           *bool  `json:"isBroadcast"`
+	IsResidential         *bool  `json:"isResidential"`
+	FraudScore            *int   `json:"fraudScore"`
+	CountryCode           string `json:"countryCode"`
+	RegisteredCountryCode string `json:"registered_country_code"`
+	TrustScore            *int   `json:"trust_score"`
+}
+
+func isIPNetCoffeeLookupURL(qualityURL string) bool {
+	trimmed := strings.TrimSpace(qualityURL)
+	if !strings.HasPrefix(trimmed, ipNetCoffeeLookupURL) {
+		return false
+	}
+	suffix := trimmed[len(ipNetCoffeeLookupURL):]
+	return suffix == "" || suffix[0] == '/' || suffix[0] == '?'
+}
+
+func fetchQualityForNode(proxyAdapter constant.Proxy, qualityURL, landingIP, landingIPURL string) *QualityCheckResult {
+	if isIPNetCoffeeLookupURL(qualityURL) {
+		if landingIP == "" {
+			landingIP = fetchLandingIPWithAdapter(proxyAdapter, landingIPURL)
+		}
+		landingIP = strings.TrimSpace(landingIP)
+		if landingIP == "" {
+			return &QualityCheckResult{Status: models.QualityStatusFailed, Reason: "missing_ip"}
+		}
+		parsedIP := net.ParseIP(landingIP)
+		if parsedIP == nil {
+			return &QualityCheckResult{Status: models.QualityStatusFailed, Reason: "invalid_ip"}
+		}
+		qualityURL = ipNetCoffeeLookupURL + "/" + parsedIP.String()
+	}
+	return FetchQualityWithAdapter(proxyAdapter, qualityURL)
+}
+
+func parseQualityResponse(body []byte) *QualityCheckResult {
+	var apiResp qualityAPIResponse
+	if err := json.Unmarshal(body, &apiResp); err != nil {
+		return &QualityCheckResult{Status: models.QualityStatusFailed, Reason: "invalid_json"}
+	}
+
+	resultIP := strings.TrimSpace(apiResp.IP)
+	qualityFamily := ""
+	if parsedIP := net.ParseIP(resultIP); parsedIP != nil {
+		if parsedIP.To4() != nil {
+			qualityFamily = models.QualityFamilyIPv4
+		} else {
+			qualityFamily = models.QualityFamilyIPv6
+		}
+	}
+
+	isBroadcast, hasIPType := qualityIPType(apiResp)
+	fraudScore, hasFraudScore := qualityFraudScore(apiResp)
+	if !hasIPType || apiResp.IsResidential == nil || !hasFraudScore {
+		reason := "missing_quality_fields"
+		if qualityFamily == models.QualityFamilyIPv6 {
+			reason = "incomplete_ipv6_info"
+		}
+		return &QualityCheckResult{
+			Status: models.QualityStatusPartial,
+			Family: qualityFamily,
+			IP:     resultIP,
+			Reason: reason,
+		}
+	}
+
+	return &QualityCheckResult{
+		IsBroadcast:   isBroadcast,
+		IsResidential: *apiResp.IsResidential,
+		FraudScore:    fraudScore,
+		Status:        models.QualityStatusSuccess,
+		Family:        qualityFamily,
+		IP:            resultIP,
+	}
+}
+
+func qualityIPType(apiResp qualityAPIResponse) (bool, bool) {
+	if apiResp.IsBroadcast != nil {
+		return *apiResp.IsBroadcast, true
+	}
+	countryCode := strings.TrimSpace(apiResp.CountryCode)
+	registeredCountryCode := strings.TrimSpace(apiResp.RegisteredCountryCode)
+	if countryCode == "" || registeredCountryCode == "" {
+		return false, false
+	}
+	return !strings.EqualFold(countryCode, registeredCountryCode), true
+}
+
+func qualityFraudScore(apiResp qualityAPIResponse) (int, bool) {
+	if apiResp.FraudScore != nil {
+		return *apiResp.FraudScore, true
+	}
+	if apiResp.TrustScore != nil {
+		return 100 - *apiResp.TrustScore, true
+	}
+	return 0, false
+}
+
 func fetchQuality(proxyAdapter constant.Proxy, qualityURL string) *QualityCheckResult {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -579,7 +684,7 @@ func fetchQuality(proxyAdapter constant.Proxy, qualityURL string) *QualityCheckR
 		return &QualityCheckResult{Status: models.QualityStatusFailed, Reason: fmt.Sprintf("status_%d", resp.StatusCode)}
 	}
 
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 2048))
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxQualityResponseBytes))
 	if err != nil {
 		utils.Debug("节点质量检测: 读取响应失败: %v", err)
 		return &QualityCheckResult{Status: models.QualityStatusFailed, Reason: err.Error()}
@@ -587,49 +692,14 @@ func fetchQuality(proxyAdapter constant.Proxy, qualityURL string) *QualityCheckR
 
 	utils.Debug("节点质量检测: 响应: %s", string(body))
 
-	var apiResp struct {
-		IP            string `json:"ip"`
-		IsBroadcast   *bool  `json:"isBroadcast"`
-		IsResidential *bool  `json:"isResidential"`
-		FraudScore    *int   `json:"fraudScore"`
-	}
-	if err := json.Unmarshal(body, &apiResp); err != nil {
-		utils.Debug("节点质量检测: 解析响应失败: %v", err)
-		return &QualityCheckResult{Status: models.QualityStatusFailed, Reason: "invalid_json"}
-	}
-
-	resultIP := apiResp.IP
-	qualityFamily := ""
-	if parsedIP := net.ParseIP(resultIP); parsedIP != nil {
-		if parsedIP.To4() != nil {
-			qualityFamily = models.QualityFamilyIPv4
-		} else {
-			qualityFamily = models.QualityFamilyIPv6
-		}
-	}
-
-	if apiResp.IsBroadcast == nil || apiResp.IsResidential == nil || apiResp.FraudScore == nil {
+	result := parseQualityResponse(body)
+	switch result.Status {
+	case models.QualityStatusFailed:
+		utils.Debug("节点质量检测: 解析响应失败: %s", result.Reason)
+	case models.QualityStatusPartial:
 		utils.Debug("节点质量检测: 响应字段缺失")
-		reason := "missing_quality_fields"
-		if qualityFamily == models.QualityFamilyIPv6 {
-			reason = "incomplete_ipv6_info"
-		}
-		return &QualityCheckResult{
-			Status: models.QualityStatusPartial,
-			Family: qualityFamily,
-			IP:     resultIP,
-			Reason: reason,
-		}
 	}
-
-	return &QualityCheckResult{
-		IsBroadcast:   *apiResp.IsBroadcast,
-		IsResidential: *apiResp.IsResidential,
-		FraudScore:    *apiResp.FraudScore,
-		Status:        models.QualityStatusSuccess,
-		Family:        qualityFamily,
-		IP:            resultIP,
-	}
+	return result
 }
 
 // FetchQualityWithAdapter 通过代理通道检测节点质量

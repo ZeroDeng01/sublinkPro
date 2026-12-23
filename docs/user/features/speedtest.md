@@ -38,22 +38,25 @@ SublinkPro provides professional node speed testing with a scientific method for
 
 After enabling **IP quality check** in “Check Settings”, the system performs extra IP quality API requests during the speed test flow and adds quality information for the node exit IP.
 
-The current `ippure` style API returns fields such as `fraudScore`, `isBroadcast`, and `isResidential`. The frontend and filtering logic interpret them as follows.
+Quality checks support both `ippure`-style responses and the `ip.net.coffee` lookup API:
+
+- `ippure`-style responses provide `fraudScore`, `isBroadcast`, and `isResidential` directly.
+- The `ip.net.coffee` frontend option is displayed as `https://ip.net.coffee/api/ip/lookup/${ip}`. The backend uses the base URL `https://ip.net.coffee/api/ip/lookup` and appends the node's detected landing IP directly, querying the landing IP automatically when needed. IP type is derived by comparing `countryCode` with `registered_country_code` (case-insensitive): equal values are a native IP and different values are a broadcast IP. The fraud score is `100 - trust_score`, and the residential attribute comes from `isResidential`.
 
 ### Result semantics
 
 | Field | API response | Frontend display |
 |:---|:---|:---|
-| **IP type** | `isBroadcast = true` | Broadcast IP |
-| **IP type** | `isBroadcast = false` | Native IP |
+| **IP type** | `isBroadcast = true`, or `countryCode` differs from `registered_country_code` | Broadcast IP |
+| **IP type** | `isBroadcast = false`, or `countryCode` equals `registered_country_code` | Native IP |
 | **IP type** | Field missing or not checked in this run | Untested |
 | **Residential attribute** | `isResidential = true` | Residential IP |
 | **Residential attribute** | `isResidential = false` | Data center IP |
 | **Residential attribute** | Field missing or not checked in this run | Untested |
-| **Fraud score** | `fraudScore = 0-100` | Lower is better |
+| **Fraud score** | `fraudScore = 0-100`, or `100 - trust_score` | Lower is better |
 
 > [!IMPORTANT]
-> **Untested is not false**: When the API does not return `isBroadcast` or `isResidential`, the system displays “Untested”. It does not incorrectly classify the node as “Native IP” or “Data center IP”.
+> **Untested is not false**: When the API does not return enough information to determine IP type or the residential attribute, the system does not incorrectly classify the node as “Native IP” or “Data center IP”.
 
 ### Fraud score levels
 
