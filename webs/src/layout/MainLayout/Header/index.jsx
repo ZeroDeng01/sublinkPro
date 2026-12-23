@@ -46,6 +46,9 @@ export default function Header() {
     }
   );
   const MenuToggleIcon = drawerOpen ? IconLayoutSidebarLeftCollapse : IconLayoutSidebarLeftExpand;
+  const handleDrawerToggle = () => {
+    handlerDrawerOpen(!drawerOpen, { persist: !downMD });
+  };
 
   return (
     <>
@@ -75,7 +78,7 @@ export default function Header() {
               borderColor: activeBorder
             }
           }}
-          onClick={() => handlerDrawerOpen(!drawerOpen)}
+          onClick={handleDrawerToggle}
         >
           <MenuToggleIcon stroke={1.5} size="20px" />
         </Avatar>
