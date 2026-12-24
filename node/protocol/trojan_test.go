@@ -1,10 +1,13 @@
 package protocol
 
 import (
+	"fmt"
 	"net/url"
 	"reflect"
 	"strings"
 	"testing"
+
+	"gopkg.in/yaml.v3"
 )
 
 // TestTrojanEncodeDecode 测试 Trojan 编解码完整性
@@ -454,5 +457,84 @@ func TestTrojanTCPDoesNotEmitTransportOptions(t *testing.T) {
 	}
 	if len(proxy.Ws_opts) != 0 || len(proxy.Grpc_opts) != 0 {
 		t.Fatalf("TCP transport must not emit nested opts: ws=%#v grpc=%#v", proxy.Ws_opts, proxy.Grpc_opts)
+	}
+}
+
+// Exercise the same YAML -> stored URL -> Proxy path used by imports and probes.
+func TestTrojanRealityMLKEMRoundTrip(t *testing.T) {
+	for _, state := range []string{"true", "false", ""} {
+		t.Run("state_"+state, func(t *testing.T) {
+			source := "name: reality\ntype: trojan\nserver: example.com\nport: 443\npassword: secret\nclient-fingerprint: chrome\nreality-opts:\n  public-key: test-key\n  short-id: '01234567'\n"
+			if state != "" {
+				source += "  support-x25519mlkem768: " + state + "\n"
+			}
+			var original Proxy
+			if err := yaml.Unmarshal([]byte(source), &original); err != nil {
+				t.Fatal(err)
+			}
+			link := EncodeTrojanURL(ConvertProxyToTrojan(original))
+			u, err := url.Parse(link)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := u.Query().Get("support-x25519mlkem768"); got != state {
+				t.Fatalf("URL state = %q, want %q", got, state)
+			}
+			rebuilt, err := buildTrojanProxy(Urls{Url: link}, OutputConfig{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, present := rebuilt.Reality_opts["support-x25519mlkem768"]; present != (state != "") || (present && fmt.Sprint(got) != state) {
+				t.Fatalf("rebuilt state = %v, present=%v", got, present)
+			}
+			if rebuilt.Reality_opts["public-key"] != "test-key" || rebuilt.Reality_opts["short-id"] != "01234567" {
+				t.Fatalf("other REALITY fields lost: %+v", rebuilt)
+			}
+		})
+	}
+}
+
+func TestTrojanRealityMLKEMURLValues(t *testing.T) {
+	for _, state := range []string{"true", "false", "1", "0", "", "invalid"} {
+		t.Run(state, func(t *testing.T) {
+			link := "trojan://secret@example.com:443?security=reality&support-x25519mlkem768=" + state
+			decoded, err := DecodeTrojanURL(link)
+			if err != nil {
+				t.Fatal(err)
+			}
+			wantPresent := state != "" && state != "invalid"
+			if (decoded.Query.SupportX25519MLKEM768 != nil) != wantPresent {
+				t.Fatalf("unexpected optional bool: %v", decoded.Query.SupportX25519MLKEM768)
+			}
+			if wantPresent && *decoded.Query.SupportX25519MLKEM768 != (state == "true" || state == "1") {
+				t.Fatal("wrong boolean value")
+			}
+			proxy, err := buildTrojanProxy(Urls{Url: strings.Replace(link, "security=reality", "security=tls", 1)}, OutputConfig{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(proxy.Reality_opts) != 0 {
+				t.Fatalf("tls acquired REALITY options: %v", proxy.Reality_opts)
+			}
+		})
+	}
+}
+
+func TestTrojanRealityMLKEMRawEditing(t *testing.T) {
+	const field = "Query.SupportX25519MLKEM768"
+	link := "trojan://secret@example.com:443?security=reality"
+	for _, state := range []string{`true`, `"false"`, `""`} {
+		updated, err := UpdateNodeLinkFields(link, `{"`+field+`":`+state+`}`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		decoded, err := DecodeTrojanURL(updated)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, want := GetProtocolFieldValue(decoded, field), strings.Trim(state, `"`); got != want {
+			t.Fatalf("field value = %q, want %q", got, want)
+		}
+		link = updated
 	}
 }
