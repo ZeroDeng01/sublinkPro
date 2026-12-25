@@ -300,3 +300,39 @@ func TestNormalizeProxyForHash(t *testing.T) {
 		t.Error("Server 字段应存在")
 	}
 }
+
+func TestGenerateProxyCheckHashTracksCheckInputOnly(t *testing.T) {
+	base := Proxy{Type: "trojan", Server: "example.com", Port: 443, Password: "fixture"}
+	base.Name = "first name"
+	renamed := base
+	renamed.Name = "second name"
+	if GenerateProxyCheckHash(base) != GenerateProxyCheckHash(renamed) {
+		t.Fatal("display name changed the check hash")
+	}
+
+	var withExtra Proxy
+	if err := yaml.Unmarshal([]byte("type: trojan\nserver: example.com\nport: 443\npassword: fixture\nsmux:\n  enabled: true\n"), &withExtra); err != nil {
+		t.Fatal(err)
+	}
+	if GenerateProxyCheckHash(withExtra) != GenerateProxyCheckHash(base) {
+		t.Fatal("export-only ClashExtra changed the check hash")
+	}
+	if GenerateProxyContentHash(withExtra) == GenerateProxyContentHash(base) {
+		t.Fatal("ClashExtra did not change the content hash")
+	}
+
+	for name, mutate := range map[string]func(*Proxy){
+		"client fingerprint": func(proxy *Proxy) { proxy.Client_fingerprint = "chrome" },
+		"UDP":                func(proxy *Proxy) { proxy.Udp = true },
+		"TFO":                func(proxy *Proxy) { proxy.Tfo = true },
+	} {
+		changed := base
+		mutate(&changed)
+		if GenerateProxyContentHash(changed) != GenerateProxyContentHash(base) {
+			t.Fatalf("%s unexpectedly changed the content hash", name)
+		}
+		if GenerateProxyCheckHash(changed) == GenerateProxyCheckHash(base) {
+			t.Fatalf("%s did not change the check hash", name)
+		}
+	}
+}

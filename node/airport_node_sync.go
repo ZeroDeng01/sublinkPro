@@ -141,10 +141,10 @@ func syncAirportNodes(ctx context.Context, airport *models.Airport, subName stri
 				result.skipped++
 				if !foreignLinks[candidate.Link] {
 					retention.recordAdmittedNode(i, &candidate, true)
-					if update, changed := buildAirportSyncUpdate(airport, old, candidate); changed || old.ContentHash != candidate.ContentHash {
+					if update, databaseChanged, needsCheck := buildAirportSyncUpdate(airport, old, candidate); databaseChanged || old.ContentHash != candidate.ContentHash {
 						change.Update = append(change.Update, update)
 						status = "updated"
-						if changed {
+						if needsCheck {
 							result.changedIDs = append(result.changedIDs, old.ID)
 						}
 					}
@@ -277,7 +277,10 @@ func syncExistingNodeName(node models.Node) string {
 	return strings.TrimSpace(node.Name)
 }
 
-func buildAirportSyncUpdate(airport *models.Airport, old, candidate models.Node) (models.NodeInfoUpdate, bool) {
+// buildAirportSyncUpdate reports whether stored fields changed and whether the
+// node check input changed. Metadata-only updates persist without requesting a
+// new check.
+func buildAirportSyncUpdate(airport *models.Airport, old, candidate models.Node) (models.NodeInfoUpdate, bool, bool) {
 	update := models.BuildNodeInfoUpdate(old, candidate.LinkName, candidate.Link, candidate.SourceSort)
 	update.ClashExtra = candidate.ClashExtra
 	update.ContentHash = candidate.ContentHash
@@ -288,7 +291,31 @@ func buildAirportSyncUpdate(airport *models.Airport, old, candidate models.Node)
 			update.BackfillCountry = models.ParseCountryFromNodeName(candidate.LinkName)
 		}
 	}
-	changed := old.LinkName != candidate.LinkName || old.Link != candidate.Link || old.ClashExtra != candidate.ClashExtra ||
+	databaseChanged := old.LinkName != candidate.LinkName || old.Link != candidate.Link || old.ClashExtra != candidate.ClashExtra ||
 		old.SourceSort != candidate.SourceSort || update.BackfillCountry != ""
-	return update, changed
+	needsCheck := airportSyncLinkNeedsCheck(old.Link, candidate.Link)
+	return update, databaseChanged, needsCheck
+}
+
+// airportSyncLinkNeedsCheck reports whether a node's check input changed. The
+// detector receives only the node link, so link formatting, the display name
+// and export-only ClashExtra updates do not invalidate existing check results.
+func airportSyncLinkNeedsCheck(oldLink, newLink string) bool {
+	if oldLink == newLink {
+		return false
+	}
+	oldHash, oldOK := airportSyncCheckHash(oldLink)
+	newHash, newOK := airportSyncCheckHash(newLink)
+	if !oldOK || !newOK {
+		return true
+	}
+	return oldHash != newHash
+}
+
+func airportSyncCheckHash(link string) (string, bool) {
+	proxy, err := protocol.LinkToProxy(protocol.Urls{Url: link}, protocol.OutputConfig{Udp: true, Cert: true})
+	if err != nil {
+		return "", false
+	}
+	return protocol.GenerateProxyCheckHash(proxy), true
 }
