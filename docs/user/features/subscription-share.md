@@ -245,7 +245,7 @@ Clash, Clash Verge, Clash Mi, Happ and v2RayTun were not installed or tested as 
 
 ## VLESS REALITY compatibility
 
-Clash / mihomo YAML imports preserve `reality-opts.support-x25519mlkem768` through stored VLESS URLs and rebuilt proxies used for subscription output, latency checks, and speed tests. The URL parameter is `support-x25519mlkem768=true` or `false` (`1` / `0` are also accepted on input). Explicit `false` stays distinct from an unspecified value; empty or invalid URL values are treated as unspecified. Plain TLS nodes do not acquire REALITY options from this parameter. In the node field editor, choose `true`, `false`, or the empty selection to restore the upstream default.
+Clash / mihomo YAML imports preserve `reality-opts.support-x25519mlkem768` through stored VLESS and Trojan URLs and rebuilt proxies used for subscription output, latency checks, and speed tests. The URL parameter is `support-x25519mlkem768=true` or `false` (`1` / `0` are also accepted on input). Explicit `false` stays distinct from an unspecified value; empty or invalid URL values are treated as unspecified. Plain TLS nodes do not acquire REALITY options from this parameter. In the node field editor, choose `true`, `false`, or the empty selection to restore the upstream default.
 
 VLESS and Trojan share links preserve REALITY `spx` (`spiderX`, crawler initial path) and `pqv` (`mldsa65Verify`, additional ML-DSA-65 certificate verification public key) through parsing, field editing and URL export. The editor exposes `Query.SpiderX` and `Query.Mldsa65Verify`; clearing a field removes its URL parameter. Values are URL-encoded, so crawler paths can include query parameters.
 

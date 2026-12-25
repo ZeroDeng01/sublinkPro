@@ -243,7 +243,7 @@ Base64 已保存的配置和用户自动更新成功报告支持首次及自动�
 
 ## VLESS REALITY 兼容说明
 
-导入 Clash / mihomo YAML 时，`reality-opts.support-x25519mlkem768` 会经由内部存储的 VLESS URL 保留到订阅输出、延迟检测及下载测速使用的 Proxy。URL 参数为 `support-x25519mlkem768=true` 或 `false`（输入也接受 `1` / `0`）。显式 `false` 与未指定保持区分；空值或无效 URL 值视为未指定。普通 TLS 节点不会因该参数而新增 REALITY 配置。在节点字段编辑器中可选择 `true`、`false` 或空选项，空选项表示恢复上游默认行为。
+导入 Clash / mihomo YAML 时，`reality-opts.support-x25519mlkem768` 会经由内部存储的 VLESS、Trojan URL 保留到订阅输出、延迟检测及下载测速使用的 Proxy。URL 参数为 `support-x25519mlkem768=true` 或 `false`（输入也接受 `1` / `0`）。显式 `false` 与未指定保持区分；空值或无效 URL 值视为未指定。普通 TLS 节点不会因该参数而新增 REALITY 配置。在节点字段编辑器中可选择 `true`、`false` 或空选项，空选项表示恢复上游默认行为。
 
 VLESS、Trojan 分享链接中的 REALITY `spx`（`spiderX`，爬虫初始路径）和 `pqv`（`mldsa65Verify`，额外的 ML-DSA-65 证书签名验证公钥）会在解析、字段编辑和 URL 导出时保留。编辑器对应字段为 `Query.SpiderX`、`Query.Mldsa65Verify`；清空字段会移除对应 URL 参数。参数值采用 URL 编码，因此爬虫路径可以携带查询参数。
 
