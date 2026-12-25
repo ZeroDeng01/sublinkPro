@@ -830,7 +830,7 @@ func TestScheduleClashToNodeLinksBackfillsEveryExistingEmptyCountryNode(t *testi
 	infoJP := createExistingSubscriptionNode(t, airport.ID, airport.Name, infoJPProxy, "", 3)
 	keptCountry := createExistingSubscriptionNode(t, airport.ID, airport.Name, keptCountryProxy, "US", 4)
 
-	_, err := scheduleClashToNodeLinks(context.Background(), airport.ID, []protocol.Proxy{
+	ids, err := scheduleClashToNodeLinks(context.Background(), airport.ID, []protocol.Proxy{
 		ordinaryProxy,
 		infoHKProxy,
 		infoJPProxy,
@@ -838,6 +838,9 @@ func TestScheduleClashToNodeLinksBackfillsEveryExistingEmptyCountryNode(t *testi
 	}, airport.Name, nil, nil, false)
 	if err != nil {
 		t.Fatalf("schedule clash nodes: %v", err)
+	}
+	if len(ids) != 0 {
+		t.Fatalf("country-only backfill requested checks for IDs %v", ids)
 	}
 
 	assertNodeCountry(t, ordinary.ID, "HK")

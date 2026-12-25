@@ -32,15 +32,36 @@ var defaultHashConfig = HashFieldConfig{
 	},
 }
 
+// checkHashConfig excludes only values that do not reach server-side checks:
+// the display name and export-only ClashExtra attributes. Other link options,
+// including UDP, TFO and client fingerprint, still change the check input.
+var checkHashConfig = HashFieldConfig{
+	IgnoredFields: map[string]bool{
+		"Name":       true,
+		"ClashExtra": true,
+	},
+}
+
 // GenerateProxyContentHash 生成 Proxy 的内容哈希
 // 使用 SHA256 算法，返回 64 字符的十六进制字符串
 // 所有非忽略的非空字段都参与哈希计算，按字段名排序保证一致性
 func GenerateProxyContentHash(proxy Proxy) string {
+	return generateProxyHash(proxy, defaultHashConfig.IgnoredFields)
+}
+
+// GenerateProxyCheckHash returns the hash of the proxy configuration consumed
+// by server-side node checks. Display names and export-only ClashExtra values
+// are excluded so metadata-only subscription changes do not invalidate checks.
+func GenerateProxyCheckHash(proxy Proxy) string {
+	return generateProxyHash(proxy, checkHashConfig.IgnoredFields)
+}
+
+func generateProxyHash(proxy Proxy, ignoredFields map[string]bool) string {
 	if normalizer, ok := getProtocolByName(proxy.Type).(proxyHashNormalizer); ok {
 		proxy = normalizer.normalizeProxyForHash(proxy)
 	}
 	// 使用反射提取所有字段值
-	data := extractProxyFields(proxy, defaultHashConfig.IgnoredFields)
+	data := extractProxyFields(proxy, ignoredFields)
 
 	// 序列化为 JSON（map 会自动按 key 排序）
 	jsonBytes, err := json.Marshal(data)
