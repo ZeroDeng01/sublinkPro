@@ -456,11 +456,123 @@ func TestAirportSyncReconcilesLegacyNodeRenamedUpstream(t *testing.T) {
 	}
 	proxy.Name = "new name"
 	ids, err := scheduleClashToNodeLinks(context.Background(), airport.ID, []protocol.Proxy{proxy}, airport.Name, nil, nil, false)
-	if err != nil || !slices.Equal(ids, []int{old.ID}) {
-		t.Fatalf("legacy rename yielded changes %v, error %v, expected %d", ids, err, old.ID)
+	if err != nil || len(ids) != 0 {
+		t.Fatalf("legacy rename yielded check IDs %v, error %v, expected metadata-only update", ids, err)
 	}
 	rows := fetchAirportSyncTestRows(t, airport.ID)
 	if len(rows) != 1 || rows[0].ID != old.ID || rows[0].LinkName != proxy.Name || rows[0].ContentHash != old.ContentHash {
 		t.Fatal("renamed legacy row was not updated in place")
 	}
+}
+
+func TestAirportSyncMetadataOnlyChangesDoNotRequestChecks(t *testing.T) {
+	t.Run("rename and reorder", func(t *testing.T) {
+		setupSubscriptionCountryBackfillTestDB(t)
+		airport := newAirportSyncTestAirport(t, "metadata", "https://example.test/metadata")
+		first := protocol.Proxy{Type: "trojan", Name: "alpha", Server: "alpha.example.com", Port: 443, Password: "fixture"}
+		second := protocol.Proxy{Type: "trojan", Name: "beta", Server: "beta.example.com", Port: 443, Password: "fixture"}
+		refresh := func(proxies ...protocol.Proxy) []int {
+			t.Helper()
+			ids, err := scheduleClashToNodeLinks(context.Background(), airport.ID, proxies, airport.Name, nil, nil, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return ids
+		}
+
+		initialIDs := refresh(first, second)
+		before := fetchAirportSyncTestRows(t, airport.ID)
+		if len(initialIDs) != 2 || len(before) != 2 {
+			t.Fatalf("initial sync added %d nodes and requested %v checks, want 2 and 2", len(before), initialIDs)
+		}
+		renamed := first
+		renamed.Name = "alpha-renamed"
+		if ids := refresh(second, renamed); len(ids) != 0 {
+			t.Fatalf("metadata-only rename and reorder requested checks for IDs %v", ids)
+		}
+		after := fetchAirportSyncTestRows(t, airport.ID)
+		if len(after) != 2 {
+			t.Fatalf("metadata-only refresh kept %d nodes, want 2", len(after))
+		}
+		byName := make(map[string]models.Node, len(after))
+		for _, row := range after {
+			byName[row.LinkName] = row
+		}
+		alpha, beta := byName["alpha-renamed"], byName["beta"]
+		if alpha.ID != before[0].ID || alpha.SourceSort != 2 || beta.ID != before[1].ID || beta.SourceSort != 1 {
+			t.Fatalf("metadata-only refresh did not persist rename and reorder: before=%+v after=%+v", before, after)
+		}
+	})
+
+	t.Run("clash extra", func(t *testing.T) {
+		setupSubscriptionCountryBackfillTestDB(t)
+		airport := newAirportSyncTestAirport(t, "extra", "https://example.test/extra")
+		refresh := func(enabled bool) []int {
+			t.Helper()
+			source := fmt.Sprintf(`proxies:
+  - name: extra-node
+    type: trojan
+    server: extra.example.com
+    port: 443
+    password: fixture
+    smux:
+      enabled: %t
+`, enabled)
+			var config ClashConfig
+			if err := yaml.Unmarshal([]byte(source), &config); err != nil {
+				t.Fatal(err)
+			}
+			ids, err := scheduleClashToNodeLinks(context.Background(), airport.ID, config.Proxies, airport.Name, nil, nil, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return ids
+		}
+
+		initialIDs := refresh(false)
+		before := fetchAirportSyncTestRows(t, airport.ID)
+		if len(initialIDs) != 1 || len(before) != 1 {
+			t.Fatalf("initial sync added %d nodes and requested %v checks, want 1 and 1", len(before), initialIDs)
+		}
+		if ids := refresh(true); len(ids) != 0 {
+			t.Fatalf("ClashExtra-only change requested checks for IDs %v", ids)
+		}
+		after := fetchAirportSyncTestRows(t, airport.ID)
+		if len(after) != 1 || after[0].ID != before[0].ID || after[0].ClashExtra == before[0].ClashExtra ||
+			after[0].ContentHash == before[0].ContentHash || !strings.Contains(after[0].ClashExtra, "enabled: true") {
+			t.Fatalf("ClashExtra-only change was not persisted in place: before=%+v after=%+v", before, after)
+		}
+	})
+
+	t.Run("proxy option", func(t *testing.T) {
+		setupSubscriptionCountryBackfillTestDB(t)
+		airport := newAirportSyncTestAirport(t, "proxy-option", "https://example.test/proxy-option")
+		refresh := func(proxy protocol.Proxy) []int {
+			t.Helper()
+			ids, err := scheduleClashToNodeLinks(context.Background(), airport.ID, []protocol.Proxy{proxy}, airport.Name, nil, nil, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return ids
+		}
+
+		initial := protocol.Proxy{
+			Type: "trojan", Name: "option-node", Server: "option.example.com", Port: 443, Password: "fixture",
+			Client_fingerprint: "chrome",
+		}
+		initialIDs := refresh(initial)
+		if len(initialIDs) != 1 {
+			t.Fatalf("initial sync requested %v checks, want 1", initialIDs)
+		}
+		changed := initial
+		changed.Client_fingerprint = "firefox"
+		ids := refresh(changed)
+		if len(ids) != 1 || ids[0] != initialIDs[0] {
+			t.Fatalf("proxy option change requested checks for %v, want [%d]", ids, initialIDs[0])
+		}
+		rows := fetchAirportSyncTestRows(t, airport.ID)
+		if len(rows) != 1 || rows[0].ID != initialIDs[0] || !strings.Contains(rows[0].Link, "fp=firefox") {
+			t.Fatalf("proxy option change was not persisted in place: %+v", rows)
+		}
+	})
 }

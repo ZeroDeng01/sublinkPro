@@ -41,6 +41,7 @@ func init() {
 		FieldMeta{Name: "Query.Fp", Label: "指纹", Type: "string", Group: "tls", Advanced: true},
 		FieldMeta{Name: "Query.Fingerprint", Label: "证书指纹", Type: "string", Group: "tls", Advanced: true},
 		FieldMeta{Name: "Query.AllowInsecure", Label: "跳过证书校验", Type: "int", Group: "tls", Advanced: true, Options: []string{"0", "1"}},
+		FieldMeta{Name: "Query.SupportX25519MLKEM768", Label: "Support X25519MLKEM768", Type: "string", Group: "tls", Advanced: true, Options: []string{"true", "false"}},
 		FieldMeta{Name: "Query.Pbk", Label: "Public Key", Type: "string", Group: "tls", Advanced: true},
 		FieldMeta{Name: "Query.Sid", Label: "Short ID", Type: "string", Group: "tls", Advanced: true},
 		FieldMeta{Name: "Query.SpiderX", Label: "SpiderX", Type: "string", Group: "tls", Advanced: true},
@@ -88,6 +89,8 @@ type TrojanQuery struct {
 	Sid           string `json:"sid,omitempty"` // Reality short-id
 	SpiderX       string `json:"spiderX,omitempty"`
 	Mldsa65Verify string `json:"mldsa65Verify,omitempty"`
+	// nil preserves the upstream default; false explicitly disables this REALITY capability.
+	SupportX25519MLKEM768 *bool `json:"supportX25519MLKEM768,omitempty"`
 }
 
 // EncodeTrojanURL 将 Trojan 结构编码为 trojan:// 链接。
@@ -182,6 +185,9 @@ func EncodeTrojanURL(t Trojan) string {
 	q.Set("sid", t.Query.Sid)
 	q.Set("spx", t.Query.SpiderX)
 	q.Set("pqv", t.Query.Mldsa65Verify)
+	if t.Query.SupportX25519MLKEM768 != nil {
+		q.Set("support-x25519mlkem768", strconv.FormatBool(*t.Query.SupportX25519MLKEM768))
+	}
 	// 检查query是否有空值，有的话删除
 	for k, v := range q {
 		if v[0] == "" {
@@ -256,6 +262,10 @@ func DecodeTrojanURL(s string) (Trojan, error) {
 	minStreams := trojanURLInt(u.Query().Get("minStreams"))
 	maxStreams := trojanURLInt(u.Query().Get("maxStreams"))
 	flow := u.Query().Get("flow")
+	var supportX25519MLKEM768 *bool
+	if value, err := strconv.ParseBool(u.Query().Get("support-x25519mlkem768")); err == nil {
+		supportX25519MLKEM768 = &value
+	}
 	name := u.Fragment
 	// 如果没有设置name,则使用hostname:port
 	if name == "" {
@@ -289,33 +299,34 @@ func DecodeTrojanURL(s string) (Trojan, error) {
 		Hostname: hostname,
 		Port:     port,
 		Query: TrojanQuery{
-			Peer:                peer,
-			Type:                types,
-			Path:                path,
-			Security:            security,
-			Pbk:                 u.Query().Get("pbk"),
-			Sid:                 u.Query().Get("sid"),
-			SpiderX:             u.Query().Get("spx"),
-			Mldsa65Verify:       u.Query().Get("pqv"),
-			Fp:                  fp,
-			Fingerprint:         fingerprint,
-			AllowInsecure:       insecureVal,
-			Alpn:                alpn,
-			Sni:                 sni,
-			Host:                host,
-			Headers:             headers,
-			MaxEarlyData:        maxEarlyData,
-			EarlyDataHeader:     earlyDataHeader,
-			HttpUpgrade:         httpUpgrade,
-			HttpUpgradeFastOpen: httpUpgradeFastOpen,
-			ServiceName:         serviceName,
-			Mode:                mode,
-			GrpcUserAgent:       grpcUserAgent,
-			PingInterval:        pingInterval,
-			MaxConnections:      maxConnections,
-			MinStreams:          minStreams,
-			MaxStreams:          maxStreams,
-			Flow:                flow,
+			Peer:                  peer,
+			Type:                  types,
+			Path:                  path,
+			Security:              security,
+			Pbk:                   u.Query().Get("pbk"),
+			Sid:                   u.Query().Get("sid"),
+			SpiderX:               u.Query().Get("spx"),
+			Mldsa65Verify:         u.Query().Get("pqv"),
+			SupportX25519MLKEM768: supportX25519MLKEM768,
+			Fp:                    fp,
+			Fingerprint:           fingerprint,
+			AllowInsecure:         insecureVal,
+			Alpn:                  alpn,
+			Sni:                   sni,
+			Host:                  host,
+			Headers:               headers,
+			MaxEarlyData:          maxEarlyData,
+			EarlyDataHeader:       earlyDataHeader,
+			HttpUpgrade:           httpUpgrade,
+			HttpUpgradeFastOpen:   httpUpgradeFastOpen,
+			ServiceName:           serviceName,
+			Mode:                  mode,
+			GrpcUserAgent:         grpcUserAgent,
+			PingInterval:          pingInterval,
+			MaxConnections:        maxConnections,
+			MinStreams:            minStreams,
+			MaxStreams:            maxStreams,
+			Flow:                  flow,
 		},
 		Name: name,
 		Type: "trojan",
@@ -374,6 +385,9 @@ func ConvertProxyToTrojan(proxy Proxy) Trojan {
 		if verify, ok := proxy.Reality_opts["mldsa65-verify"].(string); ok {
 			trojan.Query.Mldsa65Verify = verify
 		}
+		if value, ok := proxy.Reality_opts["support-x25519mlkem768"].(bool); ok {
+			trojan.Query.SupportX25519MLKEM768 = &value
+		}
 	}
 
 	return trojan
@@ -400,6 +414,9 @@ func buildTrojanProxy(link Urls, config OutputConfig) (Proxy, error) {
 	if trojan.Query.Security == "reality" {
 		realityOpts = map[string]any{"public-key": trojan.Query.Pbk, "short-id": trojan.Query.Sid, "spider-x": trojan.Query.SpiderX, "mldsa65-verify": trojan.Query.Mldsa65Verify}
 		DeleteOpts(realityOpts)
+		if trojan.Query.SupportX25519MLKEM768 != nil {
+			realityOpts["support-x25519mlkem768"] = *trojan.Query.SupportX25519MLKEM768
+		}
 	}
 	return Proxy{Name: trojan.Name, Type: "trojan", Server: trojan.Hostname, Port: FlexPort(utils.GetPortInt(trojan.Port)), Password: trojan.Password, Client_fingerprint: trojan.Query.Fp, Fingerprint: trojan.Query.Fingerprint, Sni: trojan.Query.Sni, Network: trojanClashNetwork(trojan.Query.Type), Flow: trojan.Query.Flow, Alpn: trojan.Query.Alpn, Ws_opts: wsOpts, Grpc_opts: grpcOpts, Reality_opts: realityOpts, Udp: config.Udp, Skip_cert_verify: skipCert, Dialer_proxy: link.DialerProxyName}, nil
 }
