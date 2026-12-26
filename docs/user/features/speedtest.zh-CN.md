@@ -38,22 +38,25 @@ SublinkPro 提供专业级的节点测速功能，采用科学的测试方法确
 
 在「检测设置」中开启 **IP 质量检测** 后，系统会在测速流程中额外访问 IP 质量接口，补充节点出口 IP 的质量信息。
 
-当前接入的 `ippure` 类接口会返回 `fraudScore`、`isBroadcast`、`isResidential` 等字段，前端与筛选逻辑均按下面的语义解释。
+质量检测同时支持 `ippure` 类响应和 `ip.net.coffee` 查询接口：
+
+- `ippure` 类接口直接返回 `fraudScore`、`isBroadcast`、`isResidential`。
+- `ip.net.coffee` 在前端选项里显示为 `https://ip.net.coffee/api/ip/lookup/${ip}`；后端实际使用基础地址 `https://ip.net.coffee/api/ip/lookup`，在末尾直接拼接节点检测到的落地 IP，并在需要时自动查询落地 IP。IP 类型通过比较 `countryCode` 与 `registered_country_code` 判定（忽略大小写）：两者相等为原生 IP，不相等为广播 IP。欺诈评分为 `100 - trust_score`，住宅属性读取 `isResidential`。
 
 ### 检测结果含义
 
 | 字段 | 接口返回 | 前端显示 |
 |:---|:---|:---|
-| **IP 类型** | `isBroadcast = true` | 广播IP |
-| **IP 类型** | `isBroadcast = false` | 原生IP |
+| **IP 类型** | `isBroadcast = true`，或 `countryCode` 与 `registered_country_code` 不相等 | 广播IP |
+| **IP 类型** | `isBroadcast = false`，或 `countryCode` 与 `registered_country_code` 相等 | 原生IP |
 | **IP 类型** | 字段缺失或本轮未检测 | 未检测 |
 | **住宅属性** | `isResidential = true` | 住宅IP |
 | **住宅属性** | `isResidential = false` | 机房IP |
 | **住宅属性** | 字段缺失或本轮未检测 | 未检测 |
-| **欺诈评分** | `fraudScore = 0-100` | 分值越低越好 |
+| **欺诈评分** | `fraudScore = 0-100`，或 `100 - trust_score` | 分值越低越好 |
 
 > [!IMPORTANT]
-> **未检测不是 false**：当接口未返回 `isBroadcast` 或 `isResidential` 时，系统会显示为「未检测」，不会错误归类为「原生IP」或「机房IP」。
+> **未检测不是 false**：当接口没有返回足够信息判定 IP 类型或住宅属性时，系统不会错误归类为「原生IP」或「机房IP」。
 
 ### 欺诈评分分级
 
