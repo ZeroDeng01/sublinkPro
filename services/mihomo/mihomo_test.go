@@ -12,9 +12,44 @@ import (
 	"time"
 
 	"sublink/internal/testutil"
+	"sublink/node/protocol"
 
 	"github.com/metacubex/mihomo/constant"
 )
+
+func TestOutboundConfigDigest(t *testing.T) {
+	const trojan = "trojan://fixture@edge.example.test:443?alpn=h2,http%2F1.1&sni=tls.example.test#Edge"
+	vmess := protocol.Vmess{Add: "edge.example.test", Port: 443, Id: "01234567-89ab-cdef-0123-456789abcdef", Net: "ws", Path: "/ws", Ps: "Edge"}
+	vmessLink := protocol.EncodeVmessURL(vmess)
+	vmess.Ps = "Renamed"
+	for _, test := range []struct {
+		name, oldLink, newLink string
+		wantEqual              bool
+	}{
+		{"Trojan name and query order", trojan, "trojan://fixture@edge.example.test:443?sni=tls.example.test&alpn=h2,http%2F1.1#Renamed", true},
+		{"VMess embedded name", vmessLink, protocol.EncodeVmessURL(vmess), true},
+		{"port", trojan, strings.Replace(trojan, ":443", ":444", 1), false},
+		{"password", trojan, strings.Replace(trojan, "fixture@", "changed@", 1), false},
+		{"TLS SNI", trojan, strings.Replace(trojan, "tls.example", "other.example", 1), false},
+		{"ALPN order", trojan, strings.Replace(trojan, "h2,http%2F1.1", "http%2F1.1,h2", 1), false},
+		{"client fingerprint", trojan, strings.Replace(trojan, "#Edge", "&fp=chrome#Edge", 1), false},
+		{"WebSocket path", vmessLink, protocol.EncodeVmessURL(protocol.Vmess{Add: vmess.Add, Port: vmess.Port, Id: vmess.Id, Net: vmess.Net, Path: "/changed", Ps: vmess.Ps}), false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			oldDigest, err := OutboundConfigDigest(test.oldLink)
+			if err != nil {
+				t.Fatal(err)
+			}
+			newDigest, err := OutboundConfigDigest(test.newLink)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if equal := oldDigest == newDigest; equal != test.wantEqual {
+				t.Fatalf("equal digests = %t, want %t", equal, test.wantEqual)
+			}
+		})
+	}
+}
 
 func TestGetMihomoAdapterSudoku(t *testing.T) {
 	const payload = `{"n":"Sudoku adapter","h":"2001:db8::1","p":443,"k":"example-key","e":"aes-128-gcm","a":"entropy","x":true,"hm":"ws","ht":true,"hx":"on","ts":["xpxvvpvv","vxpvxvvp"]}`

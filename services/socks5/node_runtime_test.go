@@ -34,10 +34,10 @@ func TestNodeRuntimeRecordsFailuresAndRetainsActiveEntries(t *testing.T) {
 	release := table.start(activeNode)
 	table.recordFailure(idleNode)
 	table.retain(nil)
-	if _, ok := table.states[adapterKey(activeNode)]; !ok {
+	if _, ok := table.states[stateKey(activeNode)]; !ok {
 		t.Fatal("retain removed active runtime state")
 	}
-	if _, ok := table.states[adapterKey(idleNode)]; ok {
+	if _, ok := table.states[stateKey(idleNode)]; ok {
 		t.Fatal("retain kept idle runtime state outside candidate pool")
 	}
 	release()
@@ -80,7 +80,7 @@ func TestNodeRuntimeResetPreservesActiveConnections(t *testing.T) {
 	if state.ActiveConnections != 1 || state.SuccessfulConnections != 0 || state.FailedConnections != 0 || !state.LastSelectedAt.IsZero() {
 		t.Fatalf("active state was not reset safely: %+v", state)
 	}
-	if _, ok := table.states[adapterKey(idle)]; ok {
+	if _, ok := table.states[stateKey(idle)]; ok {
 		t.Fatal("idle runtime state was not removed by reset")
 	}
 	release()

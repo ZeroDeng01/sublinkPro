@@ -37,12 +37,12 @@ func TestNodeHealthUsesExponentialCooldownAndResetsOnSuccess(t *testing.T) {
 	health.now = func() time.Time { return now }
 	node := models.Node{ID: 1, Name: "node", Link: "test://node"}
 	health.recordFailureReason(node, 10*time.Second, "first")
-	if got := health.cooldownUntil[adapterKey(node)]; !got.Equal(now.Add(10 * time.Second)) {
+	if got := health.states[stateKey(node)].CooldownUntil; !got.Equal(now.Add(10 * time.Second)) {
 		t.Fatalf("first cooldown = %v", got)
 	}
 	now = now.Add(time.Second)
 	health.recordFailureReason(node, 10*time.Second, "second")
-	if got := health.cooldownUntil[adapterKey(node)]; !got.Equal(now.Add(20 * time.Second)) {
+	if got := health.states[stateKey(node)].CooldownUntil; !got.Equal(now.Add(20 * time.Second)) {
 		t.Fatalf("second cooldown = %v", got)
 	}
 	snapshot := health.snapshot()

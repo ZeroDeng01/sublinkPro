@@ -96,11 +96,12 @@ func preferMonitoringHealth(candidate, current nodeHealthState, now time.Time) b
 type listenerHealthState struct {
 	state      nodeHealthState
 	listenerID string
+	health     *nodeHealth
 }
 
-func (m *Manager) collectHealth() (HealthSummary, map[string]listenerHealthState) {
+func (m *Manager) collectHealth() (HealthSummary, map[nodeStateKey]listenerHealthState) {
 	var summary HealthSummary
-	nodes := make(map[string]listenerHealthState)
+	nodes := make(map[nodeStateKey]listenerHealthState)
 	for _, runtime := range m.runtimeSnapshot() {
 		schedule := runtime.server.probeSchedule()
 		summary.Running = summary.Running || schedule.Running
@@ -116,15 +117,44 @@ func (m *Manager) collectHealth() (HealthSummary, map[string]listenerHealthState
 		for key, state := range health.states {
 			previous, found := nodes[key]
 			if !found || preferMonitoringHealth(*state, previous.state, now) {
-				nodes[key] = listenerHealthState{state: *state, listenerID: runtime.spec.ID}
+				nodes[key] = listenerHealthState{state: *state, listenerID: runtime.spec.ID, health: health}
 			}
 		}
 		health.mu.Unlock()
 	}
-	for _, node := range nodes {
+	for key, node := range nodes {
+		if !node.useCurrentNode(key) {
+			delete(nodes, key)
+			continue
+		}
+		nodes[key] = node
 		summary.count(node.state.Status)
 	}
 	return summary, nodes
+}
+
+// Health observations may outlive a subscription refresh. Read the name from
+// the current node and omit observations for earlier outbound configurations.
+func (observed *listenerHealthState) useCurrentNode(key nodeStateKey) bool {
+	node, exists := models.GetNodeByID(key.nodeID)
+	if !exists {
+		return true
+	}
+	health := observed.health
+	health.mu.Lock()
+	current, _ := health.versions.lookup(*node)
+	health.mu.Unlock()
+	if current.config == "" {
+		current = stateKey(*node)
+		health.mu.Lock()
+		health.versions.remember(*node, current)
+		health.mu.Unlock()
+	}
+	if current != key {
+		return false
+	}
+	observed.state.NodeName = node.EffectiveName()
+	return true
 }
 
 func sanitizeHealthError(message string) string {
@@ -297,13 +327,20 @@ func (s *Server) runHealthSweep(ctx context.Context, nodes []models.Node, partia
 
 	if !partial {
 		nodes = s.allProfileCandidateNodes()
+		keys := newCandidateStateKeys(len(nodes))
+		s.router.collectStateKeys(nodes, keys)
+		if keys.resolve(nodes) {
+			s.router.rememberStateKeys(nodes, keys)
+		}
+		allowed := make(map[int]nodeStateKey, len(nodes))
+		for index, node := range nodes {
+			allowed[node.ID] = keys.values[index]
+		}
+		s.router.health.retain(allowed)
+		s.router.runtime.retain(allowed)
 	}
 	if len(nodes) == 0 {
 		return
-	}
-	if !partial {
-		s.router.health.retain(nodes)
-		s.router.runtime.retain(nodes)
 	}
 	jobs := make(chan models.Node)
 	var wg sync.WaitGroup

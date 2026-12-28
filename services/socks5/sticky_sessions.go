@@ -13,7 +13,7 @@ import (
 const maxStickySessionLeases = 10000
 
 type stickySessionLease struct {
-	nodeKey   string
+	nodeKey   nodeStateKey
 	expiresAt time.Time
 }
 
@@ -67,18 +67,18 @@ func (t *stickySessionTable) promote(key string, nodes []models.Node) ([]models.
 	}
 	now := t.now()
 	t.mu.Lock()
-	defer t.mu.Unlock()
 	lease, ok := t.leases[key]
 	if ok && !lease.expiresAt.After(now) {
 		delete(t.leases, key)
 		ok = false
 	}
+	t.mu.Unlock()
 	if !ok {
 		return nodes, false
 	}
 
 	for index, node := range nodes {
-		if adapterKey(node) != lease.nodeKey {
+		if node.ID != lease.nodeKey.nodeID || stateKey(node) != lease.nodeKey {
 			continue
 		}
 		if index == 0 {
@@ -91,7 +91,11 @@ func (t *stickySessionTable) promote(key string, nodes []models.Node) ([]models.
 		return promoted, true
 	}
 
-	delete(t.leases, key)
+	t.mu.Lock()
+	if t.leases[key] == lease {
+		delete(t.leases, key)
+	}
+	t.mu.Unlock()
 	return nodes, false
 }
 
@@ -99,6 +103,7 @@ func (t *stickySessionTable) bind(key string, node models.Node, ttl time.Duratio
 	if key == "" || ttl <= 0 {
 		return
 	}
+	nodeKey := stateKey(node)
 	now := t.now()
 	t.mu.Lock()
 	_, refreshing := t.leases[key]
@@ -116,7 +121,7 @@ func (t *stickySessionTable) bind(key string, node models.Node, ttl time.Duratio
 		}
 		delete(t.leases, oldestKey)
 	}
-	t.leases[key] = stickySessionLease{nodeKey: adapterKey(node), expiresAt: now.Add(ttl)}
+	t.leases[key] = stickySessionLease{nodeKey: nodeKey, expiresAt: now.Add(ttl)}
 	t.mu.Unlock()
 }
 

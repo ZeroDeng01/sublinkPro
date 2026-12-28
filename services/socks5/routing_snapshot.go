@@ -127,16 +127,20 @@ func routingSnapshot(query RoutingSnapshotQuery, servers []*Server) (RoutingSnap
 		return emptyRoutingSnapshot(query), err
 	}
 
-	keys := make([]string, len(nodes))
-	for index, node := range nodes {
-		keys[index] = adapterKey(node)
+	keys := newCandidateStateKeys(len(nodes))
+	for _, server := range servers {
+		server.router.collectStateKeys(nodes, keys)
 	}
-	runtimes := make([]map[string]nodeRuntimeState, 0, len(servers))
-	health := make([]map[string]nodeHealthState, 0, len(servers))
+	changed := keys.resolve(nodes)
+	runtimes := make([]map[nodeStateKey]nodeRuntimeState, 0, len(servers))
+	health := make([]map[nodeStateKey]nodeHealthState, 0, len(servers))
 	probeRunning := false
 	for _, server := range servers {
-		runtimes = append(runtimes, server.router.runtime.snapshot(keys))
-		health = append(health, server.routingHealthStates(keys))
+		if changed {
+			server.router.rememberStateKeys(nodes, keys)
+		}
+		runtimes = append(runtimes, server.router.runtime.snapshot(keys.values))
+		health = append(health, server.routingHealthStates(keys.values))
 		probeRunning = probeRunning || server.probeSchedule().Running
 	}
 	now := servers[0].router.health.now()
@@ -147,7 +151,7 @@ func routingSnapshot(query RoutingSnapshotQuery, servers []*Server) (RoutingSnap
 	}
 	summary := RoutingSnapshotSummary{TotalNodes: len(nodes)}
 	for index, node := range nodes {
-		key := keys[index]
+		key := keys.values[index]
 		var totals nodeRuntimeState
 		var source int
 		for index, states := range runtimes {
@@ -201,14 +205,14 @@ func routingSnapshot(query RoutingSnapshotQuery, servers []*Server) (RoutingSnap
 	}, nil
 }
 
-func (s *Server) routingHealthStates(keys []string) map[string]nodeHealthState {
+func (s *Server) routingHealthStates(keys []nodeStateKey) map[nodeStateKey]nodeHealthState {
 	health := s.router.health
 	health.mu.Lock()
 	defer health.mu.Unlock()
 	if len(health.states) == 0 {
 		return nil
 	}
-	states := make(map[string]nodeHealthState, min(len(keys), len(health.states)))
+	states := make(map[nodeStateKey]nodeHealthState, min(len(keys), len(health.states)))
 	for _, key := range keys {
 		if state := health.states[key]; state != nil {
 			states[key] = *state
