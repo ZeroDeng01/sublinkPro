@@ -49,6 +49,8 @@ The first successful outbound dial records the node for the sticky key. The TTL 
 
 A sticky session gives priority to an **outbound node**. If that node leaves the candidate pool, is skipped due to health or cooldown, or fails to dial, the gateway can try another candidate within the attempt limit. The next successful dial updates the binding. Stopping, restarting, or reapplying the gateway clears its in-memory bindings. **Specific node** mode does not use sticky sessions, including when fallback is enabled.
 
+Subscription refreshes preserve a node's gateway health, connection counters, and eligible sticky bindings when its ID and outbound configuration stay the same. A change to the dialed configuration, such as a new port or credential, starts fresh state for that configuration. Open connections continue on their original outbound.
+
 ## Verify policies and egress with curl
 
 Under **Custom policies**, create and enable a policy with the ID `japan`. Filter countries/regions to Japan, select **Round-robin nodes**, enable sticky sessions with **Account / client IP**, and set the TTL to **600 seconds**. Use at least two available candidates to observe how separate sessions are routed. Replace `your-shared-password` and `your-account-password` with the passwords you configured. The curl option `--proxy-user` (short form `-U`) supplies credentials to the proxy. The option `--noproxy ''` prevents a `NO_PROXY` environment setting from bypassing it.

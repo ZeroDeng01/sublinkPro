@@ -11,8 +11,6 @@ import (
 const maxNodeRuntimeEntries = 10000
 
 type nodeRuntimeState struct {
-	NodeID                int
-	NodeName              string
 	ActiveConnections     int
 	SuccessfulConnections uint64
 	FailedConnections     uint64
@@ -20,17 +18,17 @@ type nodeRuntimeState struct {
 }
 
 type nodeRuntimeTable struct {
-	mu     sync.Mutex
-	states map[string]*nodeRuntimeState
-	now    func() time.Time
+	mu       sync.Mutex
+	states   map[nodeStateKey]*nodeRuntimeState
+	versions trackedNodeVersions
+	now      func() time.Time
 }
 
 func newNodeRuntimeTable() *nodeRuntimeTable {
-	return &nodeRuntimeTable{states: make(map[string]*nodeRuntimeState), now: time.Now}
+	return &nodeRuntimeTable{states: make(map[nodeStateKey]*nodeRuntimeState), versions: make(trackedNodeVersions), now: time.Now}
 }
 
-func (t *nodeRuntimeTable) stateLocked(node models.Node) *nodeRuntimeState {
-	key := adapterKey(node)
+func (t *nodeRuntimeTable) stateLocked(node models.Node, key nodeStateKey) *nodeRuntimeState {
 	state := t.states[key]
 	if state == nil {
 		if len(t.states) >= maxNodeRuntimeEntries && !t.evictIdleLocked() {
@@ -38,15 +36,16 @@ func (t *nodeRuntimeTable) stateLocked(node models.Node) *nodeRuntimeState {
 		}
 		state = &nodeRuntimeState{}
 		t.states[key] = state
+		t.versions.add(key.nodeID)
 	}
-	state.NodeID = node.ID
-	state.NodeName = node.EffectiveName()
+	t.versions.remember(node, key)
 	return state
 }
 
 func (t *nodeRuntimeTable) start(node models.Node) func() {
+	key := stateKey(node)
 	t.mu.Lock()
-	state := t.stateLocked(node)
+	state := t.stateLocked(node, key)
 	if state == nil {
 		t.mu.Unlock()
 		return func() {}
@@ -60,17 +59,16 @@ func (t *nodeRuntimeTable) start(node models.Node) func() {
 	return func() {
 		once.Do(func() {
 			t.mu.Lock()
-			if current := t.states[adapterKey(node)]; current != nil && current.ActiveConnections > 0 {
-				current.ActiveConnections--
-			}
+			state.ActiveConnections--
 			t.mu.Unlock()
 		})
 	}
 }
 
 func (t *nodeRuntimeTable) recordFailure(node models.Node) {
+	key := stateKey(node)
 	t.mu.Lock()
-	state := t.stateLocked(node)
+	state := t.stateLocked(node, key)
 	if state != nil {
 		state.FailedConnections++
 	}
@@ -79,21 +77,31 @@ func (t *nodeRuntimeTable) recordFailure(node models.Node) {
 
 func (t *nodeRuntimeTable) metrics(node models.Node) nodeRuntimeState {
 	t.mu.Lock()
+	key, tracked := t.versions.lookup(node)
+	if key.config == "" {
+		t.mu.Unlock()
+		if !tracked {
+			return nodeRuntimeState{}
+		}
+		key = stateKey(node)
+		t.mu.Lock()
+		t.versions.remember(node, key)
+	}
 	defer t.mu.Unlock()
-	state := t.states[adapterKey(node)]
+	state := t.states[key]
 	if state == nil {
-		return nodeRuntimeState{NodeID: node.ID, NodeName: node.EffectiveName()}
+		return nodeRuntimeState{}
 	}
 	return *state
 }
 
-func (t *nodeRuntimeTable) snapshot(keys []string) map[string]nodeRuntimeState {
+func (t *nodeRuntimeTable) snapshot(keys []nodeStateKey) map[nodeStateKey]nodeRuntimeState {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if len(t.states) == 0 {
 		return nil
 	}
-	result := make(map[string]nodeRuntimeState, min(len(keys), len(t.states)))
+	result := make(map[nodeStateKey]nodeRuntimeState, min(len(keys), len(t.states)))
 	for _, key := range keys {
 		if state := t.states[key]; state != nil {
 			result[key] = *state
@@ -107,6 +115,7 @@ func (t *nodeRuntimeTable) reset() {
 	for key, state := range t.states {
 		if state.ActiveConnections == 0 {
 			delete(t.states, key)
+			t.versions.remove(key.nodeID)
 			continue
 		}
 		state.SuccessfulConnections = 0
@@ -116,15 +125,12 @@ func (t *nodeRuntimeTable) reset() {
 	t.mu.Unlock()
 }
 
-func (t *nodeRuntimeTable) retain(nodes []models.Node) {
-	allowed := make(map[string]struct{}, len(nodes))
-	for _, node := range nodes {
-		allowed[adapterKey(node)] = struct{}{}
-	}
+func (t *nodeRuntimeTable) retain(allowed map[int]nodeStateKey) {
 	t.mu.Lock()
 	for key, state := range t.states {
-		if _, ok := allowed[key]; !ok && state.ActiveConnections == 0 {
+		if state.ActiveConnections == 0 && !stateAllowed(allowed, key) {
 			delete(t.states, key)
+			t.versions.remove(key.nodeID)
 		}
 	}
 	t.mu.Unlock()
@@ -132,7 +138,7 @@ func (t *nodeRuntimeTable) retain(nodes []models.Node) {
 
 func (t *nodeRuntimeTable) evictIdleLocked() bool {
 	type candidate struct {
-		key      string
+		key      nodeStateKey
 		selected time.Time
 	}
 	candidates := make([]candidate, 0, len(t.states))
@@ -146,5 +152,6 @@ func (t *nodeRuntimeTable) evictIdleLocked() bool {
 	}
 	sort.Slice(candidates, func(i, j int) bool { return candidates[i].selected.Before(candidates[j].selected) })
 	delete(t.states, candidates[0].key)
+	t.versions.remove(candidates[0].key.nodeID)
 	return true
 }

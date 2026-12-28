@@ -495,7 +495,7 @@ func (s *Server) allProfileCandidateNodes() []models.Node {
 		_, nodes, _ := s.candidateNodesForProfile(profiles[0].ID)
 		return nodes
 	}
-	seen := make(map[string]struct{})
+	seen := make(map[int]struct{})
 	nodes := make([]models.Node, 0)
 	for _, profile := range profiles {
 		_, cfg, ok := s.profiles.resolve(profile.ID)
@@ -507,11 +507,10 @@ func (s *Server) allProfileCandidateNodes() []models.Node {
 			continue
 		}
 		for _, node := range profileNodes {
-			key := adapterKey(node)
-			if _, exists := seen[key]; exists {
+			if _, exists := seen[node.ID]; exists {
 				continue
 			}
-			seen[key] = struct{}{}
+			seen[node.ID] = struct{}{}
 			nodes = append(nodes, node)
 		}
 	}
