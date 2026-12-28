@@ -149,8 +149,9 @@ $Name$ServiceMarks({"prefix":" · ","services":[{"provider":"youtube_premium","l
 
 ## Sudoku 支持
 
-- 添加节点时，可粘贴官方 `sudoku://` 短链，或包含 `type: sudoku` 节点的 Clash/mihomo YAML。可在节点原始信息中编辑服务器、密钥、编码和 HTTPMask 参数。
-- Clash/mihomo 订阅以 `type: sudoku` 输出节点，保留密钥、AEAD 算法、填充率（包括 `0`）、下行模式、编码表、多路复用及 HTTPMask 参数。导出时应用 UDP 和链式代理设置。节点测速由内置 Mihomo 适配器处理。参见 [Mihomo Sudoku 配置](https://wiki.metacubex.one/config/proxies/sudoku/)。
+- 添加 Sudoku v1 节点时，可粘贴官方 `sudoku://` 短链，或包含 `type: sudoku` 节点的 Clash/mihomo YAML。可在节点原始信息中编辑服务器、密钥、填充率、编码和 HTTPMask 参数。
+- Clash/mihomo 导出包含内置 Mihomo v1.19.36 使用的 `padding-rate`，并保留 `padding-min` 和 `padding-max` 供 v1.19.35 等旧版核心使用。v1.19.36 优先使用显式设置的 `0–1` 填充率，包括 `0`。未设置时，SublinkPro 按 `padding-max / 100` 换算。Mihomo v1.19.36 从 0 到该上限选取填充率，旧下限仅对读取旧字段的核心生效。 [Mihomo v1.19.36 Sudoku 适配器](https://github.com/MetaCubeX/mihomo/blob/v1.19.36/adapter/outbound/sudoku.go)
+- 订阅还会导出密钥、AEAD 算法、下行模式、编码表、多路复用及 HTTPMask 参数，并应用 UDP 和链式代理设置。节点测速由内置 Mihomo 适配器处理。 [Mihomo Sudoku 配置](https://wiki.metacubex.one/config/proxies/sudoku/)
 - 请使用支持 Sudoku 的 Mihomo 客户端。内置的 v2ray 和 Surge 订阅输出会跳过 Sudoku 节点。
 - SublinkPro 将 YAML 导入保存为 `sudoku://` 时，会通过扩展字段记录填充率、`dialer-proxy` 等 Mihomo 配置。独立 Sudoku 客户端读取官方短链字段，对格式以外的设置采用自身默认值。参见 [官方短链格式](https://github.com/SUDOKU-ASCII/sudoku/blob/main/doc/README.md#short-link-format)。
 

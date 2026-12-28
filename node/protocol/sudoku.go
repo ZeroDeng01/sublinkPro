@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"math"
 	"net/netip"
 	"reflect"
 	"strconv"
@@ -34,6 +35,7 @@ func init() {
 		FieldMeta{Name: "PackedDownlink", Label: "带宽优化下行", Type: "bool", Group: "transport"},
 		FieldMeta{Name: "PaddingMin", Label: "最小填充率", Type: "int", Group: "advanced", Advanced: true},
 		FieldMeta{Name: "PaddingMax", Label: "最大填充率", Type: "int", Group: "advanced", Advanced: true},
+		FieldMeta{Name: "PaddingRate", Label: "填充率上限", Type: "float", Group: "advanced", Advanced: true, Placeholder: "0–1"},
 		FieldMeta{Name: "CustomTable", Label: "自定义编码表", Type: "string", Group: "advanced", Advanced: true},
 		FieldMeta{Name: "CustomTables", Label: "自定义编码表列表", Type: "string", Group: "advanced", Advanced: true, Placeholder: "xpxvvpvv, vxpvxvvp"},
 		FieldMeta{Name: "Multiplex", Label: "多路复用", Type: "string", Group: "transport", Options: []string{"off", "auto", "on"}},
@@ -44,15 +46,21 @@ func init() {
 		FieldMeta{Name: "HTTPMaskPathRoot", Label: "HTTPMask 路径前缀", Type: "string", Group: "transport"},
 	).WithClientSupport(ClientClash, ClientMihomo)
 
+	base.encode = func(value any) (string, error) {
+		node, ok := value.(Sudoku)
+		if !ok {
+			return "", errors.New("invalid Sudoku node")
+		}
+		if err := node.normalize(); err != nil {
+			return "", err
+		}
+		return EncodeSudokuURL(node), nil
+	}
 	registered := newProxyProtocolSpec(base, buildSudokuProxy, func(proxy Proxy) bool {
 		return proxyTypeMatches(proxy, "sudoku")
 	}, convertProxyToSudoku, EncodeSudokuURL)
 	registered.fromProxy = func(proxy Proxy) (string, error) {
-		decoded := convertProxyToSudoku(proxy)
-		if err := decoded.normalize(); err != nil {
-			return "", err
-		}
-		return EncodeSudokuURL(decoded), nil
+		return base.EncodeLink(convertProxyToSudoku(proxy))
 	}
 	MustRegisterProtocol(sudokuProtocol{registered})
 }
@@ -85,6 +93,9 @@ type Sudoku struct {
 	RoutingMark      int    `json:"routing-mark,omitempty"`
 	IPVersion        string `json:"ip-version,omitempty"`
 	DialerProxy      string `json:"dialer-proxy,omitempty"`
+
+	// PaddingRate overrides the upper bound derived from the legacy range.
+	PaddingRate *float64 `json:"padding-rate,omitempty"`
 }
 
 type sudokuLinkFields Sudoku
@@ -108,6 +119,7 @@ type SudokuProxyOptions struct {
 	AEADMethod         string          `yaml:"aead-method,omitempty"`
 	PaddingMin         *int            `yaml:"padding-min,omitempty"`
 	PaddingMax         *int            `yaml:"padding-max,omitempty"`
+	PaddingRate        *float64        `yaml:"padding-rate,omitempty"`
 	TableType          string          `yaml:"table-type,omitempty"`
 	CustomTable        string          `yaml:"custom-table,omitempty"`
 	CustomTables       []string        `yaml:"custom-tables,omitempty"`
@@ -215,6 +227,9 @@ func (s *Sudoku) normalize() error {
 	if s.Port < 1 || s.Port > 65535 || strings.TrimSpace(s.Key) == "" {
 		return errors.New("Sudoku requires a valid server port and a client key")
 	}
+	if err := validateSudokuPaddingRate(s.PaddingRate); err != nil {
+		return err
+	}
 	if s.PaddingMin < 0 || s.PaddingMax > 100 || s.PaddingMax < s.PaddingMin {
 		return errors.New("Sudoku padding must satisfy 0 <= padding-min <= padding-max <= 100")
 	}
@@ -249,10 +264,31 @@ func (s *Sudoku) normalize() error {
 	return nil
 }
 
+func validateSudokuPaddingRate(rate *float64) error {
+	if rate != nil && !(*rate >= 0 && *rate <= 1) {
+		return errors.New("Sudoku padding-rate must be between 0 and 1")
+	}
+	return nil
+}
+
 func buildSudokuProxy(link Urls, config OutputConfig) (Proxy, error) {
 	node, err := DecodeSudokuURL(link.Url)
 	if err != nil {
 		return Proxy{}, err
+	}
+	// Older YAML imports stored padding-rate among the retained Clash fields.
+	// A value saved in the link takes precedence over that retained value.
+	if node.PaddingRate == nil && strings.TrimSpace(link.ClashExtra) != "" {
+		var extra struct {
+			PaddingRate *float64 `yaml:"padding-rate"`
+		}
+		if err := yaml.Unmarshal([]byte(link.ClashExtra), &extra); err != nil {
+			return Proxy{}, err
+		}
+		if err := validateSudokuPaddingRate(extra.PaddingRate); err != nil {
+			return Proxy{}, err
+		}
+		node.PaddingRate = extra.PaddingRate
 	}
 	proxy := node.toProxy()
 	proxy.Udp = proxy.Udp || config.Udp
@@ -264,10 +300,17 @@ func buildSudokuProxy(link Urls, config OutputConfig) (Proxy, error) {
 
 func (s Sudoku) toProxy() Proxy {
 	pureDownlink := !s.PackedDownlink
+	rate := s.PaddingRate
+	if rate == nil {
+		// Mihomo v1.19.36 starts the range at zero and takes a fractional upper bound.
+		// Keep the original range in YAML for older cores.
+		legacyMax := float64(s.PaddingMax) / 100
+		rate = &legacyMax
+	}
 	return Proxy{
 		Name: s.Name, Type: "sudoku", Server: s.Server, Port: FlexPort(s.Port), Key: s.Key,
 		SudokuOptions: &SudokuProxyOptions{
-			AEADMethod: s.AEADMethod, TableType: s.TableType, PaddingMin: &s.PaddingMin, PaddingMax: &s.PaddingMax,
+			AEADMethod: s.AEADMethod, TableType: s.TableType, PaddingMin: &s.PaddingMin, PaddingMax: &s.PaddingMax, PaddingRate: rate,
 			EnablePureDownlink: &pureDownlink, CustomTable: s.CustomTable, CustomTables: splitSudokuTables(s.CustomTables),
 			Multiplex: s.Multiplex,
 			HTTPMask: &SudokuHTTPMask{
@@ -285,10 +328,11 @@ func convertProxyToSudoku(proxy Proxy) Sudoku {
 		options = &SudokuProxyOptions{}
 	}
 	defaults := sudoku.DefaultConfig()
-	paddingMin, paddingMax := sudoku.ResolvePadding(options.PaddingMin, options.PaddingMax, defaults.PaddingMin, defaults.PaddingMax)
+	paddingMin, paddingMax := options.legacyPadding()
 	node := Sudoku{
 		Name: proxy.Name, Server: proxy.Server, Port: proxy.Port.Int(), Key: proxy.Key,
 		AEADMethod: options.AEADMethod, TableType: options.TableType, PaddingMin: paddingMin, PaddingMax: paddingMax,
+		PaddingRate:    options.PaddingRate,
 		PackedDownlink: !sudoku.DerefBool(options.EnablePureDownlink, defaults.EnablePureDownlink),
 		CustomTable:    options.CustomTable, CustomTables: strings.Join(options.CustomTables, ", "),
 		DisableHTTPMask: !sudoku.DerefBool(options.HTTPMaskEnabled, !defaults.DisableHTTPMask),
@@ -317,4 +361,26 @@ func convertProxyToSudoku(proxy Proxy) Sudoku {
 		}
 	}
 	return node
+}
+
+func (options *SudokuProxyOptions) legacyPadding() (int, int) {
+	if options.PaddingRate != nil && options.PaddingMin == nil && options.PaddingMax == nil {
+		// Give older cores the closest range when only the fractional rate is supplied.
+		return 0, int(math.Round(*options.PaddingRate * 100))
+	}
+	// Preserve the defaults and one-sided bounds used by Mihomo v1.19.35.
+	minimum, maximum := 10, 30
+	if options.PaddingMin != nil {
+		minimum = *options.PaddingMin
+	}
+	if options.PaddingMax != nil {
+		maximum = *options.PaddingMax
+	}
+	switch {
+	case options.PaddingMin == nil && maximum < minimum:
+		minimum = maximum
+	case options.PaddingMax == nil && maximum < minimum:
+		maximum = minimum
+	}
+	return minimum, maximum
 }

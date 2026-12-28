@@ -77,10 +77,11 @@ func extractFieldValuesRecursive(v reflect.Value, prefix string, fields map[stri
 
 		switch kind {
 		case reflect.Pointer:
-			if fieldValue.Type().Elem().Kind() == reflect.Bool {
+			switch fieldValue.Type().Elem().Kind() {
+			case reflect.Bool, reflect.Float64:
 				fields[fieldName] = ""
 				if !fieldValue.IsNil() {
-					fields[fieldName] = fieldValue.Elem().Bool()
+					fields[fieldName] = fieldValue.Elem().Interface()
 				}
 			}
 		case reflect.String:
@@ -192,6 +193,20 @@ func setValueByKind(field reflect.Value, value any) error {
 		}
 		ptr := reflect.New(field.Type().Elem())
 		ptr.Elem().SetBool(parsed)
+		field.Set(ptr)
+		return nil
+	}
+	if field.Kind() == reflect.Pointer && field.Type().Elem().Kind() == reflect.Float64 {
+		if value == nil || value == "" {
+			field.SetZero()
+			return nil
+		}
+		parsed, err := strconv.ParseFloat(fmt.Sprint(value), 64)
+		if err != nil {
+			return fmt.Errorf("invalid optional decimal: %w", err)
+		}
+		ptr := reflect.New(field.Type().Elem())
+		ptr.Elem().SetFloat(parsed)
 		field.Set(ptr)
 		return nil
 	}

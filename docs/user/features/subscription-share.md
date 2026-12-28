@@ -151,8 +151,9 @@ Matching marks appear in service order, joined by ` · ` by default. When nothin
 
 ## Sudoku Support
 
-- To add a node, paste an official `sudoku://` short link or Clash/mihomo YAML containing a `type: sudoku` proxy. The raw node editor can change the endpoint, key, encoding and HTTPMask settings.
-- Clash/mihomo subscriptions export `type: sudoku` with the key, AEAD method, padding (including zero), downlink mode, table settings, multiplexing and HTTPMask options. UDP and chain proxy settings are applied during export. The built-in Mihomo adapter handles node testing. [Mihomo Sudoku options](https://wiki.metacubex.one/en/config/proxies/sudoku/)
+- To add a Sudoku v1 node, paste an official `sudoku://` short link or a `type: sudoku` proxy in Clash/mihomo YAML. The raw node editor can change the endpoint, key, padding, encoding and HTTPMask settings.
+- Clash/mihomo exports include `padding-rate` for the bundled Mihomo v1.19.36 and keep the legacy `padding-min` and `padding-max` for older cores such as v1.19.35. An explicit rate from 0 to 1, including zero, takes precedence in v1.19.36. Otherwise, SublinkPro uses `padding-max / 100`. Mihomo v1.19.36 samples from zero to that upper bound, so the old minimum applies only to cores that read the legacy fields. [Mihomo v1.19.36 Sudoku adapter](https://github.com/MetaCubeX/mihomo/blob/v1.19.36/adapter/outbound/sudoku.go)
+- Exports also include the key, AEAD method, downlink mode, table settings, multiplexing and HTTPMask options, and apply UDP and chain proxy settings. The bundled Mihomo adapter handles node testing. [Mihomo Sudoku options](https://wiki.metacubex.one/en/config/proxies/sudoku/)
 - Use a Mihomo-based client that supports Sudoku. The native v2ray and Surge subscription formats skip Sudoku nodes.
 - When SublinkPro stores a YAML import as `sudoku://`, it adds optional fields for Mihomo settings such as padding and `dialer-proxy`. Standalone Sudoku clients read the official short-link fields and apply their own defaults for settings outside that format. [Official short-link format](https://github.com/SUDOKU-ASCII/sudoku/blob/main/doc/README.md#short-link-format)
 

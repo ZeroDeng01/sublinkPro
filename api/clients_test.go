@@ -1147,6 +1147,42 @@ func TestGetClientURIRendersNativeLinks(t *testing.T) {
 	}
 }
 
+func TestGetClientExportsSudokuPaddingForMihomoVersions(t *testing.T) {
+	setupClientsAPITestDB(t)
+	_, node := createClientSubscriptionFixture(t, writeTestClashTemplate(t), "", "sudoku-sub", "sudoku-token", "Sudoku")
+	node.Protocol = "sudoku"
+	node.Link = protocol.EncodeSudokuURL(protocol.Sudoku{
+		Name: "Sudoku", Server: "example.org", Port: 443, Key: "example-key", PaddingMin: 5, PaddingMax: 25,
+	})
+	if err := node.Update(false); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, client := range []string{"clash", "mihomo"} {
+		t.Run(client, func(t *testing.T) {
+			response := performClientRequest(t, http.MethodGet, "/c/?token=sudoku-token&client="+client)
+			if response.Code != http.StatusOK {
+				t.Fatalf("unexpected status %d: %s", response.Code, response.Body)
+			}
+			var config struct {
+				Proxies []protocol.Proxy
+			}
+			if err := yaml.Unmarshal(response.Body.Bytes(), &config); err != nil {
+				t.Fatal(err)
+			}
+			if len(config.Proxies) != 1 || config.Proxies[0].SudokuOptions == nil {
+				t.Fatalf("missing Sudoku proxy: %s", response.Body)
+			}
+			padding := config.Proxies[0].SudokuOptions
+			if padding.PaddingRate == nil || *padding.PaddingRate != 0.25 ||
+				padding.PaddingMin == nil || *padding.PaddingMin != 5 ||
+				padding.PaddingMax == nil || *padding.PaddingMax != 25 {
+				t.Fatalf("unexpected Sudoku padding: %s", response.Body)
+			}
+		})
+	}
+}
+
 func TestGetClientExpandedTargetRequiresConfiguredSubStore(t *testing.T) {
 	setupClientsAPITestDB(t)
 	clashTemplatePath := writeTestClashTemplate(t)

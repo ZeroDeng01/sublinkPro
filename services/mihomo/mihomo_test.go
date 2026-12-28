@@ -1,8 +1,10 @@
 package mihomo
 
 import (
+	"context"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -15,6 +17,7 @@ import (
 	"sublink/node/protocol"
 
 	"github.com/metacubex/mihomo/constant"
+	"github.com/metacubex/mihomo/transport/sudoku"
 )
 
 func TestOutboundConfigDigest(t *testing.T) {
@@ -61,6 +64,96 @@ func TestGetMihomoAdapterSudoku(t *testing.T) {
 	t.Cleanup(func() { _ = adapter.Close() })
 	if adapter.Type() != constant.Sudoku || adapter.Addr() != "[2001:db8::1]:443" || !adapter.SupportUDP() {
 		t.Fatalf("unexpected adapter: %v %s", adapter.Type(), adapter.Addr())
+	}
+}
+
+func TestGetMihomoAdapterDialsStoredSudokuV1Link(t *testing.T) {
+	const key = "sudoku-loopback-key"
+	const destination = "target.example:443"
+	const payload = "Sudoku v1 loopback"
+
+	cfg := sudoku.DefaultConfig()
+	cfg.Key = key
+	cfg.DisableHTTPMask = true
+	cfg.PaddingRate = 0.10
+	tables, err := sudoku.NewServerTablesWithCustomPatterns(sudoku.ServerAEADSeed(key), "prefer_ascii", "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Tables = tables
+
+	listener, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = listener.Close() }()
+	_, port, err := net.SplitHostPort(listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	deadline, _ := ctx.Deadline()
+
+	serve := func() error {
+		raw, err := listener.AcceptTCP()
+		if err != nil {
+			return err
+		}
+		defer func() { _ = raw.Close() }()
+		conn, meta, err := sudoku.ServerHandshake(raw, cfg)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = conn.Close() }()
+		if err := conn.SetDeadline(deadline); err != nil {
+			return err
+		}
+		session, err := sudoku.ReadServerSession(conn, meta)
+		if err != nil {
+			return err
+		}
+		if session.Type != sudoku.SessionTypeTCP || session.Target != destination {
+			return fmt.Errorf("unexpected Sudoku session: %v to %s", session.Type, session.Target)
+		}
+		request := make([]byte, len(payload))
+		if _, err := io.ReadFull(session.Conn, request); err != nil {
+			return err
+		}
+		_, err = session.Conn.Write(request)
+		return err
+	}
+	serverErr := make(chan error, 1)
+	go func() { serverErr <- serve() }()
+
+	// Store the legacy link shape, before padding-rate was introduced.
+	legacy := fmt.Sprintf(`{"h":"127.0.0.1","p":%s,"k":%q,"e":"chacha20-poly1305","a":"ascii","hd":true,"padding-min":5,"padding-max":20}`, port, key)
+	link := "sudoku://" + base64.RawURLEncoding.EncodeToString([]byte(legacy))
+	adapter, err := GetMihomoAdapter(link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = adapter.Close() }()
+	conn, err := adapter.DialContext(ctx, &constant.Metadata{Host: "target.example", DstPort: 443})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+	if err := conn.SetDeadline(deadline); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.WriteString(conn, payload); err != nil {
+		t.Fatal(err)
+	}
+	reply := make([]byte, len(payload))
+	if _, err := io.ReadFull(conn, reply); err != nil {
+		t.Fatal(err)
+	}
+	if string(reply) != payload {
+		t.Fatalf("unexpected response: %q", reply)
+	}
+	if err := <-serverErr; err != nil {
+		t.Fatal(err)
 	}
 }
 

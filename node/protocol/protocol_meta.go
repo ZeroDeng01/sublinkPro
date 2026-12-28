@@ -16,7 +16,7 @@ type FieldMeta struct {
 	Name string `json:"name"`
 	// Label 是给 UI 或外部调用方展示的字段名称。
 	Label string `json:"label"`
-	// Type 表示字段值类型，当前约定为 string、int 或 bool。
+	// Type 表示字段值类型，当前约定为 string、int、float 或 bool。
 	Type string `json:"type"`
 	// Group 用于把字段归类到同一个展示分组；为空时表示不强制分组。
 	Group string `json:"group,omitempty"`
@@ -765,6 +765,8 @@ func GetProtocolFieldValue(protoObj any, fieldPath string) string {
 		return v.String()
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
 		return fmt.Sprintf("%d", v.Int())
+	case reflect.Float64:
+		return fmt.Sprint(v.Interface())
 	case reflect.Bool:
 		if v.Bool() {
 			return "true"

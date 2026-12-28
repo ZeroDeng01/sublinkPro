@@ -93,13 +93,116 @@ additional-field: keep
 	}
 	want := map[string]any{
 		"name": "original", "type": "sudoku", "server": "2001:db8::2", "port": 443, "key": "example-key",
-		"padding-min": 0, "padding-max": 0, "table-type": "up_entropy_down_ascii", "aead-method": "chacha20-poly1305",
+		"padding-min": 0, "padding-max": 0, "padding-rate": 0, "table-type": "up_entropy_down_ascii", "aead-method": "chacha20-poly1305",
 		"custom-tables": []any{"xpxvvpvv", "vxpvxvvp"}, "enable-pure-downlink": false, "multiplex": "on",
 		"httpmask": map[string]any{"mode": "ws", "tls": true, "host": "front.example:443", "path-root": "legacy"},
 		"udp":      true, "mptcp": true, "dialer-proxy": "base", "additional-field": "keep",
 	}
 	if !reflect.DeepEqual(exported, want) {
 		t.Fatalf("unexpected Sudoku export:\n%s", data)
+	}
+}
+
+func TestSudokuPaddingYAMLRoundTrip(t *testing.T) {
+	const baseYAML = "name: sudoku\ntype: sudoku\nserver: example.org\nport: 443\nkey: example-key\n"
+	for _, test := range []struct {
+		name, padding string
+		min, max      int
+		rate          float64
+	}{
+		{"legacy defaults", "", 10, 30, 0.30},
+		{"legacy range", "padding-min: 5\npadding-max: 25\n", 5, 25, 0.25},
+		{"legacy maximum only", "padding-max: 0\n", 0, 0, 0},
+		{"legacy minimum only", "padding-min: 40\n", 40, 40, 0.40},
+		{"new format only", "padding-rate: 0.125\n", 0, 13, 0.125},
+		{"zero overrides legacy range", "padding-min: 5\npadding-max: 25\npadding-rate: 0\n", 5, 25, 0},
+		{"full rate", "padding-rate: 1\n", 0, 100, 1},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var imported Proxy
+			if err := yaml.Unmarshal([]byte(baseYAML+test.padding), &imported); err != nil {
+				t.Fatal(err)
+			}
+			link, err := EncodeProxyLink(imported)
+			if err != nil {
+				t.Fatal(err)
+			}
+			rebuilt, err := LinkToProxy(Urls{Url: link}, OutputConfig{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			data, err := yaml.Marshal(rebuilt)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := yaml.Unmarshal(data, &rebuilt); err != nil {
+				t.Fatal(err)
+			}
+			padding := rebuilt.SudokuOptions
+			if padding.PaddingRate == nil || *padding.PaddingRate != test.rate ||
+				padding.PaddingMin == nil || *padding.PaddingMin != test.min ||
+				padding.PaddingMax == nil || *padding.PaddingMax != test.max {
+				t.Fatalf("unexpected exported padding:\n%s", data)
+			}
+			if GenerateProxyContentHash(imported) != GenerateProxyContentHash(rebuilt) {
+				t.Fatal("Sudoku content hash changed during padding round trip")
+			}
+		})
+	}
+}
+
+func TestSudokuPaddingEditAndRetainedYAML(t *testing.T) {
+	const payload = `{"h":"example.org","p":443,"k":"example-key"}`
+	link := sudokuURLPrefix + base64.RawURLEncoding.EncodeToString([]byte(payload))
+	output, err := LinkToProxy(Urls{Url: link}, OutputConfig{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rate := output.SudokuOptions.PaddingRate; rate == nil || *rate != 0.15 {
+		t.Fatalf("official short link did not retain the legacy maximum: %v", rate)
+	}
+
+	const extra = "padding-rate: 0.125\n"
+	fromExtra, err := LinkToProxy(Urls{Url: link, ClashExtra: extra}, OutputConfig{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rate := fromExtra.SudokuOptions.PaddingRate; rate == nil || *rate != 0.125 {
+		t.Fatalf("retained padding-rate was not restored: %v", rate)
+	}
+
+	for _, edit := range []struct {
+		fields string
+		rate   float64
+	}{
+		{`{"PaddingRate":"0.375"}`, 0.375},
+		{`{"PaddingRate":0}`, 0},
+		{`{"PaddingRate":""}`, 0.125},
+	} {
+		link, err = UpdateNodeLinkFields(link, edit.fields)
+		if err != nil {
+			t.Fatal(err)
+		}
+		parsed, err := ParseNodeLink(link)
+		if err != nil {
+			t.Fatal(err)
+		}
+		edited, err := LinkToProxy(Urls{Url: link, ClashExtra: extra}, OutputConfig{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		rate := edited.SudokuOptions.PaddingRate
+		if rate == nil || *rate != edit.rate {
+			t.Fatalf("edit %s: unexpected padding rate %v", edit.fields, rate)
+		}
+		if edit.fields != `{"PaddingRate":""}` && parsed.Fields["PaddingRate"] != edit.rate {
+			t.Fatalf("edit %s: unexpected raw field %v", edit.fields, parsed.Fields["PaddingRate"])
+		}
+	}
+	for _, fields := range []string{`{"PaddingRate":-0.1}`, `{"PaddingRate":1.1}`, `{"PaddingRate":"NaN"}`} {
+		if _, err := UpdateNodeLinkFields(link, fields); err == nil {
+			t.Fatalf("accepted invalid padding edit %s", fields)
+		}
 	}
 }
 
