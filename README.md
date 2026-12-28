@@ -181,7 +181,7 @@ docker compose up -d
 ## 📡 多协议支持
 
 SublinkPro 支持导入和管理 Shadowsocks（SS）、ShadowsocksR（SSR）、VMess、VLESS、Trojan、
-Hysteria 1、Hysteria 2、TUIC、AnyTLS、SOCKS5、HTTP、HTTPS、Mieru、Snell、OpenVPN、Sudoku、WireGuard 和 MASQUE 节点。
+Hysteria 1、Hysteria 2、TUIC、AnyTLS、SOCKS5、HTTP、HTTPS、Mieru、Snell、OpenVPN、Sudoku、WireGuard、MASQUE 和 NaiveProxy 节点。
 
 客户端兼容性与导入导出细节见[订阅输出格式与协议兼容说明](docs/user/features/subscription-share.zh-CN.md#订阅输出格式)。
 

@@ -184,7 +184,7 @@ If your earlier instance used SQLite and you now want to migrate to MySQL or Pos
 ## 📡 Multi Protocol Support
 
 SublinkPro can import and manage Shadowsocks (SS), ShadowsocksR (SSR), VMess, VLESS, Trojan,
-Hysteria 1, Hysteria 2, TUIC, AnyTLS, SOCKS5, HTTP, HTTPS, Mieru, Snell, OpenVPN, Sudoku, WireGuard, and MASQUE nodes.
+Hysteria 1, Hysteria 2, TUIC, AnyTLS, SOCKS5, HTTP, HTTPS, Mieru, Snell, OpenVPN, Sudoku, WireGuard, MASQUE, and NaiveProxy nodes.
 
 See [subscription formats and protocol compatibility](docs/user/features/subscription-share.md#subscription-output-formats).
 

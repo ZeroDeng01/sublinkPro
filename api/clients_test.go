@@ -459,7 +459,7 @@ func TestRenderPreparedV2rayUsesDuplicateIndexVariable(t *testing.T) {
 	}
 }
 
-func TestShouldSkipV2rayLinkUsesProtocolClientSupport(t *testing.T) {
+func TestFormatV2rayLinkUsesProtocolClientSupport(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		link string
@@ -472,8 +472,8 @@ func TestShouldSkipV2rayLinkUsesProtocolClientSupport(t *testing.T) {
 		{name: "unknown raw preserved", link: "unknown-protocol://example.com/raw#unknown", skip: false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := shouldSkipV2rayLink(tc.link); got != tc.skip {
-				t.Fatalf("shouldSkipV2rayLink() = %v, want %v", got, tc.skip)
+			if link, ok := protocol.FormatLinkForClient(tc.link, protocol.ClientV2ray); ok == tc.skip || ok && link != tc.link {
+				t.Fatalf("format v2ray link = %q, supported = %t, want skip = %t", link, ok, tc.skip)
 			}
 			if got := !protocol.SupportsClientForLink(tc.link, protocol.ClientV2ray); got != tc.skip {
 				t.Fatalf("protocol support decision = %v, want %v", got, tc.skip)
@@ -1070,6 +1070,8 @@ func TestGetClientInvalidShareReturnsSyntheticV2rayNode(t *testing.T) {
 
 func TestGetClientURIRendersNativeLinks(t *testing.T) {
 	setupClientsAPITestDB(t)
+	utils.SetProtocolLinkFuncs(protocol.GetProtocolLabelFromLink, protocol.RenameNodeLink)
+	t.Cleanup(func() { utils.SetProtocolLinkFuncs(nil, nil) })
 
 	sub := models.Subcription{Name: "native-uri", NodeNameRule: "renamed-$Index"}
 	if err := sub.Add(); err != nil {
@@ -1078,6 +1080,9 @@ func TestGetClientURIRendersNativeLinks(t *testing.T) {
 	const rawVLESS = "vless://1a2b3c4d-1234-1234-1234-1234567890ab@example.com:443?alpn=h2,http/1.1&futureOption=a%2Fb"
 	const rawOther = "future-proxy://secret@example.com:1234?mode=a,b#original"
 	const openVPN = "openvpn://example.com:1194?proto=udp"
+	const naiveQUIC = "naive+quic://alice:fixture@example.com:443?udp=true&udp-over-tcp=true"
+	const naiveHTTPS = "naiveproxy://bob:fixture@example.com?sni=proxy.example.com"
+	const naiveHTTP = "naive+http://example.com:80"
 	sudokuLink := protocol.EncodeSudokuURL(protocol.Sudoku{Server: "example.com", Port: 443, Key: "test-key", Name: "sudoku"})
 	sudoku, err := protocol.DecodeSudokuURL(sudokuLink)
 	if err != nil {
@@ -1088,6 +1093,9 @@ func TestGetClientURIRendersNativeLinks(t *testing.T) {
 		{Name: "snell", LinkName: "snell", Link: "snell://example.com:4443?psk=secret&version=3#snell", Protocol: "snell", Source: "manual"},
 		{Name: "openvpn", LinkName: "openvpn", Link: openVPN + "#openvpn", Protocol: "openvpn", Source: "manual"},
 		{Name: "sudoku", LinkName: "sudoku", Link: sudokuLink, Protocol: "sudoku", Source: "manual"},
+		{Name: "naive-quic", LinkName: "naive-quic", Link: naiveQUIC + "#naive-quic", Protocol: "naive", Source: "manual"},
+		{Name: "naive-https", LinkName: "naive-https", Link: naiveHTTPS + "#naive-https", Protocol: "naive", Source: "manual"},
+		{Name: "naive-http", LinkName: "naive-http", Link: naiveHTTP + "#naive-http", Protocol: "naive", Source: "manual"},
 	}
 	for i := range sub.Nodes {
 		if err := sub.Nodes[i].Add(); err != nil {
@@ -1109,6 +1117,9 @@ func TestGetClientURIRendersNativeLinks(t *testing.T) {
 		"snell://example.com:4443?psk=secret&version=3#renamed-2",
 		openVPN + "#renamed-3",
 		protocol.EncodeSudokuURL(sudoku),
+		naiveQUIC + "#renamed-5",
+		naiveHTTPS + "#renamed-6",
+		naiveHTTP + "#renamed-7",
 	}, "\n") + "\n"
 	for _, client := range []string{"uri", "v2ray-uri", "v2rayuri"} {
 		t.Run(client, func(t *testing.T) {
@@ -1137,13 +1148,51 @@ func TestGetClientURIRendersNativeLinks(t *testing.T) {
 		t.Fatalf("V2Ray: unexpected response %d, body %q", v2ray.Code, v2ray.Body.String())
 	}
 	v2rayLinks := utils.Base64Decode(v2ray.Body.String())
-	if !strings.Contains(v2rayLinks, "vless://") {
-		t.Fatalf("V2Ray: missing supported link in %q", v2rayLinks)
-	}
-	for _, scheme := range []string{"snell://", "openvpn://", "sudoku://"} {
-		if strings.Contains(v2rayLinks, scheme) {
-			t.Fatalf("V2Ray: unexpected %s link in %q", scheme, v2rayLinks)
+	for _, link := range []string{
+		"vless://",
+		"naive+quic://alice:fixture@example.com:443?security=tls&udp=true&udp-over-tcp=true#renamed-5\n",
+		"naive+https://bob:fixture@example.com:443?security=tls&sni=proxy.example.com#renamed-6\n",
+	} {
+		if !strings.Contains(v2rayLinks, link) {
+			t.Fatalf("V2Ray: missing supported link %q", link)
 		}
+	}
+	for _, scheme := range []string{"snell://", "openvpn://", "sudoku://", "naive+http://", "naiveproxy://"} {
+		if strings.Contains(v2rayLinks, scheme) {
+			t.Fatalf("V2Ray: unexpected %s link", scheme)
+		}
+	}
+}
+
+func TestGetClientExportsNaiveProxyYAML(t *testing.T) {
+	setupClientsAPITestDB(t)
+	_, node := createClientSubscriptionFixture(t, writeTestClashTemplate(t), "", "naive-sub", "naive-token", "NaiveProxy")
+	node.Protocol = "naive"
+	node.Link = "naive+quic://alice:fixture@edge.example:443?udp=true&udp-over-tcp=true&udp-over-tcp-version=2#NaiveProxy"
+	if err := node.Update(false); err != nil {
+		t.Fatal(err)
+	}
+	for _, client := range []string{"clash", "mihomo"} {
+		t.Run(client, func(t *testing.T) {
+			response := performClientRequest(t, http.MethodGet, "/c/?token=naive-token&client="+client)
+			if response.Code != http.StatusOK {
+				t.Fatalf("unexpected subscription status %d", response.Code)
+			}
+			var config struct {
+				Proxies []map[string]any
+			}
+			if err := yaml.Unmarshal(response.Body.Bytes(), &config); err != nil {
+				t.Fatal(err)
+			}
+			if len(config.Proxies) != 1 {
+				t.Fatalf("expected one proxy, got %d", len(config.Proxies))
+			}
+			proxy := config.Proxies[0]
+			if proxy["type"] != "naive" || proxy["protocol"] != "quic" || proxy["server"] != "edge.example" ||
+				proxy["udp"] != true || proxy["udp-over-tcp"] != true || proxy["udp-over-tcp-version"] != 2 {
+				t.Fatal("subscription export lost NaiveProxy settings")
+			}
+		})
 	}
 }
 

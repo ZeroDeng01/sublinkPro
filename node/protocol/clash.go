@@ -199,6 +199,7 @@ type Proxy struct {
 
 	SudokuOptions *SudokuProxyOptions `yaml:"-" json:"-"`
 	MasqueOptions *MasqueProxyOptions `yaml:"-" json:"-"`
+	NaiveOptions  *naiveProxyOptions  `yaml:"-" json:"-"`
 
 	// OpenVPN 特有字段
 	Proto                string            `yaml:"proto,omitempty"`                 // OpenVPN 传输协议 (tcp/udp)

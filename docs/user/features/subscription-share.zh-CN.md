@@ -76,7 +76,7 @@
 | `v2ray` | Base64 编码的节点链接列表，导出时跳过 Mieru、Snell、OpenVPN、Sudoku 和 MASQUE |
 | `uri` | UTF-8 纯文本节点链接列表，每行一个链接，包含 SublinkPro 自有格式的链接 |
 
-协议兼容说明见 [Hysteria 2](#hysteria-2-链接兼容说明)、[VLESS 和 Trojan REALITY](#vless-reality-兼容说明)、[Mieru](#mieru-输出说明)、[Sudoku](#sudoku-支持)、[MASQUE](#masque-支持)、[Snell](#snell-输出说明)和 [OpenVPN](#openvpn-输出说明)。
+协议兼容说明见 [Hysteria 2](#hysteria-2-链接兼容说明)、[VLESS 和 Trojan REALITY](#vless-reality-兼容说明)、[Mieru](#mieru-输出说明)、[Sudoku](#sudoku-支持)、[MASQUE](#masque-支持)、[NaiveProxy](#naiveproxy-支持)、[Snell](#snell-输出说明)和 [OpenVPN](#openvpn-输出说明)。
 
 - 在分享详情或批量导出中选择 **URI**。`/c/?token=<shareToken>&client=uri` 应用订阅的筛选、排序和重命名规则，返回所选节点保存的链接。节点过滤脚本和输出脚本收到的客户端类型为 `uri`。包含项目专用链接格式在内的各类链接，由导入客户端决定是否支持。
 - 在 **用户中心 -> Sub-Store** 启用 sidecar 并选择目标后，分享链接还可以请求已选中的扩展目标：`loon`、`egern`、`stash`、`surfboard`、`shadowrocket`、`quanx`、`sing-box`、`json`。
@@ -177,6 +177,13 @@ Hysteria 2 支持 `hy2://` 和 `hysteria2://` 链接。使用 userpass 认证时
 - `h2` 和 `h3` 至少需要一个本地隧道地址，可按配置转发 UDP。`h3-l4proxy` 仅转发 TCP，可省略本地隧道地址。默认传输为 `h3`。MASQUE 使用节点自身的 UDP 和服务端公钥校验设置。`gvisor` IP 栈需要包含 `with_gvisor` 的 Mihomo 构建。[Mihomo MASQUE 配置](https://wiki.metacubex.one/config/proxies/masque/)
 - `client=clash` 和 `client=mihomo` 输出 YAML，保留密钥、隧道配置、DNS、IP 栈、拥塞设置和适用的 `dialer-proxy`。`client=uri` 输出节点链接及其 SublinkPro 扩展字段。内置 v2ray 和 Surge 输出会跳过 MASQUE。节点链接与 YAML 都包含客户端私钥，应按凭据保管。
 - 使用已注册设备的凭据。常见链接将私钥放在 userinfo 或 `privateKey` 参数，服务端公钥放在 `publickey` 或 `publicKey`，隧道地址放在 `address` 或 `ip`、`ipv6`。已知的消费版 WARP 端点可以省略服务端公钥。自定义端点需要提供实际的服务端公钥，可用 Mihomo YAML 配置高级选项。内置连接默认校验服务端公钥。
+
+## NaiveProxy 支持
+
+- 可粘贴 `naive+https://user:pass@proxy.example.com#Naive` 或 `naive+quic://` 链接，也可导入含 `type: naive` 的 Clash/mihomo YAML。机场协议筛选值为 `naive`。HTTPS 和 QUIC 链接默认使用 443 端口。 [社区分享链接格式](https://github.com/klzgrad/naiveproxy/issues/86)
+- Clash/mihomo 导出为 `type: naive`，保留凭据、传输协议、SNI、PEM 信任根、ECH、CONNECT 请求头、超时及通用连接选项。UDP 转发需同时开启 `udp` 和 `udp-over-tcp`，并要求服务端支持 UoT。节点测速和 SOCKS5 转发使用内置 Mihomo v1.19.36。导出的 YAML 需要启用 Naive 支持的 Mihomo v1.19.36 或更新版本。 [Mihomo Naive 配置](https://wiki.metacubex.one/config/proxies/naive/) · [Mihomo v1.19.36 发布说明](https://github.com/MetaCubeX/mihomo/releases/tag/v1.19.36)
+- `client=v2ray` 在 Base64 订阅中输出 HTTPS 和 QUIC 的 NaiveProxy 链接，供使用支持 Naive 的 sing-box 内核的 v2rayN 导入。输出会补上 `security=tls`，并保留 `sni`、`insecure-concurrency` 等客户端可读取的字段。明文 HTTP、自定义 CA、启用 ECH 或带额外 CONNECT 请求头的节点会跳过。导出这类节点或传递 Mihomo 高级选项时，请使用 Clash/mihomo YAML。 [v2rayN Naive 链接解析](https://github.com/2dust/v2rayN/blob/master/v2rayN/ServiceLib/Handler/Fmt/NaiveFmt.cs) · [v2rayN 内核要求](https://github.com/2dust/v2rayN/pull/8819)
+- URI 输出包含 NaiveProxy 链接。SublinkPro 接受 `naive://` 和 `naiveproxy://` 作为 HTTPS 别名，并用 `naive+http://` 表示显式配置的明文 HTTP 传输（默认端口 80）。Mihomo 选项通过链接查询参数保存，其中 `sni`、`ca`、`udp-over-tcp`、`dialer-proxy` 等沿用 YAML 字段名，ECH 使用 `ech`、`ech-config` 和 `ech-query-server-name`。Surge 输出会跳过 NaiveProxy。
 
 ## Snell 输出说明
 

@@ -156,6 +156,7 @@ Demo mode restricts node mutations, IP detail lookups, and clearing the IP cache
 - Mieru accepts standard `mieru://` and simple `mierus://` share links. One share link adds one node. Clash/mihomo subscription export skips nodes whose bindings cannot be expressed as one server, one transport and one port or contiguous port range. Clash/mihomo YAML imports generate simple links.
 - Sudoku v1 accepts official `sudoku://` short links and Clash/mihomo YAML `type: sudoku` entries. The protocol filter value is `sudoku`. `/c?client=clash` and `/c?client=mihomo` export `padding-rate` for Mihomo v1.19.36 and the legacy `padding-min` and `padding-max` for earlier cores. An explicit rate, including zero, takes precedence on v1.19.36. The native v2ray and Surge outputs skip these nodes.
 - MASQUE accepts compatible `masque://` links and Mihomo YAML `type: masque` entries. The protocol filter value is `masque`. Use `client=clash` or `client=mihomo` for YAML and `client=uri` for node links. These outputs carry the client private key. The native v2ray and Surge outputs skip MASQUE.
+- NaiveProxy accepts `naive+https://` and `naive+quic://` links and Mihomo YAML `type: naive` entries. The protocol filter value is `naive`.
 
 ### Update Node
 **POST** `/nodes/update` — **form**
@@ -200,7 +201,7 @@ The dialer mode may be `shared` for checks and the subscription default, `test_o
 - **GET** `/nodes/ip-info` (query: `?ip=1.2.3.4`)
 - **GET** `/nodes/ip-cache/stats`
 - **DELETE** `/nodes/ip-cache`
-- **GET** `/nodes/protocol-ui-meta`
+- **GET** `/nodes/protocol-ui-meta` returns registered protocol metadata with `name`, `label`, `color`, `icon`, `fields`, and `aliases` when the protocol defines additional link prefixes.
 - **GET** `/nodes/parse-link` (query: `?link=vless://...`)
 - **GET** `/nodes/raw-info` (query: `?id=123`)
 - **POST** `/nodes/update-raw` — **JSON** `{"nodeId":123, "fields":{...}}` (demo-restricted)
@@ -345,6 +346,7 @@ All management endpoints under this base path are demo-restricted, including tok
 ### Consume Subscription (the actual output a client fetches)
 **GET** `/c/` (query: `?token=<shareToken>&client=<idx>`)
 - Use `--raw` to read the subscription body directly.
+- `client=v2ray` includes compatible HTTPS and QUIC NaiveProxy links with `security=tls` for v2rayN and a Naive-capable sing-box core. Plain HTTP, custom CA, enabled ECH, and extra CONNECT headers use `client=clash` or `client=mihomo` with Mihomo v1.19.36 or later. Surge skips NaiveProxy.
 - `client=uri` returns the built-in `text/plain; charset=utf-8` output, one stored node URI per line, with subscription filtering, ordering and renaming applied. Existing `v2ray-uri` and `v2rayuri` aliases also select this format. Import compatibility depends on the client's support for the individual URI schemes.
 - `client=clash` and `client=mihomo` preserve configured VLESS XHTTP padding, uplink, session, sequence, connection reuse, and download settings in `xhttp-opts`.
 - `client=surge` includes VLESS (Surge iOS 6.0.0+ / Mac 6.12.0+): TCP/RAW, WS/HTTPUpgrade, TLS/REALITY, Vision, gRPC and XHTTP. Unsupported combinations, ECH and XHTTP `downloadSettings` are skipped. See [subscription compatibility](https://github.com/ZeroDeng01/sublinkPro/blob/main/docs/user/features/subscription-share.md#vless-in-surge).

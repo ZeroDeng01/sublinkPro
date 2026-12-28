@@ -44,6 +44,8 @@ type ProtocolMeta struct {
 	Color string `json:"color"`
 	// Icon 是协议对应的简短图标文本。
 	Icon string `json:"icon"`
+	// Aliases 是注册表识别的链接前缀。
+	Aliases []string `json:"aliases,omitempty"`
 	// Fields 是该协议可编辑字段列表；若协议未显式声明，可能来自原型结构体反射推断。
 	Fields []FieldMeta `json:"fields"`
 }
@@ -455,11 +457,12 @@ func rebuildProtocolMetaCacheLocked() {
 			}
 		}
 		metas = append(metas, ProtocolMeta{
-			Name:   protocol.Name(),
-			Label:  protocol.Label(),
-			Color:  protocol.Color(),
-			Icon:   protocol.Icon(),
-			Fields: fields,
+			Name:    protocol.Name(),
+			Label:   protocol.Label(),
+			Color:   protocol.Color(),
+			Icon:    protocol.Icon(),
+			Aliases: protocol.Aliases(),
+			Fields:  fields,
 		})
 	}
 
@@ -578,8 +581,15 @@ func ProtocolSupportsClient(protocolName, client string) bool {
 // SupportsClientForLink reports whether a link should be emitted for a client.
 // Unknown links are treated as supported to preserve raw-link subscription behavior.
 func SupportsClientForLink(link, client string) bool {
+	_, ok := FormatLinkForClient(link, client)
+	return ok
+}
+
+// FormatLinkForClient applies a registered protocol's link format and compatibility
+// rules. Protocols without a formatter keep their original links when supported.
+func FormatLinkForClient(link, client string) (string, bool) {
 	if strings.TrimSpace(link) == "" {
-		return false
+		return "", false
 	}
 
 	protocol := detectProtocol(link)
@@ -587,9 +597,17 @@ func SupportsClientForLink(link, client string) bool {
 		protocol = detectProtocolByClientSupportAlias(link)
 	}
 	if protocol == nil {
-		return true
+		return link, true
 	}
-	return protocol.SupportsClient(client)
+	if !protocol.SupportsClient(client) {
+		return "", false
+	}
+	if formatter, ok := protocol.(interface {
+		formatLinkForClient(link, client string) (string, bool)
+	}); ok {
+		return formatter.formatLinkForClient(link, normalizeClientName(client))
+	}
+	return link, true
 }
 
 // InitProtocolMeta 在缓存脏标记存在时重建协议元数据缓存。
@@ -601,7 +619,7 @@ func InitProtocolMeta() {
 }
 
 // GetAllProtocolMeta 返回当前已注册协议的元数据列表。
-// 返回切片是新的外层切片，内容按协议名称排序；调用方应将其中字段切片视为只读数据。
+// 返回切片是新的外层切片，内容按协议名称排序。调用方应将嵌套切片视为只读数据。
 func GetAllProtocolMeta() []ProtocolMeta {
 	InitProtocolMeta()
 

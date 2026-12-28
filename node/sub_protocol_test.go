@@ -32,6 +32,39 @@ func TestSudokuSubscriptionImport(t *testing.T) {
 	}
 }
 
+func TestNaiveSubscriptionImport(t *testing.T) {
+	const link = "naive+quic://alice:fixture@edge.example?udp=true&udp-over-tcp=true#Naive"
+	const clash = `proxies:
+  - name: Naive
+    type: naive
+    server: edge.example
+    port: 443
+    username: alice
+    password: fixture
+    protocol: quic
+    udp: true
+    udp-over-tcp: true
+`
+	for format, data := range map[string]string{
+		"plain": link, "base64": base64.StdEncoding.EncodeToString([]byte(link)), "yaml": clash,
+	} {
+		t.Run(format, func(t *testing.T) {
+			config, _, providerErr := parseClashConfigData(t.Context(), nil, "", []byte(data), "", models.AirportRequestHeaders{})
+			if providerErr != nil || config.incompleteLinks || len(config.Proxies) != 1 {
+				t.Fatalf("parsed %d nodes, incomplete = %t, provider error: %v", len(config.Proxies), config.incompleteLinks, providerErr)
+			}
+			stored := GenerateProxyLink(config.Proxies[0])
+			identity, err := protocol.ExtractLinkIdentity(stored)
+			if err != nil || identity.Protocol != "naive" || identity.Name != "Naive" || identity.Address != "edge.example:443" {
+				t.Fatalf("unexpected imported identity: %+v, %v", identity, err)
+			}
+			if !strings.HasPrefix(stored, "naive+quic://") || !strings.Contains(stored, "udp-over-tcp=true") {
+				t.Fatal("import did not retain NaiveProxy transport settings")
+			}
+		})
+	}
+}
+
 // TestHTTPSProtocolDetection 测试 HTTP 和 HTTPS 协议识别
 // 验证修复 GitHub Issue #232：https 白名单无法正确过滤节点
 func TestHTTPSProtocolDetection(t *testing.T) {

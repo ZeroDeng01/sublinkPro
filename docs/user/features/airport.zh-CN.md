@@ -74,6 +74,10 @@ YAML 排版、注释或节点顺序变化时，匹配到的节点会保留 ID、
 
 机场订阅支持 Clash/mihomo YAML 中的 `type: sudoku` 节点，以及明文或 Base64 节点列表中的官方 `sudoku://` 短链。可在机场协议筛选中选择 `Sudoku`，只导入该协议的节点。参见 [Sudoku 支持](subscription-share.zh-CN.md#sudoku-支持)。
 
+### NaiveProxy 兼容说明
+
+机场订阅支持 Clash/mihomo YAML 中的 `type: naive` 节点，以及明文或 Base64 节点列表中的 `naive+https://` 或 `naive+quic://` 分享链接。可在机场协议筛选中选择 **NaiveProxy**。 [NaiveProxy 支持](subscription-share.zh-CN.md#naiveproxy-支持)
+
 ### OpenVPN 兼容说明
 
 - 机场订阅导入支持 Clash/mihomo YAML 中的 `type: openvpn` 节点，并保留 Mihomo OpenVPN 字段，包括传输、加密与认证、证书和私钥块、TLS 静态密钥、账号凭据、保活、IP 栈、DNS 及通用连接层选项。

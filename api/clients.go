@@ -518,8 +518,12 @@ func renderPreparedLinkSubscription(c *gin.Context, prepared preparedClientRespo
 			if prefix == nil || prefix[1] == len(link) {
 				return
 			}
-		} else if link == "" || shouldSkipV2rayLink(link) {
-			return
+		} else {
+			var ok bool
+			link, ok = protocol.FormatLinkForClient(link, prepared.ClientType)
+			if !ok {
+				return
+			}
 		}
 		links.WriteString(link)
 		links.WriteByte('\n')
@@ -608,10 +612,6 @@ func renameSubscriptionURI(link, name string) string {
 		base, _, _ := strings.Cut(link, "#")
 		return base + "#" + (&url.URL{Fragment: name}).EscapedFragment()
 	}
-}
-
-func shouldSkipV2rayLink(link string) bool {
-	return !protocol.SupportsClientForLink(link, protocol.ClientV2ray)
 }
 
 func GetClash(c *gin.Context) {
