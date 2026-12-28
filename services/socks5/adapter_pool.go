@@ -1,8 +1,6 @@
 package socks5
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"net"
 	"strings"
@@ -52,12 +50,7 @@ func newAdapterPool(factory adapterFactory) *adapterPool {
 }
 
 func adapterKey(node models.Node) string {
-	hash := node.LinkHash
-	if hash == "" {
-		sum := sha256.Sum256([]byte(node.Link))
-		hash = hex.EncodeToString(sum[:])
-	}
-	return fmt.Sprintf("%d:%s", node.ID, hash)
+	return fmt.Sprintf("%d:%s", node.ID, rawLinkHash(node))
 }
 
 func adapterNodePrefix(node models.Node) string {

@@ -37,7 +37,7 @@ func TestStickySessionRefreshAtCapacityDoesNotEvictAnotherLease(t *testing.T) {
 	table.now = func() time.Time { return now }
 	node := models.Node{ID: 1, Link: "a"}
 	for index := 0; index < maxStickySessionLeases; index++ {
-		table.leases[fmt.Sprintf("client_ip:%d", index)] = stickySessionLease{nodeKey: adapterKey(node), expiresAt: now.Add(time.Hour)}
+		table.leases[fmt.Sprintf("client_ip:%d", index)] = stickySessionLease{nodeKey: stateKey(node), expiresAt: now.Add(time.Hour)}
 	}
 	table.bind("client_ip:0", node, 2*time.Hour)
 	if len(table.leases) != maxStickySessionLeases {

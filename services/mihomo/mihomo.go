@@ -2,6 +2,7 @@ package mihomo
 
 import (
 	"context"
+	"crypto/sha256"
 	"crypto/tls"
 	"encoding/json"
 	"errors"
@@ -90,58 +91,26 @@ type CheckDialer struct {
 }
 
 func GetMihomoAdapterForCheck(nodeLink string, dialer CheckDialer) (constant.Proxy, error) {
-	// 1. Parse node link to Proxy struct
-	// We use a default OutputConfig as we only need the proxy connection info
-	outputConfig := protocol.OutputConfig{
-		Udp:  true,
-		Cert: true, // Skip cert verify by default for better compatibility? Or false?
-	}
-
-	// Parse the link to get basic info
-	// We need to construct a Urls struct
-	_, err := url.Parse(nodeLink)
+	proxy, err := nodeLinkProxy(nodeLink, dialer.OmitEmbedded)
 	if err != nil {
-		return nil, fmt.Errorf("parse link error: %v", err)
+		return nil, err
 	}
-
-	// We need to handle the case where ParseNodeLink might be better, but LinkToProxy expects Urls struct
-	// LinkToProxy handles various protocols
-	proxyStruct, err := protocol.LinkToProxy(protocol.Urls{Url: nodeLink, OmitDialerProxy: dialer.OmitEmbedded}, outputConfig)
+	proxyMap, err := adapterProxyOptions(proxy)
 	if err != nil {
-		return nil, fmt.Errorf("convert link to proxy error: %v", err)
+		return nil, err
 	}
 
-	// 2. Convert Proxy struct to map[string]interface{} via YAML
-	// This is because adapter.ParseProxy expects a map
-	yamlBytes, err := yaml.Marshal(proxyStruct)
-	if err != nil {
-		return nil, fmt.Errorf("marshal proxy error: %v", err)
-	}
-
-	var proxyMap map[string]any
-	err = yaml.Unmarshal(yamlBytes, &proxyMap)
-	if err != nil {
-		return nil, fmt.Errorf("unmarshal proxy map error: %v", err)
-	}
-
-	// 3. Build proxy map with dialer support if provided
 	var proxyAdapter constant.Proxy
 	if dialer.Name != "" && dialer.Link != "" {
 		// Parse dialer node to build proxy map
-		dialerProxyStruct, err := protocol.LinkToProxy(protocol.Urls{Url: dialer.Link}, outputConfig)
+		dialerProxyStruct, err := protocol.LinkToProxy(protocol.Urls{Url: dialer.Link}, proxyLinkOutputConfig())
 		if err != nil {
 			return nil, fmt.Errorf("parse dialer link error: %v", err)
 		}
 
-		dialerYamlBytes, err := yaml.Marshal(dialerProxyStruct)
+		dialerProxyMap, err := adapterProxyOptions(dialerProxyStruct)
 		if err != nil {
-			return nil, fmt.Errorf("marshal dialer proxy error: %v", err)
-		}
-
-		var dialerProxyMap map[string]any
-		err = yaml.Unmarshal(dialerYamlBytes, &dialerProxyMap)
-		if err != nil {
-			return nil, fmt.Errorf("unmarshal dialer proxy map error: %v", err)
+			return nil, fmt.Errorf("prepare dialer proxy: %w", err)
 		}
 
 		// Ensure dialer has a name for proxydialer.NewByName lookup
@@ -171,13 +140,54 @@ func GetMihomoAdapterForCheck(nodeLink string, dialer CheckDialer) (constant.Pro
 		}
 		proxyAdapter = &dialerProxy{Proxy: proxyAdapter, dialer: dialerAdapter}
 	} else {
-		// 4. Create Mihomo Proxy Adapter (without dialer)
 		proxyAdapter, err = adapter.ParseProxy(proxyMap)
 		if err != nil {
 			return nil, fmt.Errorf("create mihomo adapter error: %v", err)
 		}
 	}
 	return proxyAdapter, nil
+}
+
+func proxyLinkOutputConfig() protocol.OutputConfig {
+	return protocol.OutputConfig{Udp: true, Cert: true}
+}
+
+func nodeLinkProxy(link string, omitDialer bool) (protocol.Proxy, error) {
+	if _, err := url.Parse(link); err != nil {
+		return protocol.Proxy{}, fmt.Errorf("parse link error: %v", err)
+	}
+	proxy, err := protocol.LinkToProxy(protocol.Urls{Url: link, OmitDialerProxy: omitDialer}, proxyLinkOutputConfig())
+	if err != nil {
+		return protocol.Proxy{}, fmt.Errorf("convert link to proxy error: %v", err)
+	}
+	return proxy, nil
+}
+
+func adapterProxyOptions(proxy protocol.Proxy) (map[string]any, error) {
+	encoded, err := yaml.Marshal(proxy)
+	if err != nil {
+		return nil, fmt.Errorf("marshal proxy error: %v", err)
+	}
+	var options map[string]any
+	if err := yaml.Unmarshal(encoded, &options); err != nil {
+		return nil, fmt.Errorf("unmarshal proxy map error: %v", err)
+	}
+	return options, nil
+}
+
+// OutboundConfigDigest hashes the same serialized options used to build the
+// adapter, with the display name cleared and ordered lists preserved.
+func OutboundConfigDigest(link string) ([sha256.Size]byte, error) {
+	proxy, err := nodeLinkProxy(link, false)
+	if err != nil {
+		return [sha256.Size]byte{}, err
+	}
+	proxy.Name = ""
+	encoded, err := yaml.Marshal(proxy)
+	if err != nil {
+		return [sha256.Size]byte{}, err
+	}
+	return sha256.Sum256(encoded), nil
 }
 
 // MihomoDelayWithAdapter 使用 Mihomo 内置 URLTest 进行延迟测试
