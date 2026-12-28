@@ -76,11 +76,12 @@ SublinkPro质量检测情况：**原生住宅 IP**，欺诈评分为 **10（极�
 
 | 功能 | 说明 | 详情 |
 |:---|:---|:---:|
+| 📡 **代理节点协议** | 导入和管理多种代理节点，并按客户端格式生成订阅 | [📖](#-多协议支持) |
 | 🧭 **检测中心** | 管理检测方案与自动任务，支持指定节点范围、定时检测及机场更新后检测 | [📖](docs/user/features/unlock-check.zh-CN.md#检测中心) |
 | 🏷️ **智能标签系统** | 自动规则打标签、零代码筛选、支持 IP 质量条件 | [📖](docs/user/features/tags.zh-CN.md) |
 | ⚡ **专业测速系统** | 双阶段测试、智能延迟测量、支持 IP 质量检测与解锁检测 | [📖](docs/user/features/speedtest.zh-CN.md) |
 | 🔗 **链式代理** | Dialer-Proxy 原生支持、可视化配置、支持按 IP 质量选节点 | [📖](docs/user/features/chain-proxy.zh-CN.md) |
-| 🤖 **AI 模板编辑** | 用自然语言生成操作式预览，审阅只读对比，接受到编辑器后再正常保存 | [📖](docs/user/features/template-ai.zh-CN.md) |
+| 📝 **AI 模板编辑** | 用自然语言生成操作式预览，审阅只读对比，接受到编辑器后再正常保存 | [📖](docs/user/features/template-ai.zh-CN.md) |
 | ✈️ **机场管理** | 多格式导入、定时更新、流量监控、节点测试概览、一键全量拉取 | [📖](docs/user/features/airport.zh-CN.md) |
 | 🗂️ **分组排序** | 分组内机场优先级拖拽排序，控制订阅输出中的节点顺序 | [📖](docs/user/features/subscription-share.zh-CN.md#调整分组内机场顺序) |
 | 📋 **订阅分享** | 多链接管理、过期策略、访问统计、分享链接设备限额 | [📖](docs/user/features/subscription-share.zh-CN.md) |
@@ -171,38 +172,18 @@ docker compose up -d
 
 [完整文档目录](docs/README.md)
 
-- [用户指南](docs/user/README.md) · 安装、配置和使用 SublinkPro
-- [开发指南](docs/development/README.md) · 本地开发、验证和贡献
-- [编码 Agent 指南](docs/agents/README.md) · 定位代码、项目规则和专项技能
+- **[用户指南](docs/user/README.md)** · 安装、配置和使用 SublinkPro
+- **[开发指南](docs/development/README.md)** · 本地开发、验证和贡献
+- **[编码 Agent 指南](docs/agents/README.md)** · 定位代码、项目规则和专项技能
 
 ---
 
 ## 📡 多协议支持
 
-Hysteria2 链接支持 `hy2://` 和 `hysteria2://`。使用 userpass 认证时，
-`hy2://user:pass@example.invalid:443` 与 `hy2://user%3Apass@example.invalid:443`
-都会保留完整的 `user:pass` 认证信息。认证信息中的保留字符应进行百分号编码；
-URI 各部分只解码一次，重新导出链接时也会保留其原始含义。
+SublinkPro 支持导入和管理 Shadowsocks（SS）、ShadowsocksR（SSR）、VMess、VLESS、Trojan、
+Hysteria 1、Hysteria 2、TUIC、AnyTLS、SOCKS5、HTTP、HTTPS、Mieru、Snell、OpenVPN、Sudoku、WireGuard 和 MASQUE 节点。
 
-| 客户端 | 支持协议 |
-|:---|:---|
-| **v2ray** | base64 通用格式（不输出 Clash/mihomo 专属协议，如 Mieru、Snell、OpenVPN、Sudoku） |
-| **URI** | SublinkPro 内置的纯文本格式，逐行输出保存的节点链接 |
-| **clash / mihomo** | ss, ssr, trojan, vmess, vless, hy, hy2, tuic, AnyTLS, Socks5, HTTP, HTTPS, Mieru, Snell, OpenVPN, Sudoku, [MASQUE](docs/user/features/subscription-share.zh-CN.md#masque-支持) |
-| **surge** | ss, trojan, vmess, VLESS, hy2, tuic, AnyTLS, Snell |
-
-> VLESS、Trojan REALITY 的 `spx` / `pqv` 支持分享链接、字段编辑及 Clash YAML 导入导出（对应 `spider-x` / `mldsa65-verify`）；Xray 客户端使用现有 `v2ray` 输出。实际执行需要兼容内核；Surge 会跳过无法表达的配置。参见 [REALITY 兼容说明](docs/user/features/subscription-share.zh-CN.md#vless-reality-兼容说明)。
-
-> [!NOTE]
-> Mieru 节点支持从官方标准分享链接（`mieru://`）、简单分享链接（`mierus://`）及 Clash/mihomo YAML 导入。Clash/mihomo 订阅可输出 Mieru 节点。参见 [Mieru 兼容说明](docs/user/features/subscription-share.zh-CN.md#mieru-输出说明)。
-
-> Sudoku 节点支持从官方 `sudoku://` 短链和 Clash/mihomo YAML 导入。请使用基于 Mihomo 的客户端加载导出的 Sudoku 节点。参见 [Sudoku 支持](docs/user/features/subscription-share.zh-CN.md#sudoku-支持)。
-
-> [!NOTE]
-> Snell 支持原生 Clash/mihomo 与 Surge 配置输出。SublinkPro 使用自有的可编辑链接格式 `snell://server:port?psk=xxx&version=3&obfs=http&obfs-host=xxx#name`，URI 输出会包含这种链接。v2ray 输出会跳过 Snell。
-
-> [!NOTE]
-> OpenVPN 支持导入和导出 Mihomo/Clash `proxies:` YAML 节点。SublinkPro 会将其保存为内部往返格式 `openvpn://server:port?...#name`；这不是 OpenVPN 官方分享链接规范，也不代表已支持直接导入 `.ovpn` 文件。证书与私钥会经过 URL 编码（并非加密）后保存在节点链接中，请保护数据库访问权限且不要分享该内部链接。
+客户端兼容性与导入导出细节见[订阅输出格式与协议兼容说明](docs/user/features/subscription-share.zh-CN.md#订阅输出格式)。
 
 ---
 

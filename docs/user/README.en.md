@@ -15,8 +15,10 @@
 
 ## Manage nodes and subscriptions
 
+- [Check supported proxy protocols](../../README.en.md#-multi-protocol-support) · [Subscription formats and protocol compatibility](features/subscription-share.md#subscription-output-formats)
 - [Import and refresh airport subscriptions](features/airport.md)
 - [Share subscriptions and control access](features/subscription-share.md)
+- [Order airports within a group](features/subscription-share.md#order-airports-within-a-group)
 - [Host rule providers and refresh remote files](features/rule-providers.md)
 - [Choose proxy routes and configure sticky sessions](features/proxy-gateway.md)
 - [Build a proxy chain](features/chain-proxy.md)
@@ -32,5 +34,3 @@
 - [Operate SublinkPro from Telegram](features/telegram-bot.md)
 - [Connect an AI client with MCP](features/mcp.md)
 - [Install the AI Skill for a running instance](../../skills/sublinkpro/README.en.md)
-
-- [Order airports within a group](features/subscription-share.md#order-airports-within-a-group)

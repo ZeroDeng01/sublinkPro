@@ -79,11 +79,12 @@ In this single-node test, the IP was classified as a **native residential IP** w
 
 | Feature | Description | Details |
 |:---|:---|:---:|
+| 📡 **Proxy node protocols** | Import and manage proxy nodes and export subscriptions in client-specific formats | [📖](#-multi-protocol-support) |
 | 🧭 **Detection center** | Reusable detection plans and automatic jobs with schedules, airport-update triggers and selected node scopes | [📖](docs/user/features/unlock-check.md#detection-center) |
 | 🏷️ **Smart tag system** | Automatic rule based tagging, no code filtering, IP quality conditions | [📖](docs/user/features/tags.md) |
 | ⚡ **Professional speed test system** | Two stage tests, smart latency measurement, IP quality and unlock checks | [📖](docs/user/features/speedtest.md) |
 | 🔗 **Chain proxy** | Native Dialer-Proxy support, visual configuration, IP quality based node selection | [📖](docs/user/features/chain-proxy.md) |
-| 🤖 **AI template editing** | Generate operation based previews from natural language, review read-only diffs, accept into the editor, then save normally | [📖](docs/user/features/template-ai.md) |
+| 📝 **AI template editing** | Generate operation based previews from natural language, review read-only diffs, accept into the editor, then save normally | [📖](docs/user/features/template-ai.md) |
 | ✈️ **Airport management** | Multi format import, scheduled updates, traffic monitoring, node test summaries, one click full refresh | [📖](docs/user/features/airport.md) |
 | 🗂️ **Group ordering** | Drag airport priority within a group to control node order in subscription output | [📖](docs/user/features/subscription-share.md#order-airports-within-a-group) |
 | 📋 **Subscription sharing** | Multiple links, expiration policies, access statistics, share link device limits | [📖](docs/user/features/subscription-share.md) |
@@ -174,38 +175,18 @@ If your earlier instance used SQLite and you now want to migrate to MySQL or Pos
 
 [Full documentation index](docs/README.en.md)
 
-- [User guide](docs/user/README.en.md) · Install, configure, and use SublinkPro
-- [Developer guide](docs/development/README.en.md) · Run locally, test changes, and contribute
-- [Coding agent guide](docs/agents/README.en.md) · Find implementation boundaries, rules, and skills
+- **[User guide](docs/user/README.en.md)** · Install, configure, and use SublinkPro
+- **[Developer guide](docs/development/README.en.md)** · Run locally, test changes, and contribute
+- **[Coding agent guide](docs/agents/README.en.md)** · Find implementation boundaries, rules, and skills
 
 ---
 
 ## 📡 Multi Protocol Support
 
-Hysteria2 links support both `hy2://` and `hysteria2://`. For userpass authentication,
-`hy2://user:pass@example.invalid:443` and `hy2://user%3Apass@example.invalid:443`
-both preserve the complete `user:pass` credential. Percent-encode reserved characters
-in credentials; URI components are decoded once, including when links are re-exported.
+SublinkPro can import and manage Shadowsocks (SS), ShadowsocksR (SSR), VMess, VLESS, Trojan,
+Hysteria 1, Hysteria 2, TUIC, AnyTLS, SOCKS5, HTTP, HTTPS, Mieru, Snell, OpenVPN, Sudoku, WireGuard, and MASQUE nodes.
 
-| Client | Supported protocols |
-|:---|:---|
-| **v2ray** | base64 common format, without Clash/mihomo specific protocols such as Mieru, Snell, OpenVPN, and Sudoku |
-| **URI** | Plain-text list of stored node links, one per line, built into SublinkPro |
-| **clash / mihomo** | ss, ssr, trojan, vmess, vless, hy, hy2, tuic, AnyTLS, Socks5, HTTP, HTTPS, Mieru, Snell, OpenVPN, Sudoku, [MASQUE](docs/user/features/subscription-share.md#masque-support) |
-| **surge** | ss, trojan, vmess, VLESS, hy2, tuic, AnyTLS, Snell |
-
-> VLESS and Trojan REALITY `spx` / `pqv` parameters are preserved through share links, field editing and Clash YAML import/export (`spider-x` / `mldsa65-verify`). Xray clients use the existing `v2ray` output. Execution requires a compatible core; Surge skips settings it cannot represent. See [REALITY compatibility](docs/user/features/subscription-share.md#vless-reality-compatibility).
-
-> [!NOTE]
-> Mieru nodes can be imported from official standard (`mieru://`) and simple (`mierus://`) share links or Clash/mihomo YAML. Clash/mihomo subscriptions include Mieru nodes. See [Mieru compatibility](docs/user/features/subscription-share.md#mieru-output-notes).
-
-> Sudoku nodes can be imported from official `sudoku://` short links and Clash/mihomo YAML. Use a Mihomo-based client for exported Sudoku nodes. See [Sudoku support](docs/user/features/subscription-share.md#sudoku-support).
-
-> [!NOTE]
-> Snell has native Clash/mihomo and Surge configuration output. SublinkPro uses its own editable link form for Snell, `snell://server:port?psk=xxx&version=3&obfs=http&obfs-host=xxx#name`, which appears in the URI output. The v2ray output skips Snell.
-
-> [!NOTE]
-> OpenVPN supports importing and exporting Mihomo/Clash `proxies:` YAML entries. SublinkPro stores them in an internal round-trip form, `openvpn://server:port?...#name`; this is not an official OpenVPN share-link standard and does not add direct `.ovpn` file import. Certificate and private-key material is URL-encoded, not encrypted, in the stored node link, so protect database access and do not share the internal link.
+See [subscription formats and protocol compatibility](docs/user/features/subscription-share.md#subscription-output-formats).
 
 ---
 

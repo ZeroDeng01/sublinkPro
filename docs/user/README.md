@@ -15,8 +15,10 @@
 
 ## 管理节点与订阅
 
+- [查看支持的代理协议](../../README.md#-多协议支持) · [订阅输出格式与协议兼容说明](features/subscription-share.zh-CN.md#订阅输出格式)
 - [导入和刷新机场订阅](features/airport.zh-CN.md)
 - [分享订阅和管理访问](features/subscription-share.zh-CN.md)
+- [调整分组内机场顺序](features/subscription-share.zh-CN.md#调整分组内机场顺序)
 - [托管规则集和更新远程文件](features/rule-providers.zh-CN.md)
 - [代理网关选路与粘性会话](features/proxy-gateway.zh-CN.md)
 - [配置链式代理](features/chain-proxy.zh-CN.md)
@@ -32,5 +34,3 @@
 - [在 Telegram 中操作 SublinkPro](features/telegram-bot.zh-CN.md)
 - [使用 MCP 连接 AI 客户端](features/mcp.zh-CN.md)
 - [安装 AI Skill 来操作 SublinkPro](../../skills/sublinkpro/README.md)
-
-- [分组排序](features/subscription-share.zh-CN.md#调整分组内机场顺序)

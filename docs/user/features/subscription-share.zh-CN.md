@@ -67,8 +67,18 @@
 
 ## 订阅输出格式
 
-- 原生输出包括 `clash`、`mihomo`、`surge`、`v2ray` 和 `uri`。
-- 在分享详情或批量导出中选择 **URI**。`/c/?token=<shareToken>&client=uri` 应用订阅的筛选、排序和重命名规则，以 UTF-8 纯文本逐行返回所选节点保存的链接，包括 V2Ray 输出会跳过的 Snell、OpenVPN 和 Sudoku。节点过滤脚本和输出脚本收到的客户端类型为 `uri`。包含项目专用链接格式在内的各类链接，由导入客户端决定是否支持。
+节点的订阅兼容性取决于所选输出格式、节点参数以及客户端内核和版本。
+
+| 输出格式 | SublinkPro 生成的内容 |
+| --- | --- |
+| `clash` / `mihomo` | 共用原生 YAML 渲染器，可输出[协议清单](../../../README.md#-多协议支持)中的各类节点 |
+| `surge` | 原生配置，支持 Shadowsocks、Trojan、VMess、VLESS、Hysteria 2、TUIC、AnyTLS、Snell、HTTP 和 HTTPS |
+| `v2ray` | Base64 编码的节点链接列表，导出时跳过 Mieru、Snell、OpenVPN、Sudoku 和 MASQUE |
+| `uri` | UTF-8 纯文本节点链接列表，每行一个链接，包含 SublinkPro 自有格式的链接 |
+
+协议兼容说明见 [Hysteria 2](#hysteria-2-链接兼容说明)、[VLESS 和 Trojan REALITY](#vless-reality-兼容说明)、[Mieru](#mieru-输出说明)、[Sudoku](#sudoku-支持)、[MASQUE](#masque-支持)、[Snell](#snell-输出说明)和 [OpenVPN](#openvpn-输出说明)。
+
+- 在分享详情或批量导出中选择 **URI**。`/c/?token=<shareToken>&client=uri` 应用订阅的筛选、排序和重命名规则，返回所选节点保存的链接。节点过滤脚本和输出脚本收到的客户端类型为 `uri`。包含项目专用链接格式在内的各类链接，由导入客户端决定是否支持。
 - 在 **用户中心 -> Sub-Store** 启用 sidecar 并选择目标后，分享链接还可以请求已选中的扩展目标：`loon`、`egern`、`stash`、`surfboard`、`shadowrocket`、`quanx`、`sing-box`、`json`。
 - 扩展输出使用 SublinkPro 的 mihomo/Clash YAML 作为桥接格式，并调用外部 Sub-Store sidecar。sidecar parser 只转换代理节点，不保留策略组、规则、DNS 等完整 Clash 配置段。
 - 如果请求扩展客户端时未配置 sidecar，或目标未在用户中心选中，请求会返回明确错误，不会静默回退到 V2ray。
@@ -140,10 +150,16 @@ $Name$ServiceMarks({"prefix":" · ","services":[{"provider":"youtube_premium","l
 
 标记按服务配置顺序输出，默认使用 ` · ` 连接。所有服务均未命中时，整个标记块及其前后缀省略。可在对应服务上设置 `"region":true`，将有地区的结果显示为 `GPT-US`。显示文本支持单行 Unicode 内容，ASCII 逗号、等号和控制字符会被拒绝。
 
+## Hysteria 2 链接兼容说明
+
+Hysteria 2 支持 `hy2://` 和 `hysteria2://` 链接。使用 userpass 认证时，`hy2://user:pass@example.invalid:443` 与 `hy2://user%3Apass@example.invalid:443` 都会保留完整的 `user:pass` 认证信息。
+
+认证信息中的保留字符应进行百分号编码。URI 各部分只解码一次，重新导出时也会保留链接含义。
+
 ## Mieru 输出说明
 
 - Clash/mihomo 订阅将 Mieru 节点输出为 YAML，支持 `server`、`port` 或 `port-range`、`transport`、登录凭据及可选的 `multiplexing`、`handshake-mode`、`traffic-pattern` 和 `dialer-proxy`。
-- 添加节点支持两种 [Mieru 官方格式](https://github.com/enfein/mieru/blob/v3.39.0/docs/client-install.zh_CN.md#分享客户端的设置)。`mieru://` 携带 Base64 编码的 Protobuf 客户端配置，`mierus://` 使用 `port=2090-2099&profile=default&protocol=TCP` 等参数。每条链接对应一个 SublinkPro 节点。Clash/mihomo 导出要求单服务器、单一传输协议，以及单端口或一个连续端口范围。同一协议下连续的端口绑定可合并为一个范围，无法满足这些条件的节点会跳过。编辑原始字段时会保留分享格式和其他绑定。
+- 添加节点支持包含 `type: mieru` 的 Clash/mihomo YAML 和两种 [Mieru 官方分享链接格式](https://github.com/enfein/mieru/blob/v3.39.0/docs/client-install.zh_CN.md#分享客户端的设置)。`mieru://` 携带 Base64 编码的 Protobuf 客户端配置，`mierus://` 使用 `port=2090-2099&profile=default&protocol=TCP` 等参数。每条链接对应一个 SublinkPro 节点。Clash/mihomo 导出要求单服务器、单一传输协议，以及单端口或一个连续端口范围。同一协议下连续的端口绑定可合并为一个范围，无法满足这些条件的节点会跳过。编辑原始字段时会保留分享格式和其他绑定。
 - 应用启动升级时，会将可转换的旧版 SublinkPro 链接迁移为 `mierus://`，原节点 ID 保持不变。迁移日志会标明需要修正链接的节点。
 - `/c?client=v2ray` 与 Surge 当前不支持 Mieru；SublinkPro 会跳过 Mieru 节点，不会把 `mieru://` 链接写入 v2ray base64，也不会生成 Surge 配置。
 
@@ -166,13 +182,13 @@ $Name$ServiceMarks({"prefix":" · ","services":[{"provider":"youtube_premium","l
 
 - Snell 支持 Clash/mihomo 与 Surge 输出。`/c?client=clash` 会按 mihomo YAML 字段输出 `type: snell`、`server`、`port`、`psk`，并保留可选的 `version`、`udp` 与 `obfs-opts`（`mode` / `host`）、通用连接层选项（`tfo`、`mptcp`、`interface-name`、`routing-mark`、`ip-version`）以及链式代理 `dialer-proxy`；`/c?client=surge` 会输出 `snell, server, port, psk=...`，并按需追加 `version`、`obfs`、`obfs-host`、`tfo` 与 `udp-relay`（`mptcp`、`interface-name`、`routing-mark`、`ip-version` 为 mihomo 专属，Surge 无对应字段不输出）。
 - Snell 官方没有定义通用的分享链接方案，mihomo 以 Clash YAML 字段描述 Snell。SublinkPro 内部使用 `snell://server:port?psk=...&version=...&obfs=...&obfs-host=...#name` 作为原始编辑和 Clash/mihomo、Surge 导入回写格式；`version` 默认为 mihomo 的 Snell v1，取值范围为 1/2/3。
-- `/c?client=v2ray` 当前不支持 Snell；SublinkPro 会跳过 Snell 节点，不会把 `snell://` 链接写入 v2ray base64。
+- `client=uri` 会输出这种 SublinkPro 链接。`client=v2ray` 会跳过 Snell 节点。
 
 ## OpenVPN 输出说明
 
 - `/c?client=clash` 会将 OpenVPN 节点输出为 `type: openvpn`，并保留导入的 Mihomo 字段，包括 PEM/密钥块、账号凭据、传输与加密选项、保活、IP 栈、DNS、通用连接层选项及链式代理 `dialer-proxy`。
 - SublinkPro 将 OpenVPN 节点保存为 `openvpn://server:port?...#name`，用于原始编辑与 Clash/mihomo 往返转换。URI 输出包含这种项目专用链接格式。暂不支持直接导入 `.ovpn` 文件。
-- `/c?client=v2ray` 与 Surge 会跳过 OpenVPN 节点。敏感密钥材料在内部链接中仅经过 URL 编码，并未加密。
+- `/c?client=v2ray` 与 Surge 会跳过 OpenVPN 节点。内部链接中的证书和私钥以 URL 编码的明文保存。请按凭据保管这些链接，并限制数据库访问。
 
 ## VLESS XHTTP 输出说明
 
