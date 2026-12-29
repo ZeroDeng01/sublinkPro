@@ -22,7 +22,7 @@ main `SKILL.md`.
   - `./template` — template files
   - `./logs` — runtime logs
 - **Health check:** `GET /api/v1/version` is **public** (no API key needed). Use it to confirm an instance is up.
-- **The Docker image bundles `cloudflared`** (for Cloudflare Tunnel). Non-Docker installs need it installed separately.
+- **The Docker image bundles `cloudflared`** (for Cloudflare Tunnel). Non-Docker installs need it installed separately. To select `auto` (default), `http2`, or `quic` for the connector, use the Cloudflare Tunnel tab in Application Settings.
 
 ---
 

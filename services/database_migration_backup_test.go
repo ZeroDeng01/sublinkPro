@@ -65,7 +65,7 @@ func TestDatabaseMigrationPreservesStorageBackupSettings(t *testing.T) {
 	}
 }
 
-func TestDatabaseMigrationRestoresBusinessSettingsAndKeepsDestinationBackups(t *testing.T) {
+func TestDatabaseMigrationRestoresBusinessSettingsAndKeepsDestinationSettings(t *testing.T) {
 	const sourceKey = "synthetic-source-encryption-key-123456"
 	const targetKey = "synthetic-target-encryption-key-123456"
 	oldConfig := *config.Get()
@@ -80,12 +80,13 @@ func TestDatabaseMigrationRestoresBusinessSettingsAndKeepsDestinationBackups(t *
 		}
 	}
 
-	// The source business data replaces the target; storage destinations belong to the running instance.
+	// The source business data replaces the target. Backup and connector settings belong to the running instance.
 	targetSettings := map[string]string{
 		"backup_local_retention_count":  "4",
 		"backup_webdav_retention_count": "8",
 		"backup_s3_retention_count":     "7",
 		"backup_s3_bucket":              "target-backups",
+		"cloudflared_protocol":          "http2",
 	}
 	for key, secret := range map[string]string{
 		"backup_webdav_password_encrypted":      "fixture-webdav-password",
@@ -114,6 +115,7 @@ func TestDatabaseMigrationRestoresBusinessSettingsAndKeepsDestinationBackups(t *
 		{Key: "backup_s3_bucket", Value: "source-backups"},
 		{Key: "backup_webdav_password_encrypted", Value: "source-webdav-password"},
 		{Key: "backup_s3_secret_access_key_encrypted", Value: "source-s3-secret"},
+		{Key: "cloudflared_protocol", Value: "quic"},
 	}).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +152,7 @@ func TestDatabaseMigrationRestoresBusinessSettingsAndKeepsDestinationBackups(t *
 	}
 	for key, value := range targetSettings {
 		if stored[key] != value {
-			t.Fatalf("destination backup setting %q was changed", key)
+			t.Fatalf("destination setting %q was changed", key)
 		}
 	}
 	config.ApplyRestoredEncryptionKeys(state.targetAPIEncryptionKey, stored[config.LocalAPIEncryptionKeySetting])

@@ -70,7 +70,7 @@ The **Cloudflare Tunnel** tab in Application Settings can host the local `cloudf
 - Non Docker deployments need `cloudflared` installed first, with the `cloudflared` command available in `PATH`.
 - The page never echoes the raw token. Status APIs only return a masked token.
 
-At runtime this is equivalent to `cloudflared tunnel --no-autoupdate run`. The token is passed through the `TUNNEL_TOKEN` environment variable so it does not appear in process arguments.
+The page saves the transport protocol as `auto` (default), `http2`, or `quic`. SublinkPro uses it on start, automatic startup, and retries. For example, selecting HTTP/2 runs `cloudflared tunnel --no-autoupdate --protocol http2 run`. SublinkPro passes the token through `TUNNEL_TOKEN` to keep it out of process arguments.
 
 See the full guide at [Cloudflare Tunnel remote access](features/cloudflare-tunnel.md).
 

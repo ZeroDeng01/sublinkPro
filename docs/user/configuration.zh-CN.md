@@ -70,7 +70,7 @@ SublinkPro 可以使用外部 Sub-Store 后端作为可选 sidecar，为订阅�
 - 非 Docker 部署需要先安装 `cloudflared`，并确保 `cloudflared` 命令位于 `PATH` 中。
 - 页面不会回显 token 原文，状态接口只返回遮罩后的 token。
 
-运行时等价于执行 `cloudflared tunnel --no-autoupdate run`，token 通过 `TUNNEL_TOKEN` 环境变量传递，避免出现在进程参数中。
+页面将传输协议保存为 `auto`（默认）、`http2` 或 `quic`。手动启动、自动启动和重试时都使用保存的设置。例如，选择 HTTP/2 时执行 `cloudflared tunnel --no-autoupdate --protocol http2 run`。SublinkPro 通过 `TUNNEL_TOKEN` 传递 token，避免出现在进程参数中。
 
 完整图文教程见 [Cloudflare Tunnel 远程访问](features/cloudflare-tunnel.zh-CN.md)。
 

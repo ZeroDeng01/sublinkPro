@@ -45,7 +45,7 @@ func (s *Server) registerCloudflared() {
 		})
 	addTool(s, "cloudflared_start", "Start Cloudflare Tunnel using its saved connector token.", requirement{module, "write"}, toolEffects{openWorld: true},
 		func(context.Context, requestState, noArguments) (tunnelStatus, error) {
-			if err := cloudflared.DefaultManager().Start(""); err != nil {
+			if err := cloudflared.DefaultManager().Start("", nil); err != nil {
 				return tunnelStatus{}, err
 			}
 			return currentTunnelStatus(), nil

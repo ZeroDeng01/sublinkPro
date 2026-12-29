@@ -297,8 +297,8 @@ Save after configuration. Cloudflare automatically creates the DNS record for th
 2. Open **Application Settings** from the avatar menu in the upper right.
 3. Open the **Cloudflare Tunnel** tab.
 4. Paste the token or Cloudflare install command into **Cloudflare Tunnel Token**.
-5. Click **Save Configuration**.
-6. Click **Start Cloudflared**.
+5. Choose a **Tunnel transport protocol**. **Automatic** (the default) tries QUIC first and falls back to HTTP/2 if it cannot connect. **HTTP/2 (TCP)** and **QUIC (UDP)** use the selected protocol on outbound port `7844`. [Cloudflare run parameters](https://developers.cloudflare.com/tunnel/reference/run-parameters/#protocol)
+6. Click **Start cloudflared** to save the token and protocol and start the connector. To change the protocol while the connector is running or retrying, stop it first.
 
 After successful start, the page shows:
 

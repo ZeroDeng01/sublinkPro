@@ -297,8 +297,8 @@ Service URL:     localhost:8000
 2. 进入右上角头像菜单中的 **应用设置**。
 3. 打开 **Cloudflare Tunnel** 标签页。
 4. 在 **Cloudflare Tunnel Token** 输入框中粘贴 token 或 Cloudflare 安装命令。
-5. 点击 **保存配置**。
-6. 点击 **启动 Cloudflared**。
+5. 选择 **隧道传输协议**。默认的 **自动** 优先尝试 QUIC，无法连接时回退到 HTTP/2。**HTTP/2 (TCP)** 和 **QUIC (UDP)** 分别通过所选协议连接出站端口 `7844`。[Cloudflare 运行参数](https://developers.cloudflare.com/tunnel/reference/run-parameters/#protocol)
+6. 点击 **启动 cloudflared**，保存 token 和协议并启动连接器。如果连接器正在运行或等待重试，先停止它再更改协议。
 
 启动成功后页面会显示：
 

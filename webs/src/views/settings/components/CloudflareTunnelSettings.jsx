@@ -14,6 +14,7 @@ import FormControlLabel from '@mui/material/FormControlLabel';
 import IconButton from '@mui/material/IconButton';
 import InputAdornment from '@mui/material/InputAdornment';
 import Link from '@mui/material/Link';
+import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import Switch from '@mui/material/Switch';
 import TextField from '@mui/material/TextField';
@@ -37,11 +38,12 @@ const defaultStatus = {
   running: false,
   retrying: false,
   enabled: false,
+  protocol: 'auto',
   hasToken: false,
   maskedToken: '',
   lastMessage: '',
   lastError: '',
-  commandLabel: 'cloudflared tunnel --no-autoupdate run'
+  commandLabel: 'cloudflared tunnel --no-autoupdate --protocol auto run'
 };
 
 export default function CloudflareTunnelSettings({ showMessage }) {
@@ -106,12 +108,12 @@ export default function CloudflareTunnelSettings({ showMessage }) {
     event?.preventDefault();
     setSaving(true);
     try {
-      const response = await updateCloudflaredConfig({ enabled: status.enabled, token: token.trim() });
+      const response = await updateCloudflaredConfig({ enabled: status.enabled, token: token.trim(), protocol: status.protocol });
       setStatus({ ...defaultStatus, ...(response.data || {}) });
       setToken('');
       showMessage(t('settings.cloudflareTunnel.messages.saved'));
     } catch (error) {
-      showMessage(t('settings.cloudflareTunnel.messages.saveFailed', { message: error.response?.data?.msg || error.message }), 'error');
+      showMessage(t('settings.cloudflareTunnel.messages.saveFailed', { message: error.message }), 'error');
     } finally {
       setSaving(false);
     }
@@ -122,7 +124,7 @@ export default function CloudflareTunnelSettings({ showMessage }) {
     try {
       await runAction('start', async () => {
         try {
-          return await startCloudflared({ token: token.trim() });
+          return await startCloudflared({ token: token.trim(), protocol: status.protocol });
         } catch (error) {
           // A failed start can still schedule a retry. Refresh before re-enabling the controls.
           await fetchStatus({ silent: true });
@@ -132,7 +134,7 @@ export default function CloudflareTunnelSettings({ showMessage }) {
       setToken('');
       showMessage(t('settings.cloudflareTunnel.messages.started'));
     } catch (error) {
-      showMessage(t('settings.cloudflareTunnel.messages.startFailed', { message: error.response?.data?.msg || error.message }), 'error');
+      showMessage(t('settings.cloudflareTunnel.messages.startFailed', { message: error.message }), 'error');
     }
   };
 
@@ -282,6 +284,21 @@ export default function CloudflareTunnelSettings({ showMessage }) {
               />
 
               <TextField
+                select
+                fullWidth
+                id="cloudflared-protocol"
+                label={t('settings.cloudflareTunnel.form.protocol')}
+                value={status.protocol}
+                onChange={(e) => setStatus((prev) => ({ ...prev, protocol: e.target.value }))}
+                helperText={t('settings.cloudflareTunnel.form.protocolHelper')}
+                disabled={active || saving || Boolean(action)}
+              >
+                <MenuItem value="auto">{t('settings.cloudflareTunnel.form.protocolAuto')}</MenuItem>
+                <MenuItem value="http2">HTTP/2 (TCP)</MenuItem>
+                <MenuItem value="quic">QUIC (UDP)</MenuItem>
+              </TextField>
+
+              <TextField
                 fullWidth
                 type="password"
                 label="Cloudflare Tunnel Token"
@@ -351,7 +368,7 @@ export default function CloudflareTunnelSettings({ showMessage }) {
                 type="button"
                 variant="contained"
                 onClick={handleStart}
-                disabled={!canStart || Boolean(action)}
+                disabled={!canStart || saving || Boolean(action)}
                 startIcon={<PlayArrowIcon />}
               >
                 {action === 'start' ? t('settings.cloudflareTunnel.actions.starting') : t('settings.cloudflareTunnel.actions.start')}

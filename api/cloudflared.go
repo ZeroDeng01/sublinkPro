@@ -1,7 +1,9 @@
 package api
 
 import (
+	"errors"
 	"strings"
+
 	"sublink/services/cloudflared"
 	"sublink/utils"
 
@@ -31,24 +33,20 @@ func UpdateCloudflaredConfig(c *gin.Context) {
 	}
 
 	var req struct {
-		Enabled bool   `json:"enabled"`
-		Token   string `json:"token"`
+		Enabled  bool    `json:"enabled"`
+		Token    string  `json:"token"`
+		Protocol *string `json:"protocol"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		utils.FailWithMsg(c, "参数错误: "+err.Error())
 		return
 	}
-	if strings.TrimSpace(req.Token) != "" {
-		if err := cloudflared.SaveToken(req.Token); err != nil {
-			utils.FailWithMsg(c, "保存 token 失败: "+err.Error())
-			return
-		}
-	}
-	if err := cloudflared.SaveEnabled(req.Enabled); err != nil {
-		utils.FailWithMsg(c, "保存配置失败: "+err.Error())
+	manager := cloudflared.DefaultManager()
+	if err := manager.SaveConfig(req.Enabled, req.Token, req.Protocol); err != nil {
+		failCloudflaredConfig(c, "保存配置失败: ", err)
 		return
 	}
-	utils.OkDetailed(c, "保存 Cloudflare Tunnel 配置成功", cloudflared.DefaultManager().Status())
+	utils.OkDetailed(c, "保存 Cloudflare Tunnel 配置成功", manager.Status())
 }
 
 // StartCloudflared 启动 cloudflared 子进程。
@@ -58,17 +56,27 @@ func StartCloudflared(c *gin.Context) {
 	}
 
 	var req struct {
-		Token string `json:"token"`
+		Token    string  `json:"token"`
+		Protocol *string `json:"protocol"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		utils.FailWithMsg(c, "参数错误: "+err.Error())
 		return
 	}
-	if err := cloudflared.DefaultManager().Start(req.Token); err != nil {
-		utils.FailWithMsg(c, "启动 cloudflared 失败: "+err.Error())
+	manager := cloudflared.DefaultManager()
+	if err := manager.Start(req.Token, req.Protocol); err != nil {
+		failCloudflaredConfig(c, "启动 cloudflared 失败: ", err)
 		return
 	}
-	utils.OkDetailed(c, "cloudflared 已启动", cloudflared.DefaultManager().Status())
+	utils.OkDetailed(c, "cloudflared 已启动", manager.Status())
+}
+
+func failCloudflaredConfig(c *gin.Context, prefix string, err error) {
+	if errors.Is(err, cloudflared.ErrInvalidProtocol) {
+		utils.FailWithI18n(c, err.Error(), "settings.cloudflareTunnel.messages.invalidProtocol", nil)
+		return
+	}
+	utils.FailWithMsg(c, prefix+err.Error())
 }
 
 // StopCloudflared 停止 cloudflared 子进程并关闭自动启动。

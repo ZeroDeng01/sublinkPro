@@ -884,7 +884,11 @@ All writes are demo-restricted. Demo mode also restricts reads for webhooks, bas
 
 **Cloudflared:** **GET** `/settings/cloudflared` · **POST** `/settings/cloudflared` · **POST** `/settings/cloudflared/start` · **POST** `/settings/cloudflared/stop` · **DELETE** `/settings/cloudflared/token`
 
-These endpoints require a login session. The status payload reports `running` while the connector process is active and `retrying` while an automatic retry is pending. `lastError` retains the latest redacted connector diagnostic. Stopping the connector cancels pending retries and disables automatic startup.
+These endpoints require a login session and are restricted in demo mode. The status payload includes the saved `protocol` (`auto` by default), `running` while the connector process is active, and `retrying` while an automatic retry is pending. `lastError` retains the latest redacted connector diagnostic. Stopping the connector cancels pending retries and disables automatic startup.
+
+- Save settings with `POST /settings/cloudflared`, for example `{"enabled":true,"protocol":"http2"}`. An optional `token` replaces the saved credential when supplied and nonempty.
+- Start with `POST /settings/cloudflared/start`, for example `{"protocol":"http2"}` to save and use HTTP/2 with the existing token. The request also accepts an optional `token`.
+- Both writes accept `auto`, `http2`, or `quic`. Omitting `protocol` keeps the saved selection. An invalid value returns application code `500` with `i18nKey` set to `settings.cloudflareTunnel.messages.invalidProtocol`.
 
 **Sub-Store:** **GET** `/settings/substore` · **POST** `/settings/substore` · **POST** `/settings/substore/test`
 

@@ -1656,6 +1656,9 @@
       "form": {
         "autoConnect": "随服务启动自动连接 Tunnel",
         "noAutoConnect": "不自动连接 Tunnel",
+        "protocol": "隧道传输协议",
+        "protocolAuto": "自动",
+        "protocolHelper": "自动模式优先尝试 QUIC，无法连接时回退到 HTTP/2。下次启动 cloudflared 时应用所选协议。",
         "tokenPlaceholderSaved": "留空则继续使用已保存 token",
         "tokenPlaceholderNew": "粘贴 cloudflared service install 命令中的 token",
         "tokenHelperPrefix": "保存或启动时会加密存储 token。Token 来自 Cloudflare Zero Trust 的 Tunnel 安装命令最后一段；可参考",
@@ -1673,6 +1676,7 @@
       },
       "messages": {
         "loadFailed": "获取 Cloudflare Tunnel 状态失败: {{message}}",
+        "invalidProtocol": "请选择自动、HTTP/2 或 QUIC 作为隧道传输协议。",
         "saved": "Cloudflare Tunnel 配置已保存",
         "saveFailed": "保存失败: {{message}}",
         "started": "cloudflared 已启动",
