@@ -6,6 +6,8 @@
 
 This document explains how to install, update, and uninstall SublinkPro.
 
+After deploying and signing in, follow the illustrated steps to import nodes, set up checks, and publish your first subscription. [Quick start guide](quick-start.md)
+
 ## Choose a version
 
 | Channel | When to use it | Docker image | Linux one-line installer |

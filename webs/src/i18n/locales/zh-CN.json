@@ -2088,6 +2088,7 @@
       "initializing": "正在初始化地图..."
     },
     "default": {
+      "quickStart": "快速使用指南",
       "greeting": {
         "morning": "早上好",
         "morningSub": "新的一天开始了",

@@ -2088,6 +2088,7 @@
       "initializing": "Initializing map..."
     },
     "default": {
+      "quickStart": "Quick start guide",
       "greeting": {
         "morning": "Good morning",
         "morningSub": "A new day has begun",

@@ -39,6 +39,7 @@ English, replace `.zh-CN.md` with `.md` for detailed guides. For README files,
 | User asks about | Doc path (`<path>`) |
 |---|---|
 | What the project is, feature overview, quick start, screenshots | `README.md` |
+| First client subscription from node import through detection jobs, filters, templates, sharing, and client verification | `docs/user/quick-start.zh-CN.md` (简体中文), `docs/user/quick-start.md` (English) |
 | Documentation index and separate guides for users, developers, and coding agents | `docs/README.md` |
 
 ### Install, configure, deploy

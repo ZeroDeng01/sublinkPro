@@ -4,6 +4,8 @@
 
 [Documentation home](../README.en.md)
 
+- [Quick start guide from node import to client connection](quick-start.md)
+
 ## Install and operate
 
 - [Install, update, or uninstall](installation.md)

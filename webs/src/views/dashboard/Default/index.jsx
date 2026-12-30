@@ -6,6 +6,7 @@ import { formatNumber } from 'i18n/locales';
 // material-ui
 import { useTheme, alpha } from '@mui/material/styles';
 import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
 import Grid from '@mui/material/Grid';
@@ -1343,6 +1344,10 @@ const AirportUsageCard = ({ airports = [], loading }) => {
 export default function DashboardDefault() {
   const theme = useTheme();
   const { t, i18n } = useTranslation();
+  const quickStartUrl =
+    (i18n.resolvedLanguage || i18n.language) === 'zh-CN'
+      ? 'https://github.com/ZeroDeng01/sublinkPro/blob/main/docs/user/quick-start.zh-CN.md'
+      : 'https://github.com/ZeroDeng01/sublinkPro/blob/main/docs/user/quick-start.md';
   const { isDark } = useResolvedColorScheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
   const [nodeTotal, setNodeTotal] = useState(0);
@@ -1556,6 +1561,12 @@ export default function DashboardDefault() {
 
   return (
     <Box sx={{ pb: 3 }}>
+      <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 2 }}>
+        <Button href={quickStartUrl} target="_blank" rel="noopener">
+          {t('dashboard.default.quickStart')}
+        </Button>
+      </Box>
+
       {/* 任务进度面板 */}
       <TaskProgressPanel />
 

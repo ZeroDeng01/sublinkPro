@@ -136,7 +136,7 @@ Start the service:
 docker compose up -d
 ```
 
-Open `http://localhost:8000` and sign in with `admin` / `123456`.
+Open `http://localhost:8000`, sign in with `admin` / `123456`, and change the default password. Follow the illustrated steps to import nodes, set up checks, and verify your first subscription in a client. [Quick start guide](docs/user/quick-start.md)
 
 SQLite is used by default. To switch to MySQL or PostgreSQL, set the database connection through `SUBLINK_DSN`, `dsn:` in the config file, or the `--dsn` command line flag. See [⚙️ Configuration](docs/user/configuration.md) for examples.
 

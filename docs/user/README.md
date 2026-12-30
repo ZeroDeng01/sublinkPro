@@ -4,6 +4,8 @@
 
 [文档首页](../README.md)
 
+- [从导入节点到客户端订阅的快速使用指南](quick-start.zh-CN.md)
+
 ## 安装与运维
 
 - [安装、更新和卸载](installation.zh-CN.md)

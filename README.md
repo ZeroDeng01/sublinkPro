@@ -133,7 +133,7 @@ services:
 docker compose up -d
 ```
 
-访问 `http://localhost:8000`，使用默认账号 `admin` / `123456` 登录。
+访问 `http://localhost:8000`，使用默认账号 `admin` / `123456` 登录，并更改默认密码。接着按图文步骤导入节点、配置检测并在客户端验证第一条订阅。[快速使用指南](docs/user/quick-start.zh-CN.md)
 
 默认使用 SQLite；如需切换到 MySQL 或 PostgreSQL，可通过 `SUBLINK_DSN`、配置文件 `dsn:` 或命令行 `--dsn` 指定数据库连接，示例见 [⚙️ 配置说明](docs/user/configuration.zh-CN.md)。
 
