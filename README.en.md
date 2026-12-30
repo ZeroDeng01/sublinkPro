@@ -192,17 +192,50 @@ See [subscription formats and protocol compatibility](docs/user/features/subscri
 
 ## 🖼️ Preview
 
-<details open>
-<summary><b>Show or hide screenshots</b></summary>
+See where your nodes are distributed by exit IP. Expand a section below to see more of the interface. Click any screenshot to view it full size.
 
-| | |
-|:---:|:---:|
-| ![Preview 1](docs/images/1.jpg) | ![Preview 2](docs/images/2.jpg) |
-| ![Preview 3](docs/images/3.jpg) | ![Preview 4](docs/images/4.jpg) |
-| ![Preview 5](docs/images/5.jpg) | ![Preview 6](docs/images/6.jpg) |
-| ![Preview 7](docs/images/7.jpg) | ![Preview 8](docs/images/8.jpg) |
-| ![Preview 9](docs/images/9.jpg) | ![Preview 10](docs/images/10.jpg) |
-| ![Preview 11](docs/images/11.jpg) | ![Preview 12](docs/images/12.jpg) |
+[![Dark-mode world map showing node locations and regional coverage](docs/images/preview/node-map.webp)](docs/images/preview/node-map.webp)
+
+<details>
+<summary><strong>Dashboard and sign-in</strong></summary>
+
+**Dashboard**
+
+[![Dashboard showing traffic, speed tests, and node distribution](docs/images/preview/dashboard.webp)](docs/images/preview/dashboard.webp)
+
+**Sign-in**
+
+[![Dark-mode sign-in screen with password and passkey options](docs/images/preview/login.webp)](docs/images/preview/login.webp)
+
+</details>
+
+<details>
+<summary><strong>Airport and node management</strong></summary>
+
+**Airport management**
+
+[![Provider cards showing traffic usage, update schedules, and node test results](docs/images/preview/airport-management.webp)](docs/images/preview/airport-management.webp)
+
+**Node management**
+
+[![Node filters, bulk actions, and test results](docs/images/preview/node-management.webp)](docs/images/preview/node-management.webp)
+
+</details>
+
+<details>
+<summary><strong>Subscriptions, proxy chains, and task management</strong></summary>
+
+**Subscription editor**
+
+[![Subscription editor showing basic settings, node selection, filters, and deduplication options](docs/images/preview/subscription-editor.webp)](docs/images/preview/subscription-editor.webp)
+
+**Chain preview**
+
+[![Two routes from the user through an upstream proxy and an exit node to the internet](docs/images/preview/chain-preview.webp)](docs/images/preview/chain-preview.webp)
+
+**Task management**
+
+[![Task management showing status totals, filters, and progress](docs/images/preview/task-management.webp)](docs/images/preview/task-management.webp)
 
 </details>
 

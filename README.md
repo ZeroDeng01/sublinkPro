@@ -189,17 +189,50 @@ Hysteria 1、Hysteria 2、TUIC、AnyTLS、SOCKS5、HTTP、HTTPS、Mieru、Snell�
 
 ## 🖼️ 项目预览
 
-<details open>
-<summary><b>点击展开/收起预览图</b></summary>
+按落地 IP 查看全球节点分布。点击图片可查看大图，展开下方分区查看更多界面。
 
-| | |
-|:---:|:---:|
-| ![预览1](docs/images/1.jpg) | ![预览2](docs/images/2.jpg) |
-| ![预览3](docs/images/3.jpg) | ![预览4](docs/images/4.jpg) |
-| ![预览5](docs/images/5.jpg) | ![预览6](docs/images/6.jpg) |
-| ![预览7](docs/images/7.jpg) | ![预览8](docs/images/8.jpg) |
-| ![预览9](docs/images/9.jpg) | ![预览10](docs/images/10.jpg) |
-| ![预览11](docs/images/11.jpg) | ![预览12](docs/images/12.jpg) |
+[![深色主题下的全球节点地图，显示各地区节点和覆盖范围](docs/images/preview/node-map.webp)](docs/images/preview/node-map.webp)
+
+<details>
+<summary><strong>仪表盘与登录</strong></summary>
+
+**仪表盘**
+
+[![仪表盘中的流量、测速和节点分布统计](docs/images/preview/dashboard.webp)](docs/images/preview/dashboard.webp)
+
+**登录**
+
+[![支持密码和通行密钥的深色登录界面](docs/images/preview/login.webp)](docs/images/preview/login.webp)
+
+</details>
+
+<details>
+<summary><strong>机场与节点管理</strong></summary>
+
+**机场管理**
+
+[![机场卡片上的流量用量、更新计划和节点测试结果](docs/images/preview/airport-management.webp)](docs/images/preview/airport-management.webp)
+
+**节点管理**
+
+[![节点筛选条件、批量操作和检测结果](docs/images/preview/node-management.webp)](docs/images/preview/node-management.webp)
+
+</details>
+
+<details>
+<summary><strong>订阅、代理链路与任务管理</strong></summary>
+
+**订阅编辑**
+
+[![订阅编辑窗口，展示基础设置、节点选择、过滤与去重选项](docs/images/preview/subscription-editor.webp)](docs/images/preview/subscription-editor.webp)
+
+**链路预览**
+
+[![从用户经前置代理和落地节点到互联网的两条链路](docs/images/preview/chain-preview.webp)](docs/images/preview/chain-preview.webp)
+
+**任务管理**
+
+[![任务管理中的状态统计、筛选选项和执行进度](docs/images/preview/task-management.webp)](docs/images/preview/task-management.webp)
 
 </details>
 
