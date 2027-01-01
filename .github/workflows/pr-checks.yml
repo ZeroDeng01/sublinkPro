@@ -99,7 +99,7 @@ jobs:
       - name: Run golangci-lint
         id: golangci
         if: ${{ !cancelled() && steps.go-modules.outcome == 'success' }}
-        uses: golangci/golangci-lint-action@v9
+        uses: golangci/golangci-lint-action@v10
         with:
           version: v2.15.0
 
